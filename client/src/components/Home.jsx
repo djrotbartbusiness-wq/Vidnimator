@@ -151,7 +151,11 @@ export default function Projects() {
 
   const openBlank = () => { newProject(); window.location.hash = '#/studio'; };
   const activeFilters = kind !== 'all' || query.trim() || category || sort !== 'popular';
-  const featured = useMemo(() => [...cards].filter((c) => c.featured).sort((a, b) => b.views - a.views).slice(0, 6), [cards]);
+  const featured = useMemo(() => {
+    const order = data?.homepage?.featuredOrder || [];
+    const rank = (id) => { const i = order.indexOf(id); return i === -1 ? 9999 : i; };
+    return [...cards].filter((c) => c.featured).sort((a, b) => rank(a.id) - rank(b.id) || b.views - a.views).slice(0, 6);
+  }, [cards, data]);
   const popular = useMemo(() => [...cards].sort((a, b) => b.views - a.views), [cards]);
 
   return (

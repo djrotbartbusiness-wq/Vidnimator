@@ -178,4 +178,24 @@ thumb('fairy-maker.svg', '#0d0716', '#24103a', '#c084fc', 'FAIRY DUST', 'TAIL MA
 thumb('smoke-signal.svg', '#0a0d10', '#1c2329', '#9fb3c8', 'SMOKE SIGNAL', 'TITLE PRESET');
 thumb('gravity-play.svg', '#05080c', '#0c1a22', '#22d3ee', 'GRAVITY', 'PLAYGROUND');
 
+thumb('aurora-title.svg', '#04121a', '#123a4d', '#5eead4', 'AURORA', 'BOREALIS TITLE');
+thumb('chrome-city.svg', '#05080c', '#14202b', '#d9ecff', 'CHROME CITY', 'FLYTHROUGH');
+thumb('neon-vortex.svg', '#0d0218', '#2a0a45', '#ff5ce1', 'NEON VORTEX', 'LOOP PRESET');
+
+function thumbPortrait(name, bg1, bg2, accent, title, sub) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="640" viewBox="0 0 360 640">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg1}"/><stop offset="1" stop-color="${bg2}"/></linearGradient></defs>
+<rect width="360" height="640" fill="url(#g)"/>
+<circle cx="270" cy="150" r="110" fill="${accent}" opacity="0.16"/>
+<circle cx="70" cy="520" r="90" fill="${accent}" opacity="0.1"/>
+<rect x="0" y="610" width="360" height="30" fill="#000" opacity="0.35"/>
+<text x="180" y="310" font-family="Arial, sans-serif" font-size="34" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="3">${title}</text>
+<text x="180" y="352" font-family="Arial, sans-serif" font-size="13" fill="${accent}" text-anchor="middle" letter-spacing="5">${sub}</text>
+</svg>`;
+  fs.writeFileSync(path.join(THUMB_DIR, name), svg);
+  console.log(`wrote thumbs/${name}`);
+}
+thumbPortrait('story-intro.svg', '#160a24', '#3b1155', '#f0abfc', 'STORY', 'VERTICAL INTRO');
+thumbPortrait('tiktok-loop.svg', '#0a0d10', '#0f2a33', '#22d3ee', 'LOOP', 'VERTICAL TITLE');
+
 console.log('Texture generation complete.');

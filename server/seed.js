@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 7;
+const SEED_VERSION = 8;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1332,6 +1332,211 @@ const OFFICIAL = [];
     tags: 'physics,gravity,bounce,land-texture,sample',
     description: 'Five physics balls drop, spin and bounce over a land-textured ground - zero keyframes. Tweak gravity, bounce or wind and replay.',
     thumbnail: '/thumbs/gravity-play.svg', views: 11860, likes: 243, featured: 0, weight: 84, data,
+  });
+}
+
+// 22. AURORA BOREALIS TITLE -----------------------------------------------------
+{
+  const title = txt3d('AURORA Title', 'AURORA', {
+    id: 'txt_aurora', text: { size: 1.15, extrude: 0.26, bevel: 0.05, bevelSize: 0.024, letterSpacing: 0.18 },
+    transform: { position: [0, 2.3, 0] },
+    appearance: { color: '#bfefff', metalness: 0.65, roughness: 0.12, reflectivity: 1.4, emissive: '#0a2432', emissiveIntensity: 0.35, glow: 0.4, shader: 'iridescent' },
+    material: { preset: 'iridescent' },
+  });
+  T(title, 'transform.rotation.y', [kf(0, -0.3), kf(10, 0.3)]);
+  T(title, 'appearance.glow', [kf(0, 0.25), kf(5, 0.7), kf(10, 0.3)]);
+  const orb = O('shape', 'Aurora Orb', {
+    shape: { kind: 'sphere' }, transform: { position: [-2.6, 3.1, -0.6], scale: [0.4, 0.4, 0.4] },
+    appearance: { color: '#123a4d', metalness: 0.4, roughness: 0.2, emissive: '#5eead4', emissiveIntensity: 1.2, glow: 1 },
+    material: { preset: 'neon' },
+    fx: { tail: { enabled: true, type: 'magic', length: 1.6, count: 110, size: 0.05, spread: 0.16, color: '#5eead4', color2: '#c084fc', opacity: 0.9 } },
+  });
+  T(orb, 'transform.position.x', [kf(0, -2.6), kf(5, 2.6), kf(10, -2.6)]);
+  T(orb, 'transform.position.y', [kf(0, 3.1), kf(2.5, 3.7), kf(5, 3.1), kf(7.5, 2.6), kf(10, 3.1)]);
+  const curtain = O('particles', 'Aurora Curtain', {
+    particles: { preset: 'energy', count: 800, size: 0.035, speed: 0.5, spread: 10, color: '#5eead4', color2: '#7cf7ff', lifetime: 4, gravity: -0.03, opacity: 0.6, area: [13, 3.5, 2] },
+    transform: { position: [0, 3.4, -1.2] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#a5f3fc', 850, 'directional');
+  const data = project({
+    name: 'Aurora Borealis Title', duration: 10,
+    background: { type: 'gradient', color: '#04121a', color2: '#123a4d' },
+    camera: camera({ position: [0, 2.3, 9.5], target: [0, 2.1, 0] }),
+    objects: [title, orb, curtain, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.75, radius: 0.65, threshold: 0.62 }, vignette: { enabled: true, amount: 0.55 }, kaleidoscope: { enabled: false, segments: 8 } }),
+    meta: { category: '3D Typography', tags: ['aurora', 'iridescent', 'kaleidoscope', 'magic-tail'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-aurora-title', title: 'Aurora Borealis Title', kind: 'demo', category: '3D Typography',
+    tags: 'aurora,iridescent,kaleidoscope,magic-tail',
+    description: 'Iridescent shader letters shimmer under a drifting magic orb. Enable the Kaleidoscope filter in FX to mirror the whole sky.',
+    thumbnail: '/thumbs/aurora-title.svg', views: 17420, likes: 361, featured: 1, weight: 96, data,
+  });
+}
+
+// 23. CHROME CITY FLYTHROUGH ----------------------------------------------------
+{
+  const buildings = [];
+  const palette = ['#d9ecff', '#9fb3c8', '#f7c96b', '#8cf9ff'];
+  let seedX = -6;
+  for (let i = 0; i < 9; i++) {
+    const h = 1.6 + ((i * 37) % 10) * 0.35;
+    buildings.push(O('shape', `Tower ${i + 1}`, {
+      shape: { kind: 'cube' },
+      transform: { position: [seedX, h / 2, -1.5 - (i % 3)], scale: [0.9, h, 0.9] },
+      appearance: { color: i % 3 === 0 ? '#0d1620' : '#131e29', metalness: 0.85, roughness: 0.28, emissive: palette[i % palette.length], emissiveIntensity: 0.12, reflectivity: 1.1 },
+      material: { preset: 'tex-metal', texture: { src: '/media/tex/metal.png', repeat: [1, 2] } },
+    }));
+    seedX += 1.55;
+  }
+  const title = txt3d('CHROME CITY', 'CHROME CITY', {
+    id: 'txt_chrome_city', text: { size: 0.62, extrude: 0.22, bevel: 0.04, bevelSize: 0.02, letterSpacing: 0.12 },
+    transform: { position: [0, 3.4, 1.2] },
+    appearance: { color: '#ffffff', metalness: 1, roughness: 0.06, reflectivity: 1.4, emissive: '#0a1a24', emissiveIntensity: 0.3, glow: 0.3 },
+    material: { preset: 'tex-metal', texture: { src: '/media/tex/metal.png', repeat: [2, 1] } },
+  });
+  T(title, 'transform.position.y', [kf(0, 3.1), kf(5, 3.5), kf(10, 3.2)]);
+  const cam = camera({ position: [-5.5, 2.1, 7.5], target: [0.5, 1.8, -0.5] });
+  T(cam, 'camera.position.x', [kf(0, -5.5), kf(5, 0), kf(10, 5.5)]);
+  T(cam, 'camera.position.z', [kf(0, 7.5), kf(5, 9), kf(10, 7.5)]);
+  T(cam, 'camera.target.x', [kf(0, 0.5), kf(10, -0.5)]);
+  const keyLight = lightObj('Key Light', [5, 7, 6], '#d9ecff', 950, 'directional');
+  const rim = lightObj('Rim Light', [-5, 4, -3], '#22d3ee', 500, 'point');
+  const data = project({
+    name: 'Chrome City Flythrough', duration: 10,
+    background: { type: 'gradient', color: '#05080c', color2: '#14202b' },
+    camera: cam,
+    objects: [...buildings, title, keyLight, rim],
+    effects: effects({ bloom: { enabled: true, strength: 0.55, radius: 0.6, threshold: 0.68 }, vignette: { enabled: true, amount: 0.5 }, chromatic: { enabled: true, amount: 0.0008 } }),
+    meta: { category: '3D Typography', tags: ['city', 'flythrough', 'chrome', 'camera-move'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-chrome-city', title: 'Chrome City Flythrough', kind: 'sample', category: '3D Typography',
+    tags: 'city,flythrough,chrome,camera-move',
+    description: 'A dolly ride past brushed-metal towers under a chrome wordmark. Swap in your own skyline shapes or retime the camera tracks.',
+    thumbnail: '/thumbs/chrome-city.svg', views: 11040, likes: 219, featured: 0, weight: 80, data,
+  });
+}
+
+// 24. NEON VORTEX LOOP ----------------------------------------------------------
+{
+  const vortex = O('shape', 'Plasma Vortex', {
+    id: 'vortex', shape: { kind: 'torusKnot' },
+    transform: { position: [0, 2.1, 0], scale: [1.1, 1.1, 1.1] },
+    appearance: { color: '#1b0530', metalness: 0.4, roughness: 0.3, emissive: '#7c3aed', emissiveIntensity: 0.9, glow: 1.1, shader: 'plasma' },
+    material: { preset: 'plasma' },
+    fx: { tail: { enabled: true, type: 'magic', length: 1.3, count: 100, size: 0.05, spread: 0.18, color: '#ff5ce1', color2: '#22d3ee', opacity: 0.9 } },
+  });
+  T(vortex, 'transform.rotation.y', [kf(0, 0), kf(10, 6.28)]);
+  T(vortex, 'transform.rotation.x', [kf(0, 0.2), kf(10, 2.2)]);
+  T(vortex, 'transform.position.y', [kf(0, 1.9), kf(5, 2.4), kf(10, 1.9)]);
+  const ring = O('shape', 'Neon Ring', {
+    shape: { kind: 'torus' }, transform: { position: [0, 2.1, -0.4], rotation: [0.4, 0, 0], scale: [1.9, 1.9, 1.9] },
+    appearance: { color: '#051015', emissive: '#ff5ce1', emissiveIntensity: 2.2, glow: 1.4 },
+    material: { preset: 'neon' },
+  });
+  T(ring, 'transform.rotation.z', [kf(0, 0), kf(10, 1.2)]);
+  const label = txt2d('VORTEX Label', 'NEON VORTEX', {
+    text: { size: 0.3, letterSpacing: 0.34, weight: 700 },
+    appearance: { color: '#ffd7f8', emissive: '#ff5ce1', emissiveIntensity: 0.7, glow: 0.8 },
+    transform: { position: [0, 0.8, 0.6] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#ff9df0', 800, 'directional');
+  const data = project({
+    name: 'Neon Vortex Loop', duration: 10,
+    background: { type: 'gradient', color: '#0d0218', color2: '#2a0a45' },
+    camera: camera({ position: [0, 2.2, 9.5], target: [0, 2, 0] }),
+    objects: [vortex, ring, label, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.9, radius: 0.7, threshold: 0.55 }, neon: { enabled: true, amount: 0.5 }, vignette: { enabled: true, amount: 0.55 } }),
+    meta: { category: 'Presets', tags: ['neon', 'plasma-shader', 'loop', 'preset'] },
+  });
+  OFFICIAL.push({
+    id: 'preset-neon-vortex', title: 'Neon Vortex Loop', kind: 'preset', category: 'Presets',
+    tags: 'neon,plasma-shader,loop,vortex',
+    description: 'A plasma-shader knot spins inside a neon ring with a magic swirl trail. Loops cleanly for stream intros and outros.',
+    thumbnail: '/thumbs/neon-vortex.svg', views: 14260, likes: 298, featured: 0, weight: 86, data,
+  });
+}
+
+// 25. VERTICAL STORY INTRO (1080x1920) ------------------------------------------
+{
+  const title = txt2d('STORY Title', 'YOUR STORY', {
+    id: 'txt_story', text: { size: 0.62, weight: 800, letterSpacing: 0.08 },
+    appearance: { color: '#ffffff', emissive: '#f0abfc', emissiveIntensity: 0.35, glow: 0.5 },
+    transform: { position: [0, 6.4, 0.4] },
+  });
+  T(title, 'transform.position.y', [kf(0, 7.4), kf(1.4, 6.4), kf(8, 6.2), kf(10, 6.6)]);
+  const sub = txt2d('Story Sub', 'swipe up to watch', {
+    text: { size: 0.3, weight: 600, letterSpacing: 0.06 },
+    appearance: { color: '#fbcfe8', glow: 0.3 },
+    transform: { position: [0, 5.6, 0.4] },
+  });
+  T(sub, 'appearance.opacity', [kf(0, 0), kf(2, 1), kf(10, 1)]);
+  const orb = O('shape', 'Story Orb', {
+    shape: { kind: 'sphere' }, transform: { position: [0, 3.4, 0], scale: [1.15, 1.15, 1.15] },
+    appearance: { color: '#2a0a45', metalness: 0.4, roughness: 0.2, emissive: '#f0abfc', emissiveIntensity: 0.8, glow: 0.9, shader: 'plasma' },
+    material: { preset: 'plasma' },
+    fx: { tail: { enabled: true, type: 'fairy', length: 1.4, count: 100, size: 0.06, spread: 0.2, color: '#f0abfc', color2: '#f5c95c', opacity: 0.9 } },
+  });
+  T(orb, 'transform.position.y', [kf(0, 3), kf(5, 3.9), kf(10, 3)]);
+  T(orb, 'transform.rotation.y', [kf(0, 0), kf(10, 3.14)]);
+  const motes = O('particles', 'Story Motes', {
+    particles: { preset: 'energy', count: 500, size: 0.04, speed: 0.5, spread: 5, color: '#f0abfc', color2: '#f5c95c', lifetime: 3.4, gravity: -0.05, opacity: 0.65, area: [5, 9, 2] },
+    transform: { position: [0, 4.4, -0.8] },
+  });
+  const keyLight = lightObj('Key Light', [3, 7, 5], '#fbcfe8', 850, 'directional');
+  const data = project({
+    name: 'Vertical Story Intro', width: 1080, height: 1920, duration: 10,
+    background: { type: 'gradient', color: '#160a24', color2: '#3b1155' },
+    camera: camera({ position: [0, 4.6, 13], target: [0, 4.4, 0], fov: 46 }),
+    objects: [title, sub, orb, motes, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.7, radius: 0.65, threshold: 0.6 }, vignette: { enabled: true, amount: 0.45 } }),
+    meta: { category: 'Social & Vertical', tags: ['vertical', 'story', '1080x1920', 'mobile'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-story-intro', title: 'Vertical Story Intro', kind: 'sample', category: 'Social & Vertical',
+    tags: 'vertical,story,1080x1920,mobile',
+    description: 'A portrait 1080x1920 intro built for stories and reels: glowing plasma orb, fairy trail and big readable type.',
+    thumbnail: '/thumbs/story-intro.svg', views: 16890, likes: 342, featured: 1, weight: 92, data,
+  });
+}
+
+// 26. TIKTOK LOOP TITLE (1080x1920) ---------------------------------------------
+{
+  const title = txt3d('LOOP Title', 'LOOP', {
+    id: 'txt_loop', text: { size: 1.5, extrude: 0.3, bevel: 0.05, bevelSize: 0.026, letterSpacing: 0.2 },
+    transform: { position: [0, 5.6, 0] },
+    appearance: { color: '#ffffff', metalness: 0.1, roughness: 0.14, reflectivity: 1.5, emissive: '#06222e', emissiveIntensity: 0.25, glow: 0.3 },
+    material: { preset: 'tex-water', texture: { src: '/media/tex/water.png', repeat: [2, 2], animate: true, speed: 0.03 } },
+  });
+  T(title, 'transform.rotation.y', [kf(0, -0.4), kf(10, 0.4)]);
+  T(title, 'transform.position.y', [kf(0, 5.4), kf(5, 5.8), kf(10, 5.4)]);
+  const ring = O('shape', 'Loop Ring', {
+    shape: { kind: 'torus' }, transform: { position: [0, 3.1, 0], rotation: [1.1, 0, 0], scale: [1.5, 1.5, 1.5] },
+    appearance: { color: '#051015', emissive: '#22d3ee', emissiveIntensity: 2.2, glow: 1.4 },
+    material: { preset: 'neon' },
+    fx: { tail: { enabled: true, type: 'fairy', length: 1.2, count: 90, size: 0.05, spread: 0.12, color: '#22d3ee', color2: '#f5c95c', opacity: 0.9 } },
+  });
+  T(ring, 'transform.rotation.z', [kf(0, 0), kf(10, 6.28)]);
+  const cta = txt2d('CTA Label', 'watch till the end', {
+    text: { size: 0.34, weight: 700, letterSpacing: 0.04 },
+    appearance: { color: '#bfe9ff', emissive: '#22d3ee', emissiveIntensity: 0.5, glow: 0.6 },
+    transform: { position: [0, 1.7, 0.4] },
+  });
+  const keyLight = lightObj('Key Light', [3, 7, 5], '#bfe9ff', 850, 'directional');
+  const data = project({
+    name: 'TikTok Loop Title', width: 1080, height: 1920, duration: 10,
+    background: { type: 'gradient', color: '#0a0d10', color2: '#0f2a33' },
+    camera: camera({ position: [0, 4.4, 13], target: [0, 4.2, 0], fov: 46 }),
+    objects: [title, ring, cta, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.7, radius: 0.65, threshold: 0.6 }, vignette: { enabled: true, amount: 0.45 } }),
+    meta: { category: 'Social & Vertical', tags: ['vertical', 'tiktok', '1080x1920', 'loop'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-tiktok-loop', title: 'TikTok Loop Title', kind: 'sample', category: 'Social & Vertical',
+    tags: 'vertical,tiktok,1080x1920,loop',
+    description: 'A seamless portrait loop: water-textured LOOP letters over a spinning neon ring with a fairy-dust trail. Made for short-form video.',
+    thumbnail: '/thumbs/tiktok-loop.svg', views: 13570, likes: 271, featured: 0, weight: 83, data,
   });
 }
 

@@ -44,6 +44,9 @@ export default function AssetLibrary() {
   const applyAnimationPreset = useStore((s) => s.applyAnimationPreset);
   const applyCameraPreset = useStore((s) => s.applyCameraPreset);
   const openTemplate = useStore((s) => s.openTemplate);
+  const user = useStore((s) => s.user);
+  const advancedMode = useStore((s) => s.advancedMode);
+  const advanced = Boolean(user && advancedMode);
   const saveAsTemplate = useStore((s) => s.saveAsTemplate);
   const deleteTemplate = useStore((s) => s.deleteTemplate);
   const uploadMedia = useStore((s) => s.uploadMedia);
@@ -142,7 +145,13 @@ export default function AssetLibrary() {
   const audioAssets = (assets || []).filter((a) => a.type === 'audio' && filtered(a.name));
   const modelAssets = (assets || []).filter((a) => a.type === 'model' && filtered(a.name));
 
-  const visibleTabs = ASSET_TABS;
+  // Simple workspace (guests always; signed-in users by default): only
+  // templates, text, images, audio, backgrounds and materials/textures.
+  const SIMPLE_TAB_IDS = ['templates', 'text', 'images', 'audio', 'backgrounds', 'materials'];
+  const visibleTabs = advanced ? ASSET_TABS : ASSET_TABS.filter((t) => SIMPLE_TAB_IDS.includes(t.id));
+  React.useEffect(() => {
+    if (!advanced && !SIMPLE_TAB_IDS.includes(assetTab)) setUI({ assetTab: 'templates' });
+  }, [advanced, assetTab, setUI]);
 
   return (
     <div className="assetlib">

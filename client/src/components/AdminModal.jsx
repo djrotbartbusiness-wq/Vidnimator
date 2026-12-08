@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, ArrowUpRight, BarChart3, Check, CheckCircle2, Clock, Cpu, Database,
+  Activity, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, Check, CheckCircle2, Clock, Cpu, Database,
   Film, FolderKanban, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Lock,
   Mail, MessageSquare, RefreshCw, RotateCcw, Save, ShieldCheck, Star, Trash2,
   UserCog, Users, X, Zap,
@@ -167,6 +167,7 @@ function Overview({ data, onRefresh, busy }) {
         <div className="admin-stat amber"><b>{stats.pending ?? 0}</b><span>Pending review</span></div>
         <div className="admin-stat"><b>{stats.approved ?? 0}</b><span>Approved</span></div>
         <div className="admin-stat"><b>{stats.users ?? 0}</b><span>Users</span></div>
+        <div className="admin-stat amber"><b>{(stats.siteVisits ?? 0).toLocaleString()}</b><span>Site visitors</span></div>
         <div className="admin-stat"><b>{stats.views ?? 0}</b><span>Total opens</span></div>
         <div className="admin-stat"><b>{stats.likes ?? 0}</b><span>Likes</span></div>
         <div className="admin-stat"><b>{stats.community ?? 0}</b><span>Community</span></div>
@@ -318,6 +319,70 @@ function ProjectsTab({ log }) {
   );
 }
 
+function FeaturedOrderCard() {
+  const toast = useStore((s) => s.toast);
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    try { const data = await api.get('/api/admin/featured'); setRows(data.projects || []); }
+    catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  }, [toast]);
+  useEffect(() => { load(); }, [load]);
+
+  const move = (index, dir) => setRows((prev) => {
+    const next = [...prev];
+    const target = index + dir;
+    if (target < 0 || target >= next.length) return prev;
+    [next[index], next[target]] = [next[target], next[index]];
+    return next;
+  });
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.post('/api/admin/featured-order', { order: rows.map((r) => r.id) });
+      toast('Featured order saved — the start page now leads with this order.', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="settings-card">
+      <div className="spread">
+        <span className="label">Featured projects — manual order</span>
+        <span className="row" style={{ gap: 4 }}>
+          <button type="button" className="btn sm" onClick={load} disabled={busy}><RefreshCw />Refresh</button>
+          <button type="button" className="btn sm primary" onClick={save} disabled={busy || !rows?.length}>{busy ? <Spinner small /> : <Save />}Save order</button>
+        </span>
+      </div>
+      <div className="tiny dim" style={{ margin: '4px 0 8px' }}>
+        This is the exact order featured projects appear in on the start page and the PROJECTS featured rail.
+        Star/unstar projects in the Projects tab to add or remove them here.
+      </div>
+      {rows === null ? (
+        <div className="col" style={{ alignItems: 'center', padding: 18 }}><Spinner /></div>
+      ) : rows.length ? (
+        <div className="col" style={{ gap: 4 }}>
+          {rows.map((project, i) => (
+            <div key={project.id} className="project-list-item" style={{ marginBottom: 0 }}>
+              <span className="mono tiny" style={{ color: 'var(--amber)', width: 26, flex: 'none' }}>{String(i + 1).padStart(2, '0')}</span>
+              {project.thumbnail ? <img src={project.thumbnail} alt="" style={{ width: 52, height: 32 }} /> : <div className="admin-thumb" />}
+              <div className="info"><b>{project.title}</b><span>by {project.owner} · {(project.views || 0).toLocaleString()} opens</span></div>
+              <button type="button" className="iconbtn sm" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp /></button>
+              <button type="button" className="iconbtn sm" title="Move down" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><ArrowDown /></button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Empty title="No featured projects yet">Open the Projects tab and star a project to feature it here.</Empty>
+      )}
+    </div>
+  );
+}
+
 function HomepageTab() {
   const toast = useStore((s) => s.toast);
   const [data, setData] = useState(null);
@@ -346,6 +411,14 @@ function HomepageTab() {
       sections: (d.homepage.sections || []).map((s) => (s.id === id ? { ...s, ...patch } : s)),
     },
   }));
+  const moveSection = (id, dir) => setData((d) => {
+    const sections = [...(d.homepage.sections || [])];
+    const idx = sections.findIndex((s) => s.id === id);
+    const next = idx + dir;
+    if (idx < 0 || next < 0 || next >= sections.length) return d;
+    [sections[idx], sections[next]] = [sections[next], sections[idx]];
+    return { ...d, homepage: { ...d.homepage, sections } };
+  });
 
   const save = async () => {
     setSaving(true);
@@ -422,12 +495,16 @@ function HomepageTab() {
                 <option value="rail">rail</option><option value="grid">grid</option>
               </select>
               <NumberInput value={section.limit} min={1} max={24} onChange={(v) => setSection(section.id, { limit: v })} className="mono" />
+              <button type="button" className="iconbtn sm" title="Move section up" onClick={() => moveSection(section.id, -1)}><ArrowUp /></button>
+              <button type="button" className="iconbtn sm" title="Move section down" onClick={() => moveSection(section.id, 1)}><ArrowDown /></button>
               <button type="button" className={`switch ${section.enabled !== false ? 'on' : ''}`} onClick={() => setSection(section.id, { enabled: section.enabled === false })} aria-label="Toggle section" />
               <span className="tiny dim" style={{ width: 60, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{section.id}</span>
             </div>
           ))}
         </div>
       </div>
+
+      <FeaturedOrderCard />
     </div>
   );
 }

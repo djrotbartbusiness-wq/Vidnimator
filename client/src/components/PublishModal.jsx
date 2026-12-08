@@ -21,6 +21,7 @@ export default function PublishModal() {
   const [description, setDescription] = useState(project.description || '');
   const [category, setCategory] = useState(CATEGORIES.find((c) => project.meta?.category === c) ? project.meta.category : (CATEGORIES.includes(project.meta?.category) ? project.meta.category : 'General'));
   const [tags, setTags] = useState((project.meta?.tags || []).join(', '));
+  const [guestName, setGuestName] = useState(() => { try { return localStorage.getItem('vidnimator.guestName') || ''; } catch { return ''; } });
   const [thumbnail, setThumbnail] = useState(null);
   const [capturing, setCapturing] = useState(false);
   const [captureError, setCaptureError] = useState(null);
@@ -46,16 +47,36 @@ export default function PublishModal() {
   };
 
   useEffect(() => {
-    if (!user || capturedOnce.current) return;
+    if (capturedOnce.current) return;
     capturedOnce.current = true;
     capture();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, []);
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!user) { setModal('auth', true); return; }
     if (!thumbnail) { setError('Capture a preview thumbnail before publishing.'); return; }
+    if (!user) {
+      const name = guestName.trim();
+      if (name.length < 2) { setError('Enter a display name so visitors can see who made this (by: your name).'); return; }
+      setBusy(true);
+      setError(null);
+      try {
+        await api.post('/api/guest/publish', {
+          title, description, category,
+          tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
+          data: project, thumbnail, guestName: name,
+        });
+        try { localStorage.setItem('vidnimator.guestName', name); } catch { /* ignore */ }
+        toast(`Submitted, ${name}! An administrator will review it — once approved it appears in PROJECTS as “by: ${name}”.`, 'success');
+        close();
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -101,23 +122,6 @@ export default function PublishModal() {
     }
   };
 
-  if (!user) {
-    return (
-      <Modal title="Publish project" subtitle="An account is required to publish to the homepage." icon={Send} onClose={close} size="narrow">
-        <div className="col" style={{ gap: 12 }}>
-          <Alert kind="info">
-            <ShieldCheck />
-            <div>
-              Publishing stores a snapshot of this project on the server. Every community submission is reviewed by an administrator before it appears publicly. Your local project is never modified.
-            </div>
-          </Alert>
-          <button type="button" className="btn primary block" onClick={() => setModal('auth', true)}><LogIn />Sign in or create an account</button>
-          <button type="button" className="btn block" onClick={close}>Keep working offline</button>
-        </div>
-      </Modal>
-    );
-  }
-
   return (
     <Modal
       title="Publish project"
@@ -127,10 +131,11 @@ export default function PublishModal() {
       size="wide"
       footer={(
         <>
-          <span className="tiny dim left">Signed in as {user.displayName || user.username}</span>
+          <span className="tiny dim left">{user ? `Signed in as ${user.displayName || user.username}` : 'Guest submission — goes to admin review'}</span>
+          {!user ? <button type="button" className="btn ghost sm" onClick={() => setModal('auth', true)}><LogIn />Sign in instead</button> : null}
           <button type="button" className="btn" onClick={close}>Cancel</button>
           <button type="button" className="btn primary" disabled={busy || !thumbnail} onClick={submit}>
-            {busy ? <Spinner small /> : <Send />}{publishNow ? 'Submit for review' : 'Save draft to account'}
+            {busy ? <Spinner small /> : <Send />}{!user ? 'Submit as guest' : publishNow ? 'Submit for review' : 'Save draft to account'}
           </button>
         </>
       )}
@@ -139,6 +144,11 @@ export default function PublishModal() {
         {error ? <Alert kind="error">{error}</Alert> : null}
         <div className="insp-grid2" style={{ gridTemplateColumns: 'minmax(0, 1fr) 300px', alignItems: 'start' }}>
           <div className="col" style={{ gap: 10 }}>
+            {!user ? (
+              <Field label="Your display name" hint="Shown on the project card as the author — e.g. by: alex123. No account needed.">
+                <input value={guestName} onChange={(e) => setGuestName(e.target.value.slice(0, 24))} maxLength={24} placeholder="e.g. alex123" required />
+              </Field>
+            ) : null}
             <Field label="Project title">
               <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} required />
             </Field>
@@ -151,12 +161,16 @@ export default function PublishModal() {
                 <input value={tags} onChange={(e) => setTags(e.target.value)} maxLength={160} placeholder="dj, gold, reactive" />
               </Field>
             </div>
-            <Toggle
-              label={publishNow ? 'Submit for approval' : 'Save as a private draft'}
-              checked={publishNow}
-              onChange={setPublishNow}
-              hint={publishNow ? 'community review' : 'not listed'}
-            />
+            {user ? (
+              <Toggle
+                label={publishNow ? 'Submit for approval' : 'Save as a private draft'}
+                checked={publishNow}
+                onChange={setPublishNow}
+                hint={publishNow ? 'community review' : 'not listed'}
+              />
+            ) : (
+              <Alert kind="info"><ShieldCheck /><div>Guest submissions go straight to the admin review queue. Once approved, your project appears in PROJECTS credited to your display name.</div></Alert>
+            )}
             <Alert kind="info">
               <Tag />
               <div>

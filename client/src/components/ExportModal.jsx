@@ -1,6 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, CheckCircle2, Download, Film, HardDriveDownload, Info, Play, Square, XCircle,
+  AlertTriangle, CheckCircle2, Download, Film, Info, Lightbulb, MonitorPlay,
+  PartyPopper, Play, Save, Square, Users, XCircle, Zap,
 } from 'lucide-react';
 import { useStore } from '../store.js';
 import { exportVideo, downloadUrl } from '../lib/exporter.js';
@@ -36,11 +37,16 @@ const FORMATS = [
   { value: 'glb', label: 'GLB · 3D scene', hint: 'Exports the current 3D scene graph as a binary glTF.' },
 ];
 
-const QUALITY = [
-  { value: 'draft', label: 'Draft · fast preview' },
-  { value: 'standard', label: 'Standard' },
-  { value: 'high', label: 'High · default' },
-  { value: 'maximum', label: 'Maximum · best quality' },
+const EXPORT_TIPS = [
+  'Tip: 480p and 720p export dramatically faster — most of the wait is pixels, not effects.',
+  'Tip: Fast mode uses quick server presets. Switch to High Quality only for final masters.',
+  'Tip: Drag sound effects on the timeline SFX lane to line hits up with your cuts.',
+  'Tip: A preview thumbnail is captured automatically when you publish your project.',
+  'Tip: Middle-mouse drag orbits the 3D view — right-drag pans, the wheel zooms.',
+  'Tip: Turn off the watermark any time in export settings before your final render.',
+  'Tip: H.265 stays sharp at 4K with much smaller files than H.264.',
+  'Tip: Portrait resolutions (1080×1920) are perfect for story and short-form posts.',
+  'Tip: Publish after exporting and your work joins the PROJECTS library for everyone.',
 ];
 
 const FORMAT_EXT = { mp4: 'mp4', webm: 'webm', mov: 'mov', mkv: 'mkv', avi: 'avi', gif: 'gif', 'png-sequence': 'zip', 'jpg-sequence': 'zip', 'png-transparent': 'zip', glb: 'glb' };
@@ -62,13 +68,25 @@ export default function ExportModal() {
   const setExporting = useStore((s) => s.setExporting);
   const exporting = useStore((s) => s.exporting);
   const toast = useStore((s) => s.toast);
+  const user = useStore((s) => s.user);
+  const saveProject = useStore((s) => s.saveProject);
 
   const [format, setFormat] = useState('mp4');
   const [res, setRes] = useState(RES.some((r) => r.value === `${project.width}x${project.height}`) ? `${project.width}x${project.height}` : 'custom');
   const [width, setWidth] = useState(project.width);
   const [height, setHeight] = useState(project.height);
   const [fps, setFps] = useState(project.fps);
-  const [quality, setQuality] = useState('high');
+  const [exportMode, setExportMode] = useState('fast');
+  const [watermark, setWatermark] = useState(true);
+  const [tipIndex, setTipIndex] = useState(0);
+  const quality = exportMode === 'hq' ? 'maximum' : 'standard';
+
+  useEffect(() => {
+    if (!busy) return undefined;
+    setTipIndex(Math.floor(Math.random() * EXPORT_TIPS.length));
+    const id = setInterval(() => setTipIndex((i) => (i + 1) % EXPORT_TIPS.length), 4200);
+    return () => clearInterval(id);
+  }, [busy]);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(project.duration);
   const [includeAudio, setIncludeAudio] = useState(true);
@@ -138,6 +156,7 @@ export default function ExportModal() {
         height: outH,
         fps,
         quality,
+        watermark,
         start: Number(start),
         end: safeEnd,
         includeAudio: includeAudio && hasAudioSource,
@@ -210,7 +229,13 @@ export default function ExportModal() {
 
         <div className="insp-grid2" style={{ gridTemplateColumns: '1fr 1fr' }}>
           <Select label="Format" value={format} onChange={setFormat} options={FORMATS.map((f) => ({ value: f.value, label: f.label }))} />
-          <Select label="Quality" value={quality} onChange={setQuality} options={QUALITY} disabled={isGlb} />
+          <div className="field">
+            <label>Export mode</label>
+            <div className="row" style={{ gap: 4 }}>
+              <button type="button" className={`btn sm grow ${exportMode === 'fast' ? 'primary' : ''}`} disabled={isGlb} onClick={() => setExportMode('fast')} title="Fast server presets, smaller frames — best for drafts and socials"><Zap />Fast</button>
+              <button type="button" className={`btn sm grow ${exportMode === 'hq' ? 'primary' : ''}`} disabled={isGlb} onClick={() => setExportMode('hq')} title="Maximum quality encoding — slower, for final masters"><CheckCircle2 />High quality</button>
+            </div>
+          </div>
         </div>
         <div className="tiny dim" style={{ marginTop: -7 }}>{FORMATS.find((f) => f.value === format)?.hint}</div>
 
@@ -247,6 +272,7 @@ export default function ExportModal() {
             <div className="insp-grid2">
               <div className="col" style={{ gap: 4 }}>
                 <Toggle label="Include mixed audio" checked={includeAudio} onChange={setIncludeAudio} hint={isGif ? 'GIF has no audio' : isSequence ? 'Sequences include a WAV file' : hasAudioSource ? 'music + SFX synced to the timeline' : 'no track assigned'} />
+                <Toggle label="Watermark" checked={watermark} onChange={setWatermark} hint="burns “Created with VIDNIMATOR” into every frame" />
                 <div className="spread">
                   <span className="small" style={{ color: 'var(--ink-2)' }}>Every frame captured<span className="tiny dim"> · frame-accurate</span></span>
                   <span className="chip success">ON</span>
@@ -270,6 +296,12 @@ export default function ExportModal() {
               <span className="dim">{progress?.message || ''}</span>
             </div>
             <div className="export-progress"><div className="bar" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>
+            {busy ? (
+              <div className="row tiny" style={{ gap: 6, color: 'var(--ink-3)' }}>
+                <Lightbulb size={11} style={{ color: 'var(--amber)', flex: 'none' }} />
+                <span>{EXPORT_TIPS[tipIndex % EXPORT_TIPS.length]}</span>
+              </div>
+            ) : null}
             <div className="export-log">
               {logs.map((log, i) => <div key={`${log.at}-${i}`} className={log.kind}>{log.message}</div>)}
             </div>
@@ -278,12 +310,47 @@ export default function ExportModal() {
 
         {error ? <Alert kind="error"><XCircle /><div>{error}</div></Alert> : null}
         {done ? (
-          <Alert kind="success">
-            <CheckCircle2 />
-            <div>
-              {container === 'glb' ? 'GLB downloaded.' : <>Export ready · {humanBytes(done.bytes)}. <button type="button" className="btn sm primary" onClick={download}><HardDriveDownload />Download again</button></>}
+          <div className="settings-card" style={{
+            borderColor: 'var(--cyan-dim)',
+            background: 'linear-gradient(180deg, rgba(34,211,238,0.08), rgba(7,11,16,0.4))',
+            margin: 0,
+          }}>
+            <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+              <PartyPopper size={16} style={{ color: 'var(--amber)', flex: 'none', marginTop: 1 }} />
+              <div className="grow">
+                <b style={{ fontSize: 12, color: 'var(--ink)' }}>{container === 'glb' ? 'GLB exported — nice work!' : 'Export complete — congratulations!'}</b>
+                <div className="tiny dim" style={{ marginTop: 2 }}>
+                  {container === 'glb'
+                    ? 'Your 3D scene is ready to download.'
+                    : `Your video is ready (${humanBytes(done.bytes)}). What would you like to do next? Everything lives in this one place — pick as many as you like.`}
+                </div>
+                <div className="row" style={{ gap: 5, flexWrap: 'wrap', marginTop: 9 }}>
+                  {container !== 'glb' ? (
+                    <button type="button" className="btn sm primary" onClick={download}><Download />Download {FORMAT_EXT[container]?.toUpperCase()}</button>
+                  ) : null}
+                  <button type="button" className="btn sm" onClick={() => {
+                    if (user) {
+                      saveProject();
+                      toast('Project saved.', 'success');
+                    } else {
+                      close();
+                      setTimeout(() => setModal('auth', true), 60);
+                      setTimeout(() => toast('Sign in to save this project to your account.', 'info'), 120);
+                    }
+                  }}>
+                    <Save />{user ? 'Save project' : 'Save — sign in first'}
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => { close(); setTimeout(() => setModal('publish', true), 60); }}>
+                    <Users />Publish to community
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => { close(); window.location.hash = '#/studio'; }}>
+                    <MonitorPlay />Open workspace
+                  </button>
+                </div>
+                {!user ? <div className="tiny dim" style={{ marginTop: 6 }}>No account? You can still publish as a guest — the publish dialog asks for your display name.</div> : null}
+              </div>
             </div>
-          </Alert>
+          </div>
         ) : null}
 
         <div className="tiny dim">

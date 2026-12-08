@@ -44,6 +44,9 @@ export default function Timeline() {
   const selectedId = useStore((s) => s.selectedId);
   const collapsed = useStore((s) => s.timelineCollapsed);
   const zoom = useStore((s) => s.timelineZoom);
+  const user = useStore((s) => s.user);
+  const advancedMode = useStore((s) => s.advancedMode);
+  const advanced = Boolean(user && advancedMode);
 
   const setPlaying = useStore((s) => s.setPlaying);
   const togglePlay = useStore((s) => s.togglePlay);
@@ -129,6 +132,7 @@ export default function Timeline() {
     return out;
   }, [project, scope, targetId, collapsedObjs]);
 
+  const visibleRows = advanced ? rows : [];
   const target = targetStore(targetId, project);
   const targetTracks = target?.tracks || {};
   const trackRows = rows.filter((r) => r.kind === 'track');
@@ -393,30 +397,34 @@ export default function Timeline() {
         <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} title="Playback speed" style={{ width: 52, height: 24, fontSize: 10 }}>
           {[0.25, 0.5, 0.75, 1, 1.5, 2].map((s) => <option key={s} value={s}>{s}×</option>)}
         </select>
-        <span className="divider-line" />
-        <button
-          type="button"
-          className={`chip ${autoKey ? 'amber' : ''}`}
-          title="Auto-key: record property changes at the playhead"
-          onClick={() => setUI({ autoKey: !autoKey })}
-        >
-          <Magnet size={9} />AUTO
-        </button>
-        <button type="button" className="iconbtn" title="Add keyframes for all tracks of this layer at playhead" onClick={keyAll} disabled={!target}><Diamond /></button>
-        <button type="button" className="iconbtn" title="Curve editor" onClick={openCurve}><Spline /></button>
-        <select
-          value={addProp}
-          onChange={(e) => { setAddProp(e.target.value); addPropertyKey(e.target.value); }}
-          title="Add an animatable property key"
-          disabled={!target}
-          style={{ width: 112, height: 24, fontSize: 10 }}
-        >
-          <option value="">+ Add property</option>
-          {availablePaths.map((p) => <option key={p} value={p}>{labelFor(p)}</option>)}
-        </select>
+        {advanced ? (
+          <>
+            <span className="divider-line" />
+            <button
+              type="button"
+              className={`chip ${autoKey ? 'amber' : ''}`}
+              title="Auto-key: record property changes at the playhead"
+              onClick={() => setUI({ autoKey: !autoKey })}
+            >
+              <Magnet size={9} />AUTO
+            </button>
+            <button type="button" className="iconbtn" title="Add keyframes for all tracks of this layer at playhead" onClick={keyAll} disabled={!target}><Diamond /></button>
+            <button type="button" className="iconbtn" title="Curve editor" onClick={openCurve}><Spline /></button>
+            <select
+              value={addProp}
+              onChange={(e) => { setAddProp(e.target.value); addPropertyKey(e.target.value); }}
+              title="Add an animatable property key"
+              disabled={!target}
+              style={{ width: 112, height: 24, fontSize: 10 }}
+            >
+              <option value="">+ Add property</option>
+              {availablePaths.map((p) => <option key={p} value={p}>{labelFor(p)}</option>)}
+            </select>
+          </>
+        ) : null}
         <span className="tl-spacer" />
-        <Segmented value={scope} onChange={(v) => setScope(v)} options={[{ value: 'selected', label: 'Layer' }, { value: 'all', label: 'All' }]} />
-        <span className="tiny dim" style={{ fontFamily: 'var(--mono)' }}>{totalTracks} trk</span>
+        {advanced ? <Segmented value={scope} onChange={(v) => setScope(v)} options={[{ value: 'selected', label: 'Layer' }, { value: 'all', label: 'All' }]} /> : null}
+        {advanced ? <span className="tiny dim" style={{ fontFamily: 'var(--mono)' }}>{totalTracks} trk</span> : <span className="tiny dim">Simple timeline — playback &amp; sound FX</span>}
         <button type="button" className="iconbtn" title="Zoom out" onClick={() => setUI({ timelineZoom: Math.max(0.35, zoom / 1.3) })}><ZoomOut /></button>
         <input type="range" min={0.35} max={4} step={0.05} value={zoom} onChange={(e) => setUI({ timelineZoom: Number(e.target.value) })} style={{ width: 78 }} aria-label="Timeline zoom" />
         <button type="button" className="iconbtn" title="Zoom in" onClick={() => setUI({ timelineZoom: Math.min(4, zoom * 1.3) })}><ZoomIn /></button>
@@ -424,7 +432,7 @@ export default function Timeline() {
         <button type="button" className={`iconbtn ${collapsed ? '' : 'on'}`} title="Collapse / expand timeline" onClick={() => setUI({ timelineCollapsed: !collapsed })}><ChevronDown style={{ transform: collapsed ? 'rotate(180deg)' : 'none' }} /></button>
       </div>
 
-      {primaryKey ? (
+      {advanced && primaryKey ? (
         <div className="timeline-head" style={{ paddingTop: 3, paddingBottom: 3, borderTop: '1px solid var(--line-soft)' }}>
           <span className="tiny dim">KEY</span>
           <b className="small" style={{ color: 'var(--amber)' }}>{labelFor(primaryKey.path)}</b>
@@ -449,7 +457,7 @@ export default function Timeline() {
       {!collapsed ? (
         <div className="timeline-body">
           <div className="tl-left" ref={leftRef} onScroll={() => syncScroll(leftRef, rightRef)} style={{ paddingTop: 22 }}>
-            {rows.map((row, i) => (
+            {visibleRows.map((row, i) => (
               row.kind === 'header' ? (
                 <div
                   key={`h-${row.objectId}-${i}`}
@@ -522,7 +530,7 @@ export default function Timeline() {
             <div
               className="tl-tracks"
               ref={laneRef}
-              style={{ width: laneWidth, height: Math.max(1, rows.length) * 22 + 66, position: 'relative' }}
+              style={{ width: laneWidth, height: Math.max(1, visibleRows.length) * 22 + 66, position: 'relative' }}
               onPointerDown={(e) => {
                 if (e.target === e.currentTarget || e.target.classList?.contains('tl-row')) {
                   const rect = e.currentTarget.getBoundingClientRect();
@@ -531,7 +539,7 @@ export default function Timeline() {
                 }
               }}
             >
-              {rows.map((row, index) => (
+              {visibleRows.map((row, index) => (
                 row.kind === 'header' ? (
                   <div key={`rh-${row.objectId}-${index}`} className="tl-row" style={{ height: 24, background: '#0a1016' }} />
                 ) : (

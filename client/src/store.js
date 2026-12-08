@@ -114,9 +114,10 @@ export const useStore = create((set, get) => ({
   speed: 1,
 
   // ui
-  viewMode: 'scene',
+  viewMode: 'camera',
   previewQuality: 'high',
   keybindings: loadKeybindings(),
+  advancedMode: (() => { try { return localStorage.getItem('vidnimator.mode') === 'advanced'; } catch { return false; } })(),
   grid: true,
   axes: true,
   gizmo: 'translate',
@@ -202,6 +203,10 @@ export const useStore = create((set, get) => ({
   // ui
   // -------------------------------------------------------------------------
   setUI(patch) { set(patch); },
+  setAdvancedMode(value) {
+    try { localStorage.setItem('vidnimator.mode', value ? 'advanced' : 'simple'); } catch { /* ignore */ }
+    set({ advancedMode: Boolean(value) });
+  },
   setKeybinding(action, binding) {
     const next = { ...get().keybindings, [action]: binding || '' };
     saveKeybindings(next);

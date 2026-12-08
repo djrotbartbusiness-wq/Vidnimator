@@ -38,6 +38,9 @@ export default function Layers() {
   const setLayerOrder = useStore((s) => s.setLayerOrder);
   const setParent = useStore((s) => s.setParent);
   const addObject = useStore((s) => s.addObject);
+  const user = useStore((s) => s.user);
+  const advancedMode = useStore((s) => s.advancedMode);
+  const advanced = Boolean(user && advancedMode);
   const clipboardObjects = useStore((s) => s.clipboardObjects);
   const [renaming, setRenaming] = useState(null);
   const [renamingValue, setRenamingValue] = useState('');
@@ -128,8 +131,8 @@ export default function Layers() {
         <span className="tiny dim">{project.objects.length}</span>
         <span className="grow" />
         <button type="button" className="iconbtn sm" title="Add layer" onClick={() => setAdding(!adding)}><Plus /></button>
-        <button type="button" className="iconbtn sm" title="Group selected (2+)" onClick={groupSelected}><Group /></button>
-        <button type="button" className="iconbtn sm" title="Ungroup" onClick={ungroupSelected}><Ungroup /></button>
+        {advanced ? <button type="button" className="iconbtn sm" title="Group selected (2+)" onClick={groupSelected}><Group /></button> : null}
+        {advanced ? <button type="button" className="iconbtn sm" title="Ungroup" onClick={ungroupSelected}><Ungroup /></button> : null}
         <button type="button" className="iconbtn sm" title="Copy" onClick={copySelected}><Copy /></button>
         <button type="button" className="iconbtn sm" title="Paste" disabled={!clipboardObjects?.length} onClick={pasteObjects}><ClipboardPaste /></button>
         <button type="button" className="iconbtn sm" title="Move up" onClick={() => move(1)}><ArrowUp /></button>
@@ -140,10 +143,12 @@ export default function Layers() {
 
       {adding ? (
         <div className="row" style={{ gap: 3, padding: '4px 6px', flexWrap: 'wrap', borderBottom: '1px solid var(--line)' }}>
-          {[
+          {(advanced ? [
             ['text3d', '3D Text'], ['text2d', '2D Text'], ['shape', 'Shape'], ['light', 'Light'],
             ['particles', 'Particles'], ['image', 'Image'], ['group', 'Group'],
-          ].map(([type, label]) => (
+          ] : [
+            ['text3d', '3D Text'], ['text2d', '2D Text'], ['image', 'Image'],
+          ]).map(([type, label]) => (
             <button key={type} type="button" className="chip" onClick={() => { addObject(type, {}); setAdding(false); }}>{label}</button>
           ))}
         </div>

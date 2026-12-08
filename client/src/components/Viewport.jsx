@@ -207,8 +207,8 @@ export default function Viewport() {
       const runtime = runtimeRef.current;
       if (runtime && !useStore.getState().exporting) {
         const state = useStore.getState();
-        const edit = state.viewMode === 'scene';
-        const follow = state.viewMode !== 'scene';
+        const edit = state.viewMode === 'scene' || state.viewMode === '2d';
+        const follow = !edit;
         runtime.sync(state.project, state.time, {
           analysis: state.analysis,
           selectedId: state.selectedId,
@@ -231,7 +231,7 @@ export default function Viewport() {
     const controls = transformRef.current;
     const runtime = runtimeRef.current;
     if (!controls || !runtime) return;
-    const canEdit = viewMode === 'scene' && selectedId && selectedId !== '__camera' && !program;
+    const canEdit = (viewMode === 'scene' || viewMode === '2d') && selectedId && selectedId !== '__camera' && !program;
     const obj = useStore.getState().project.objects.find((o) => o.id === selectedId);
     if (canEdit && obj && !obj.locked) {
       const root = runtime.getRoot(selectedId);
@@ -280,9 +280,27 @@ export default function Viewport() {
 
   const modeOptions = useMemo(() => ([
     { value: 'scene', label: 'Scene' },
+    { value: '2d', label: '2D' },
     { value: 'camera', label: 'Camera' },
     { value: 'preview', label: 'Preview' },
   ]), []);
+
+  // 2D workspace: flat front view with rotation locked (pan/zoom only).
+  useEffect(() => {
+    const runtime = runtimeRef.current;
+    if (!runtime?.controls) return;
+    if (viewMode === '2d') {
+      const target = useStore.getState().project.camera?.target || [0, 1, 0];
+      runtime.controls.enableRotate = false;
+      runtime.controls.target.set(target[0], target[1], target[2]);
+      runtime.camera.position.set(target[0], target[1], target[2] + 14);
+      runtime.controls.update();
+      if (gizmo !== 'translate') setUI({ gizmo: 'translate' });
+    } else {
+      runtime.controls.enableRotate = true;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode]);
 
   return (
     <div className="viewport" ref={hostRef} style={{ position: 'relative' }}>
@@ -292,7 +310,7 @@ export default function Viewport() {
           <button type="button" className={`iconbtn ${grid ? 'on' : ''}`} title="Toggle grid (G)" onClick={() => setUI({ grid: !grid })}><Grid3X3 /></button>
           <button type="button" className={`iconbtn ${axes ? 'on' : ''}`} title="Toggle axes (X)" onClick={() => setUI({ axes: !axes })}><Crosshair /></button>
           <span className="divider-line" />
-          {[['translate', Move3D, 'Move'], ['rotate', Rotate3D, 'Rotate'], ['scale', Scaling, 'Scale']].map(([mode, Icon, label]) => (
+          {(viewMode === '2d' ? [['translate', Move3D, 'Move']] : [['translate', Move3D, 'Move'], ['rotate', Rotate3D, 'Rotate'], ['scale', Scaling, 'Scale']]).map(([mode, Icon, label]) => (
             <button key={mode} type="button" className={`iconbtn ${gizmo === mode ? 'on' : ''}`} title={`${label} gizmo`} onClick={() => setUI({ gizmo: mode })}><Icon /></button>
           ))}
           <span className="divider-line" />
@@ -318,13 +336,13 @@ export default function Viewport() {
           }}
         >
           <canvas ref={canvasRef} className="viewport-canvas" style={{ width: '100%', height: '100%', display: 'block' }} />
-          {viewMode !== 'scene' ? <div className="vp-hud"><ScanEye /> {viewMode === 'camera' ? 'Camera output · no helpers' : 'Clean preview'}</div> : null}
+          {program ? <div className="vp-hud"><ScanEye /> Exporting — live preview paused to save memory</div> : viewMode !== 'scene' ? <div className="vp-hud"><ScanEye /> {viewMode === 'camera' ? 'Camera output · no helpers' : viewMode === '2d' ? '2D workspace · front view' : 'Clean preview'}</div> : null}
           {!ready ? <div className="viewport-loading"><span className="spinner" /> Starting WebGL</div> : null}
         </div>
       </div>
 
       <div className="viewport-bottom">
-        <span className="vp-label"><Video />{viewMode === 'scene' ? 'Orbit + gizmos' : 'Program camera'}</span>
+        <span className="vp-label"><Video />{viewMode === 'scene' ? 'Orbit + gizmos' : viewMode === '2d' ? '2D front view · pan + zoom' : 'Program camera'}</span>
         <span className="tl-hint" style={{ marginLeft: 'auto' }}>Hold middle mouse + drag to orbit view · Right-drag pans · Wheel zooms · Click selects · F focuses</span>
         <span className="vp-label"><Eye />{project.objects.filter((o) => o.visible !== false).length} visible / {project.objects.length}</span>
       </div>

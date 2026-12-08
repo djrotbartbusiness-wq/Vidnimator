@@ -283,7 +283,11 @@ app.get('/api/home', (req, res) => {
   const sections = (Array.isArray(homepage.sections) ? homepage.sections : []).filter((s) => s.enabled !== false).map((section) => {
     let items = [];
     const limit = Math.min(24, Number(section.limit) || 8);
-    if (section.id === 'featured') items = cards.filter((c) => c.featured).slice(0, limit);
+    if (section.id === 'featured') {
+      const order = Array.isArray(homepage.featuredOrder) ? homepage.featuredOrder : [];
+      const rank = (id) => { const i = order.indexOf(id); return i === -1 ? 9999 : i; };
+      items = cards.filter((c) => c.featured).sort((a, b) => rank(a.id) - rank(b.id) || b.views - a.views).slice(0, limit);
+    }
     else if (section.id === 'trending') items = [...cards].sort((a, b) => (b.views - a.views) || (b.likes - a.likes)).slice(0, limit);
     else if (section.id === 'demos') items = cards.filter((c) => c.kind === 'demo').slice(0, limit);
     else if (section.id === 'samples') items = cards.filter((c) => c.kind === 'sample').slice(0, limit);
@@ -386,6 +390,41 @@ function validateProjectPayload(body) {
   if (JSON.stringify(data).length > 18 * 1024 * 1024) throw Object.assign(new Error('Project data exceeds 18 MB.'), { status: 413 });
   return { title, description, category, tags, data };
 }
+
+// Guest publishing: signed-out visitors can submit a project (with preview
+// thumbnail and a display name) straight into the admin review queue.
+app.post('/api/guest/publish', (req, res) => {
+  if (!rateLimit(`guest-publish:${clientIp(req)}`, 5, 24 * 60 * 60 * 1000)) {
+    return res.status(429).json({ error: 'Daily guest submission limit reached. Sign in to publish more.' });
+  }
+  const guestName = String(req.body?.guestName || '')
+    .replace(/[^\w\- ]/g, '')
+    .trim()
+    .slice(0, 24);
+  if (guestName.length < 2) return res.status(400).json({ error: 'Enter a display name for your submission (at least 2 characters).' });
+  if (!req.body?.thumbnail) return res.status(400).json({ error: 'A preview thumbnail is required before publishing.' });
+  let title; let description; let category; let tags; let data;
+  try {
+    ({ title, description, category, tags, data } = validateProjectPayload(req.body));
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message });
+  }
+  let thumbnail;
+  try {
+    thumbnail = saveDataUrl(req.body.thumbnail, 'thumb');
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message });
+  }
+  const id = `p_${crypto.randomBytes(8).toString('hex')}`;
+  const stamp = nowIso();
+  data.name = title;
+  db.prepare(`INSERT INTO projects (id, owner_id, guest_name, title, description, category, tags, kind, status, data, thumbnail,
+    views, likes, featured, sort_weight, source, created_at, updated_at, published_at)
+    VALUES (?, NULL, ?, ?, ?, ?, ?, 'community', 'pending', ?, ?, 0, 0, 0, 0, 'guest', ?, ?, NULL)`)
+    .run(id, guestName, title, description, category, tags, JSON.stringify(data), thumbnail, stamp, stamp);
+  audit(`guest:${guestName}`, 'project.guest-submit', { id, title });
+  res.status(201).json({ ok: true, review: true, project: publicCard(projectRow(id)) });
+});
 
 app.post('/api/projects', requireUser, async (req, res) => {
   if (!rateLimit(`publish:${actorOf(req)}`, 25, 24 * 60 * 60 * 1000)) return res.status(429).json({ error: 'Daily publication limit reached.' });
@@ -738,6 +777,27 @@ app.put('/api/admin/homepage', requireAdmin, (req, res) => {
   }
   audit(req.user.username, 'admin.homepage.update', { sections: sections.length });
   res.json({ ok: true, homepage: value });
+});
+
+// Featured ordering: admins manually arrange which featured projects lead
+// the start page / PROJECTS featured rail.
+app.get('/api/admin/featured', requireAdmin, (_req, res) => {
+  const homepage = getSetting('homepage', {});
+  const order = Array.isArray(homepage.featuredOrder) ? homepage.featuredOrder : [];
+  const rows = db.prepare(`${cardSelect} WHERE p.featured = 1 ORDER BY p.views DESC LIMIT 100`).all().map(publicCard);
+  const rank = (id) => { const i = order.indexOf(id); return i === -1 ? 9999 : i; };
+  rows.sort((a, b) => rank(a.id) - rank(b.id) || b.views - a.views);
+  res.json({ projects: rows, order });
+});
+
+app.post('/api/admin/featured-order', requireAdmin, (req, res) => {
+  const order = Array.isArray(req.body?.order) ? req.body.order.map((id) => String(id).slice(0, 80)).filter(Boolean).slice(0, 100) : null;
+  if (!order) return res.status(400).json({ error: 'order must be an array of project ids.' });
+  const homepage = getSetting('homepage', {});
+  const value = { ...homepage, featuredOrder: order, updatedAt: nowIso() };
+  setSetting('homepage', value);
+  audit(req.user.username, 'admin.featured.reorder', { count: order.length });
+  res.json({ ok: true, order });
 });
 
 app.get('/api/admin/posts', requireAdmin, (_req, res) => {

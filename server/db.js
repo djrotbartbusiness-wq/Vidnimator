@@ -57,7 +57,8 @@ db.exec(`
     reject_reason TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    published_at TEXT
+    published_at TEXT,
+    guest_name TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_projects_kind ON projects(kind, status);
   CREATE INDEX IF NOT EXISTS idx_projects_views ON projects(views DESC);
@@ -106,6 +107,15 @@ db.exec(`
   );
 `);
 
+// Migrate older databases: guest submissions carry a display name instead
+// of an account owner.
+{
+  const columns = db.prepare("PRAGMA table_info(projects)").all().map((r) => r.name);
+  if (!columns.includes('guest_name')) {
+    db.exec('ALTER TABLE projects ADD COLUMN guest_name TEXT');
+  }
+}
+
 export const nowIso = () => new Date().toISOString();
 
 export function getSetting(key, fallback = null) {
@@ -153,7 +163,7 @@ export function cardFromRow(row) {
     featured: !!row.featured,
     sortWeight: row.sort_weight,
     source: row.source,
-    owner: row.owner_name || (row.kind === 'community' ? 'Community' : 'RTBRT Studio'),
+    owner: row.owner_name || row.guest_name || (row.kind === 'community' ? 'Community' : 'RTBRT Studio'),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     publishedAt: row.published_at,

@@ -182,6 +182,50 @@ async function main() {
     }
   }
 
+  console.log('\n[guest publishing + featured order]');
+  let guestProjectId = null;
+  try {
+    const tinyThumb = `data:image/png;base64,${solidPng(16, [40, 160, 200]).toString('base64')}`;
+    const guest = await req('POST', '/api/guest/publish', {
+      body: {
+        title: `Guest Smoke ${stamp}`,
+        description: 'guest flow',
+        category: 'General',
+        guestName: 'SmokeGuest',
+        thumbnail: tinyThumb,
+        data: { name: 'guest-smoke', width: 854, height: 480, fps: 30, duration: 2, objects: [] },
+      },
+    });
+    guestProjectId = guest.json?.project?.id;
+    check('guest can publish without an account (pending review)', guest.status === 201 && guest.json?.project?.status === 'pending', `status ${guest.status}`);
+    if (guestProjectId && adminCookie) {
+      const approved = await req('POST', `/api/admin/projects/${guestProjectId}/approve`, { cookie: adminCookie, body: {} });
+      check('admin approves guest submission', approved.status === 200);
+      const list = await req('GET', '/api/projects?kind=community&sort=popular');
+      const found = (list.json?.projects || []).find((p) => p.id === guestProjectId);
+      check('guest project listed with by: guestName', !!found && found.owner === 'SmokeGuest', found ? `owner=${found.owner}` : 'not listed');
+
+      const featured = await req('GET', '/api/admin/featured', { cookie: adminCookie });
+      const order = (featured.json?.projects || []).map((p) => p.id);
+      check('admin featured list loads', featured.status === 200 && order.length >= 1, `${order.length} featured`);
+      if (order.length >= 2) {
+        const reversed = [...order].reverse();
+        const saved = await req('POST', '/api/admin/featured-order', { cookie: adminCookie, body: { order: reversed } });
+        check('admin can save manual featured order', saved.status === 200);
+        const home2 = await req('GET', '/api/home');
+        const section = (home2.json?.sections || []).find((s) => s.id === 'featured');
+        check('home featured section first item follows manual order', section?.items?.[0]?.id === reversed[0], section?.items?.[0]?.id);
+        await req('POST', '/api/admin/featured-order', { cookie: adminCookie, body: { order } });
+      }
+    }
+  } catch (err) {
+    check('guest publishing flow', false, err.message);
+  } finally {
+    if (guestProjectId && adminCookie) {
+      await req('DELETE', `/api/admin/projects/${guestProjectId}`, { cookie: adminCookie });
+    }
+  }
+
   console.log('\n[export pipeline]');
   try {
     const h265 = await runExport({ format: 'mp4', encoder: 'h265', width: 854, height: 480 });

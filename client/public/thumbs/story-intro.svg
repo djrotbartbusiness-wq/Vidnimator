@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="640" viewBox="0 0 360 640">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#160a24"/><stop offset="1" stop-color="#3b1155"/></linearGradient></defs>
+<rect width="360" height="640" fill="url(#g)"/>
+<circle cx="270" cy="150" r="110" fill="#f0abfc" opacity="0.16"/>
+<circle cx="70" cy="520" r="90" fill="#f0abfc" opacity="0.1"/>
+<rect x="0" y="610" width="360" height="30" fill="#000" opacity="0.35"/>
+<text x="180" y="310" font-family="Arial, sans-serif" font-size="34" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="3">STORY</text>
+<text x="180" y="352" font-family="Arial, sans-serif" font-size="13" fill="#f0abfc" text-anchor="middle" letter-spacing="5">VERTICAL INTRO</text>
+</svg>

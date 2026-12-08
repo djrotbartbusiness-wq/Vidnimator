@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  CloudUpload, Download, FolderOpen, Home, Redo2, Save, Settings, Sparkles, Undo2, Upload, Wand2, Zap,
+  CloudUpload, Download, FolderOpen, Home, Lock, Redo2, Save, Settings, Sparkles, Undo2, Upload, Wand2, Zap,
 } from 'lucide-react';
 import { useStore } from '../store.js';
 import { NumberInput, Select } from './ui.jsx';
@@ -29,6 +29,9 @@ export default function TopBar() {
   const saveProject = useStore((s) => s.saveProject);
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
+  const advancedMode = useStore((s) => s.advancedMode);
+  const setAdvancedMode = useStore((s) => s.setAdvancedMode);
+  const advanced = Boolean(user && advancedMode);
   const newProject = useStore((s) => s.newProject);
   const [name, setName] = useState(project.name);
 
@@ -113,7 +116,19 @@ export default function TopBar() {
         ) : (
           <button type="button" className="btn ghost sm" onClick={() => setModal('auth', true)}>Sign in</button>
         )}
-        <button type="button" className="btn sm" title="AI scene & edit assistant" onClick={() => setModal('ai', true)}><Wand2 />AI</button>
+        <div className="mode-toggle" role="group" aria-label="Workspace mode">
+          <button type="button" className={!advanced ? 'active' : ''} onClick={() => setAdvancedMode(false)} title="Simple workspace: text, images, textures and audio">Simple</button>
+          <button
+            type="button"
+            className={advanced ? 'active' : ''}
+            disabled={!user}
+            onClick={() => setAdvancedMode(true)}
+            title={user ? 'Advanced workspace: full studio (keyframes, physics, shaders, particles)' : 'Sign in to unlock the Advanced workspace'}
+          >
+            {!user ? <Lock size={9} /> : null}Advanced
+          </button>
+        </div>
+        {advanced ? <button type="button" className="btn sm" title="AI scene & edit assistant" onClick={() => setModal('ai', true)}><Wand2 />AI</button> : null}
         <button type="button" className="btn sm" title="Render settings" onClick={() => setModal('render', true)}><CloudUpload />Render</button>
         <button type="button" className="btn sm primary" title="Export real video (Ctrl+E)" onClick={() => setModal('export', true)}><Download />Export</button>
         <button type="button" className="btn sm amber" title="Publish to the homepage" onClick={() => setModal('publish', true)}><Upload />Publish</button>

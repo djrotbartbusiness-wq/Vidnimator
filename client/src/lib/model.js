@@ -385,6 +385,11 @@ export const TEMPLATES = [
   { id: 'preset-fairy-maker', name: 'Fairy Dust Tail Maker', category: 'Presets', kind: 'preset', thumb: '/thumbs/fairy-maker.svg' },
   { id: 'preset-smoke-signal', name: 'Smoke Signal Title', category: 'Presets', kind: 'preset', thumb: '/thumbs/smoke-signal.svg' },
   { id: 'demo-gravity-play', name: 'Gravity Playground', category: 'VFX Samples', kind: 'demo', thumb: '/thumbs/gravity-play.svg' },
+  { id: 'demo-aurora-title', name: 'Aurora Borealis Title', category: '3D Typography', kind: 'demo', thumb: '/thumbs/aurora-title.svg' },
+  { id: 'sample-chrome-city', name: 'Chrome City Flythrough', category: '3D Typography', kind: 'sample', thumb: '/thumbs/chrome-city.svg' },
+  { id: 'preset-neon-vortex', name: 'Neon Vortex Loop', category: 'Presets', kind: 'preset', thumb: '/thumbs/neon-vortex.svg' },
+  { id: 'sample-story-intro', name: 'Vertical Story Intro', category: 'Social & Vertical', kind: 'sample', thumb: '/thumbs/story-intro.svg' },
+  { id: 'sample-tiktok-loop', name: 'TikTok Loop Title', category: 'Social & Vertical', kind: 'sample', thumb: '/thumbs/tiktok-loop.svg' },
 ];
 
 export const ASSET_TABS = [

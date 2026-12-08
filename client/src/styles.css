@@ -407,7 +407,8 @@ input[type='file'] { display: none; }
    Layers
    -------------------------------------------------------------------------- */
 .layers { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.layers-head { display: flex; align-items: center; gap: 3px; padding: 5px 6px; border-bottom: 1px solid var(--line); flex: none; }
+.layers-head { display: flex; align-items: center; gap: 3px; padding: 5px 6px; border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap; row-gap: 3px; min-width: 0; }
+.layers-head > * { flex: none; }
 .layers-list { overflow: auto; min-height: 0; flex: 1; padding: 3px; }
 .layer {
   display: flex; align-items: center; gap: 4px; height: 27px; padding: 0 4px 0 2px;
@@ -722,7 +723,7 @@ input[type='file'] { display: none; }
 .admin-side .admin-nav.active { color: var(--cyan); background: rgba(34, 211, 238, 0.07); border-color: var(--cyan-dim); }
 .admin-side .admin-foot { margin-top: auto; font-size: 8.5px; color: var(--ink-4); padding: 6px; line-height: 1.6; }
 .admin-main { padding: 14px; overflow: auto; min-height: 0; }
-.admin-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 14px; }
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 7px; margin-bottom: 14px; }
 .admin-stat { border: 1px solid var(--line); background: #070b10; padding: 8px 9px; position: relative; overflow: hidden; }
 .admin-stat::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--cyan-dim); }
 .admin-stat.amber::after { background: var(--amber-dim); }
@@ -787,6 +788,12 @@ input[type='file'] { display: none; }
 .seg button { flex: 1; height: 26px; background: #070b10; border: none; border-right: 1px solid var(--line-soft); color: var(--ink-3); font-size: 9.5px; cursor: pointer; }
 .seg button:last-child { border-right: none; }
 .seg button.active { color: var(--cyan); background: rgba(34, 211, 238, 0.08); }
+.mode-toggle { display: inline-flex; border: 1px solid var(--line); background: #070b10; flex: none; }
+.mode-toggle button { height: 24px; padding: 0 9px; background: transparent; border: none; border-right: 1px solid var(--line-soft); color: var(--ink-3); font-size: 9.5px; letter-spacing: 0.05em; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-family: inherit; }
+.mode-toggle button:last-child { border-right: none; }
+.mode-toggle button.active { color: var(--cyan); background: rgba(34, 211, 238, 0.09); }
+.mode-toggle button:disabled { opacity: 0.55; cursor: not-allowed; }
+.mode-toggle button:not(:disabled):hover { color: var(--ink); }
 .seg button:hover { color: var(--ink); }
 .divider-line { height: 1px; background: var(--line-soft); margin: 4px 0; }
 .badge-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-4); }
@@ -1148,7 +1155,10 @@ button.chip { font-family: inherit; }
   .studio-main > .viewport { height: 54vh; min-height: 320px; flex: none; }
   .timeline { flex: none; }
   .timeline-body { grid-template-columns: 124px minmax(0, 1fr); height: 184px; }
-  .studio-body > .panel:first-child { order: 2; height: 430px; flex: none; border-right: none; border-top: 1px solid var(--line); }
+  .studio-body > .panel:first-child { order: 2; height: 430px; flex: none; border-right: none; border-top: 1px solid var(--line); min-width: 0; }
+  .studio-body > .panel:first-child > div { min-width: 0; }
+  .studio-body > .panel:first-child > div > * { min-width: 0; }
+  .layers, .assetlib, .layers-list { min-width: 0; }
   .inspector-panel { order: 3; display: flex; height: 400px; flex: none; border-top: 1px solid var(--line); }
   .viewport-bottom .tl-hint { display: none; }
   .viewport-top { flex-wrap: wrap; row-gap: 6px; }
@@ -1194,6 +1204,31 @@ button.chip { font-family: inherit; }
   .keybind-row { grid-template-columns: minmax(0, 1fr) 118px auto 24px; }
   .export-summary { grid-template-columns: repeat(2, 1fr); }
   .curve-editor { height: 150px; }
+}
+
+@media (max-width: 640px) {
+  /* Overlap fixes: every crowded bar wraps instead of colliding */
+  .topbar { gap: 6px; }
+  .topbar-actions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  .topbar-actions .btn { padding: 0 8px; }
+  .topbar-actions .btn.sm { font-size: 9px; }
+  .brand-name { font-size: 11px; letter-spacing: 0.14em; }
+  .mode-toggle button { height: 28px; padding: 0 7px; font-size: 9px; }
+  .viewport-top { gap: 6px; }
+  .vp-group { flex-wrap: wrap; gap: 4px; }
+  .vp-label { font-size: 9px; }
+  .timeline-head { gap: 4px; }
+  .timeline-head .iconbtn { flex: none; }
+  .transport .iconbtn { width: 30px; }
+  .layers-head { flex-wrap: wrap; row-gap: 4px; }
+  .inspector-title { gap: 6px; }
+  .inspector-tabs button { padding: 8px 6px; }
+  .modal-foot { flex-wrap: wrap; }
+  .modal-foot .btn { flex: 0 1 auto; }
+  .start-nav-right { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+  .projects-hero-actions .btn, .start-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .home-search { flex: 1 1 100%; width: auto; }
+  .export-summary div b { font-size: 11px; }
 }
 
 @media (pointer: coarse) {

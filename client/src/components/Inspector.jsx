@@ -804,11 +804,15 @@ export default function Inspector() {
 
   const maps = camera ? (project.camera.audioMap || []) : (obj?.audioMap || []);
 
+  const user = useStore((s) => s.user);
+  const advancedMode = useStore((s) => s.advancedMode);
+  const advanced = Boolean(user && advancedMode);
+
   const tabs = useMemo(() => ([
     { id: 'object', label: camera ? 'Camera' : 'Layer' },
     { id: 'scene', label: 'Scene' },
-    { id: 'effects', label: 'FX' },
-  ]), [camera]);
+    ...(advanced ? [{ id: 'effects', label: 'FX' }] : []),
+  ]), [camera, advanced]);
 
   return (
     <div className="inspector">
@@ -843,29 +847,30 @@ export default function Inspector() {
 
       <div className="inspector-scroll">
         {tab === 'scene' ? <ScenePanel /> : null}
-        {tab === 'effects' ? <EffectsPanel /> : null}
+        {tab === 'effects' && advanced ? <EffectsPanel /> : null}
         {tab === 'object' ? (
           camera ? (
             <>
               <CameraPanel />
-              <AudioMappings target="__camera" maps={maps} />
+              {advanced ? <AudioMappings target="__camera" maps={maps} /> : null}
             </>
           ) : obj ? (
             <>
               <TransformPanel obj={obj} id={obj.id} />
               {(obj.type === 'text3d' || obj.type === 'text2d') ? <TextPanel obj={obj} id={obj.id} /> : null}
               {obj.type === 'image' ? <ImagePanel obj={obj} id={obj.id} /> : null}
-              {obj.type === 'video' ? <VideoPanel obj={obj} id={obj.id} /> : null}
-              {obj.type === 'shape' ? <ShapePanel obj={obj} id={obj.id} /> : null}
-              {obj.type === 'model' ? <ModelPanel obj={obj} id={obj.id} /> : null}
-              {obj.type === 'particles' ? <ParticlesPanel obj={obj} id={obj.id} /> : null}
-              {obj.type === 'light' ? <LightPanel obj={obj} id={obj.id} /> : null}
+              {advanced && obj.type === 'video' ? <VideoPanel obj={obj} id={obj.id} /> : null}
+              {advanced && obj.type === 'shape' ? <ShapePanel obj={obj} id={obj.id} /> : null}
+              {advanced && obj.type === 'model' ? <ModelPanel obj={obj} id={obj.id} /> : null}
+              {advanced && obj.type === 'particles' ? <ParticlesPanel obj={obj} id={obj.id} /> : null}
+              {advanced && obj.type === 'light' ? <LightPanel obj={obj} id={obj.id} /> : null}
               <AppearancePanel obj={obj} id={obj.id} />
-              {(obj.type === 'text3d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image') ? <MaterialPanel obj={obj} id={obj.id} /> : null}
-              {obj.type !== 'particles' && obj.type !== 'light' ? <PhysicsPanel obj={obj} id={obj.id} /> : null}
-              {(obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image' || obj.type === 'video') ? <TailPanel obj={obj} id={obj.id} /> : null}
-              <AudioMappings target={obj.id} maps={maps} />
-              <AnimationPanel obj={obj} id={obj.id} />
+              {(obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image') ? <MaterialPanel obj={obj} id={obj.id} /> : null}
+              {advanced && obj.type !== 'particles' && obj.type !== 'light' ? <PhysicsPanel obj={obj} id={obj.id} /> : null}
+              {advanced && (obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image' || obj.type === 'video') ? <TailPanel obj={obj} id={obj.id} /> : null}
+              {advanced ? <AudioMappings target={obj.id} maps={maps} /> : null}
+              {advanced ? <AnimationPanel obj={obj} id={obj.id} /> : null}
+              {!advanced ? <div className="tiny dim" style={{ padding: '2px 2px 6px' }}>Simple workspace: edit text, images, textures and audio. Sign in and switch to Advanced (top bar) for keyframes, physics, effects and more.</div> : null}
             </>
           ) : (
             <div className="insp-section-body">

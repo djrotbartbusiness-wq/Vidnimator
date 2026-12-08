@@ -127,6 +127,7 @@ export async function exportVideo({
   start = 0,
   end = project.duration,
   includeAudio = true,
+  watermark = true,
   audioBitrate = '',
   bitrate = '',
   onProgress,
@@ -144,6 +145,63 @@ export async function exportVideo({
   const frameQuality = quality === 'maximum' ? 0.95 : quality === 'high' ? 0.9 : quality === 'draft' ? 0.8 : 0.85;
   const hasAudio = Boolean(project.audio?.src || (project.sfx || []).some((c) => c.src)) && includeAudio && !container.includes('sequence') && container !== 'gif';
   let jobId = null;
+
+  // Watermark: a pre-rendered "Created with VIDNIMATOR" pill stamped onto
+  // every captured frame on a 2D canvas (cheap: one extra draw + encode).
+  let watermarkState = null;
+  if (watermark) {
+    try {
+      const scale = Math.max(0.55, Math.min(2.2, Math.min(width, height) / 640));
+      const overlay = document.createElement('canvas');
+      overlay.width = width; overlay.height = height;
+      const octx = overlay.getContext('2d');
+      const label = 'Created with VIDNIMATOR';
+      const fontPx = Math.round(21 * scale);
+      octx.font = `600 ${fontPx}px "Segoe UI", Arial, sans-serif`;
+      try { octx.letterSpacing = `${Math.round(1.5 * scale)}px`; } catch { /* older canvas */ }
+      const textW = octx.measureText(label).width;
+      const padX = Math.round(14 * scale);
+      const pillW = Math.ceil(textW + padX * 2);
+      const pillH = Math.round(34 * scale);
+      const px = width - pillW - Math.round(16 * scale);
+      const py = height - pillH - Math.round(16 * scale);
+      octx.save();
+      octx.beginPath();
+      if (typeof octx.roundRect === 'function') octx.roundRect(px, py, pillW, pillH, pillH / 2);
+      else octx.rect(px, py, pillW, pillH);
+      octx.fillStyle = 'rgba(4, 10, 14, 0.55)';
+      octx.fill();
+      octx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      octx.lineWidth = Math.max(1, Math.round(1.2 * scale));
+      octx.stroke();
+      octx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      octx.textAlign = 'center';
+      octx.textBaseline = 'middle';
+      octx.fillText(label, px + pillW / 2, py + pillH / 2 + 1);
+      octx.restore();
+      const work = document.createElement('canvas');
+      work.width = width; work.height = height;
+      watermarkState = { overlay, work, ctx: work.getContext('2d') };
+    } catch {
+      watermarkState = null;
+    }
+  }
+  const stampFrame = async (blob) => {
+    if (!watermarkState) return blob;
+    try {
+      const bmp = await createImageBitmap(blob);
+      watermarkState.ctx.drawImage(bmp, 0, 0, width, height);
+      try { bmp.close(); } catch { /* ignore */ }
+      watermarkState.ctx.drawImage(watermarkState.overlay, 0, 0);
+      const out = await new Promise((resolve) => {
+        watermarkState.work.toBlob(resolve, png ? 'image/png' : 'image/jpeg', frameQuality);
+      });
+      return out || blob;
+    } catch {
+      watermarkState = null;
+      return blob;
+    }
+  };
 
   const report = (patch) => onProgress?.({ totalFrames, ...patch });
   const checkCancel = () => {
@@ -218,7 +276,8 @@ export async function exportVideo({
         followCamera: true,
         selection: false,
       });
-      const blob = await runtime.captureFrame({ type: frameType, quality: frameQuality });
+      const captured = await runtime.captureFrame({ type: frameType, quality: frameQuality });
+      const blob = watermarkState ? await stampFrame(captured) : captured;
       chunk.push({ index, blob });
       if (chunk.length >= CHUNK_FRAMES) {
         flushChunk(chunk);

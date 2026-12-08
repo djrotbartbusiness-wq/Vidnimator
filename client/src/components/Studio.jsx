@@ -130,6 +130,7 @@ export default function Studio() {
       if (is('gizmoScale')) { s.setUI({ gizmo: 'scale' }); return; }
       if (is('focusSelected')) { window.dispatchEvent(new CustomEvent('vid:focus-selected')); return; }
       if (is('addKeyframe')) {
+        if (!s.user || !s.advancedMode) { s.toast('Keyframes are part of the Advanced workspace. Sign in and switch modes (top bar) to animate.', 'warn'); return; }
         if (s.selectedId === '__camera') s.addKeyframe('__camera', 'camera.position.z');
         else if (s.selectedId) s.addKeyframe(s.selectedId, 'appearance.opacity');
         return;
