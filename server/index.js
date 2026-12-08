@@ -11,7 +11,7 @@ import {
 import {
   attachUser, requireUser, requireAdmin, createSession, destroySession, setSessionCookie,
   registerUser, verifyPassword, validatePassword, validateUsername, rateLimit, clientIp,
-  sameOrigin, hashPassword,
+  sameOrigin, hashPassword, parseCookies,
 } from './auth.js';
 import { seedDatabase } from './seed.js';
 import { verifyAdminCredential, syncAdminUser, setAdminPassword, isAdminUsername, adminFileInfo } from './adminStore.js';
@@ -265,6 +265,15 @@ function publicCard(row) {
 }
 
 app.get('/api/home', (req, res) => {
+  // Unique-visitor counter: a first-time browser gets a long-lived cookie
+  // and increments the total exactly once.
+  const cookies = parseCookies(req);
+  let visitors = Number(getSetting('site.visitors', 0)) || 0;
+  if (!cookies.vid_visitor) {
+    visitors += 1;
+    setSetting('site.visitors', visitors);
+    res.setHeader('Set-Cookie', `vid_visitor=${crypto.randomBytes(10).toString('hex')}; Path=/; Max-Age=${60 * 60 * 24 * 365}; HttpOnly; SameSite=Lax`);
+  }
   const site = getSetting('site', {});
   const homepage = getSetting('homepage', { sections: [], hero: {} });
   const posts = db.prepare('SELECT id, title, body, pinned, author, created_at, updated_at FROM posts WHERE published = 1 ORDER BY pinned DESC, created_at DESC LIMIT 12').all();
@@ -291,6 +300,7 @@ app.get('/api/home', (req, res) => {
     community: cards.filter((c) => c.kind === 'community').length,
     total: cards.length,
     opens: cards.reduce((sum, c) => sum + c.views, 0),
+    visitors,
   };
   res.json({
     site,
@@ -595,6 +605,7 @@ app.get('/api/admin/stats', requireAdmin, (_req, res) => {
     community: count("SELECT COUNT(*) n FROM projects WHERE kind = 'community'"),
     posts: count('SELECT COUNT(*) n FROM posts'),
     views: count('SELECT COALESCE(SUM(views),0) n FROM projects'),
+    siteVisits: Number(getSetting('site.visitors', 0)) || 0,
     likes: count('SELECT COALESCE(SUM(likes),0) n FROM projects'),
     media: count('SELECT COUNT(*) n FROM media'),
     exportsActive: listJobs().filter((j) => ['rendering', 'encoding', 'preparing'].includes(j.state)).length,

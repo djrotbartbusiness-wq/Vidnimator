@@ -193,7 +193,7 @@ export default function Projects() {
             <span className="eyebrow start-eyebrow"><LayoutGrid size={11} />The editable library</span>
             <h1 className="projects-title">PROJECTS</h1>
             <p className="start-lead">
-              Official demos, BluffTitler-style samples, material presets and approved community work. Every project includes a rendered preview thumbnail and a real, fully editable timeline. Ranked by how many people opened it.
+              A library of finished, editable projects from the studio team and the community. Pick a preview, open it in the studio, and make it your own.
             </p>
             <div className="projects-hero-actions">
               <button type="button" className="btn primary start-big" onClick={() => document.getElementById('projects-grid')?.scrollIntoView({ behavior: 'smooth' })}><Sparkles />Browse all projects<ArrowRight /></button>
@@ -203,7 +203,7 @@ export default function Projects() {
           <div className="projects-hero-stats">
             <div className="projects-stat"><b>{data?.counts?.total ?? '—'}</b><span>Projects</span></div>
             <div className="projects-stat"><b>{(data?.counts?.opens ?? 0).toLocaleString()}</b><span>Total opens</span></div>
-            <div className="projects-stat"><b>{data?.counts?.community ?? 0}</b><span>Community</span></div>
+            <div className="projects-stat"><b>{(data?.counts?.visitors ?? 0).toLocaleString()}</b><span>Visitors</span></div>
             <div className="projects-stat"><b>{popular[0]?.views?.toLocaleString() ?? '—'}</b><span>Most opened</span></div>
           </div>
         </header>

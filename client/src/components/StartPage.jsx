@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight, ArrowUpRight, AudioLines, Boxes, Camera, Clapperboard, Cpu, Eye,
-  Film, Flame, Gauge, Heart, KeyRound, Layers, LayoutGrid, LogIn, LogOut,
+  Film, Flame, Heart, KeyRound, Layers, LayoutGrid, LogIn, LogOut, Users,
   Play, Search, ShieldCheck, Sparkles, Star, Type, User, Wand2, Zap,
 } from 'lucide-react';
 import { useStore } from '../store.js';
@@ -18,7 +18,7 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { n: '01', title: 'Pick a project', text: 'Open an official demo, a BluffTitler-style sample or a community project. Every preview is a real editable timeline.' },
+  { n: '01', title: 'Pick a project', text: 'Open a demo, a sample template or a community project from the library. Every preview opens as a fully editable scene.' },
   { n: '02', title: 'Make it yours', text: 'Swap text, media and materials. Add keyframes, reactions and sound effects. The animation survives every replacement.' },
   { n: '03', title: 'Publish or export', text: 'Render a real MP4 at up to 4K, or submit to the PROJECTS library for admin review and homepage spotlight.' },
 ];
@@ -136,7 +136,7 @@ export default function StartPage() {
               <span className="start-outline">feels</span> <span className="start-glow">expensive.</span>
             </h1>
             <p className="start-lead">
-              {data?.site?.tagline || 'Build cinematic titles, audio-reactive visuals and complete motion-graphics projects in the browser. Real Three.js rendering. Real FFmpeg export. Every layer editable — nothing is a video placeholder.'}
+              {data?.site?.tagline || 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.'}
             </p>
             <div className="start-actions">
               <button type="button" className="btn primary start-big" onClick={goProjects}><LayoutGrid />Browse templates<ArrowRight /></button>
@@ -146,6 +146,7 @@ export default function StartPage() {
             <div className="start-facts">
               <div><b>{data?.counts?.total ?? '—'}</b><span>Editable projects</span></div>
               <div><b>{(data?.counts?.opens ?? 0).toLocaleString()}</b><span>Studio opens</span></div>
+              <div><b>{(data?.counts?.visitors ?? 0).toLocaleString()}</b><span>Visitors</span></div>
               <div><b>{data?.counts?.demos ?? '—'}</b><span>Demos</span></div>
               <div><b>4K</b><span>MP4 export</span></div>
             </div>
@@ -169,7 +170,7 @@ export default function StartPage() {
               <Flame size={11} /><span>Popular</span><b>{hero ? hero.views.toLocaleString() : '—'} opens</b>
             </div>
             <div className="start-float start-float-b">
-              <Gauge size={11} /><span>Render</span><b>Three.js · FFmpeg</b>
+              <Users size={11} /><span>Visitors</span><b>{(data?.counts?.visitors ?? 0).toLocaleString()}</b>
             </div>
             <div className="start-float start-float-c">
               <ShieldCheck size={11} /><span>Curated by</span><b>RTBRT</b>

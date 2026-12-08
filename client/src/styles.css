@@ -1124,3 +1124,85 @@ button.chip { font-family: inherit; }
   .shortcuts-grid { grid-template-columns: 1fr; }
   .topbar-meta { display: none; }
 }
+
+/* --------------------------------------------------------------------------
+   Mobile GUI (phones & small tablets)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  .studio-body { grid-template-columns: 222px minmax(0, 1fr) 272px; }
+  .start-showcase, .start-features, .start-steps { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 900px) {
+  /* Studio stacks vertically: viewport, timeline, assets, inspector */
+  .studio { grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .topbar { flex-wrap: wrap; height: auto; min-height: 44px; padding: 6px 8px; row-gap: 6px; }
+  .topbar .divider { display: none; }
+  .brand { border-right: none; }
+  .topbar-actions { flex-wrap: wrap; }
+  .studio-body { display: flex; flex-direction: column; height: auto; min-height: 0; overflow: visible; }
+  .studio-main { order: 1; display: flex; flex-direction: column; flex: none; border-left: none; border-right: none; min-width: 0; width: 100%; }
+  .studio-main > .viewport, .timeline, .tl-right { min-width: 0; }
+  .studio { overflow-x: hidden; }
+  .studio-center { height: 54vh; min-height: 320px; flex: none; }
+  .studio-main > .viewport { height: 54vh; min-height: 320px; flex: none; }
+  .timeline { flex: none; }
+  .timeline-body { grid-template-columns: 124px minmax(0, 1fr); height: 184px; }
+  .studio-body > .panel:first-child { order: 2; height: 430px; flex: none; border-right: none; border-top: 1px solid var(--line); }
+  .inspector-panel { order: 3; display: flex; height: 400px; flex: none; border-top: 1px solid var(--line); }
+  .viewport-bottom .tl-hint { display: none; }
+  .viewport-top { flex-wrap: wrap; row-gap: 6px; }
+  .vp-group { flex-wrap: wrap; }
+
+  /* Start + Projects */
+  .start-nav { flex-wrap: wrap; height: auto; padding: 8px 0; row-gap: 8px; }
+  .start-links { order: 3; width: 100%; overflow-x: auto; display: flex; scrollbar-width: none; }
+  .start-links::-webkit-scrollbar { display: none; }
+  .start-links a, .start-links button { flex: none; padding: 8px 10px; }
+  .start-hero { grid-template-columns: 1fr; padding: 34px 0 24px; gap: 26px; }
+  .start-split { grid-template-columns: 1fr; }
+  .projects-hero { grid-template-columns: 1fr; padding: 34px 0 22px; }
+  .projects-toolbar { position: static; }
+  .home-search { width: 100%; flex: 1 1 100%; }
+  .projects-toolbar select { flex: 1 1 140px; width: auto !important; }
+  .filter-pills { width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .filter-pills::-webkit-scrollbar { display: none; }
+  .filter-pills button { flex: none; }
+  .modal-backdrop { padding: 8px; }
+  .modal { width: 96vw; max-height: 94vh; }
+  .insp-grid2 { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 640px) {
+  .start-inner { padding: 0 14px 48px; }
+  .start-showcase, .start-features, .start-steps { grid-template-columns: 1fr; }
+  .start-facts { gap: 16px; }
+  .start-facts div b { font-size: 16px; }
+  .start-float-a { top: -10px; left: 4px; }
+  .start-float-b { bottom: 44px; right: 4px; }
+  .start-rank-row { gap: 8px; padding: 7px 8px; }
+  .start-rank-views { min-width: 0; }
+  .card-grid { grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 9px; }
+  .projects-rail { grid-auto-columns: 202px; }
+  .projects-grid-head h2 { font-size: 16px; }
+  .start-footer { flex-direction: column; align-items: flex-start; }
+  .start-footer-end { align-items: flex-start; }
+  .timeline-body { grid-template-columns: 104px minmax(0, 1fr); height: 168px; }
+  .studio-center { height: 46vh; min-height: 280px; }
+  .studio-main > .viewport { height: 46vh; min-height: 280px; }
+  .time-display { min-width: 84px; font-size: 11px; }
+  .keybind-row { grid-template-columns: minmax(0, 1fr) 118px auto 24px; }
+  .export-summary { grid-template-columns: repeat(2, 1fr); }
+  .curve-editor { height: 150px; }
+}
+
+@media (pointer: coarse) {
+  .btn { height: 34px; padding: 0 12px; }
+  .btn.sm { height: 29px; }
+  .iconbtn { width: 32px; height: 32px; }
+  .iconbtn.sm { width: 27px; height: 27px; }
+  .transport .iconbtn { width: 34px; height: 30px; }
+  input[type='text'], input[type='number'], input[type='password'], input[type='search'], input[type='email'], select, textarea { height: 36px; font-size: 16px; }
+  textarea { height: auto; }
+  .start-links a, .start-links button { padding: 10px 11px; }
+}

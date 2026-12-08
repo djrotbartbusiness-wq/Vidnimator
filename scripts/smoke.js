@@ -107,6 +107,9 @@ async function main() {
   check('every card has an owner', cards.every((c) => typeof c.owner === 'string' && c.owner.length > 0));
   const sorted = cards.every((c, i) => i === 0 || (cards[i - 1].views ?? 0) >= (c.views ?? 0));
   check('cards sorted by opens (views desc)', sorted);
+  check('visitor counter present', typeof home.json?.counts?.visitors === 'number' && home.json.counts.visitors >= 1, `${home.json?.counts?.visitors} visitors`);
+  const homeText = JSON.stringify(home.json);
+  check('no BluffTitler references in home feed', !/blufftitler/i.test(homeText));
   check('admin posts present', (home.json?.posts || []).length >= 1, `${home.json?.posts?.length || 0} posts`);
 
   console.log('\n[admin credentials]');

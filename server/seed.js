@@ -5,7 +5,8 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 5;
+const SEED_VERSION = 6;
+const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
 const deep = (a, b) => {
@@ -1118,7 +1119,7 @@ const DEFAULT_HOMEPAGE = {
   hero: {
     eyebrow: 'RTBRT MOTION STUDIO  /  V1.0',
     title: 'MAKE TITLES\nTHAT MOVE',
-    subtitle: 'AI-assisted 3D typography, keyframe animation and audio-reactive motion. Preview in real time, then export a real MP4 frame by frame.',
+    subtitle: 'Open a project, customize every scene in the studio, then publish or export your finished video.',
     ctaPrimary: 'Open Studio',
     ctaSecondary: 'Browse demos',
     heroProject: 'demo-bass-pulse',
@@ -1196,10 +1197,21 @@ export function seedDatabase({ force = false } = {}) {
     setSetting('site', {
       name: 'VIDNIMATOR',
       brand: 'Developed by RTBRT',
-      tagline: 'AI-Powered 2D/3D Animation & Motion Graphics Studio',
+      tagline: SITE_TAGLINE,
       contact: '',
       communityEnabled: true,
     });
+  } else {
+    // Migrate older default taglines to the current start-page copy.
+    const site = getSetting('site', {});
+    const outdated = [
+      'AI-Powered 2D/3D Animation & Motion Graphics Studio',
+      'Build cinematic titles, audio-reactive visuals and complete motion-graphics projects in the browser. Real Three.js rendering. Real FFmpeg export. Every layer editable - nothing is a video placeholder.',
+      'Build cinematic titles, audio-reactive visuals and complete motion-graphics projects in the browser. Real Three.js rendering. Real FFmpeg export. Every layer editable — nothing is a video placeholder.',
+    ];
+    if (!site.tagline || outdated.includes(site.tagline)) {
+      setSetting('site', { ...site, tagline: SITE_TAGLINE });
+    }
   }
   setSetting('seed.version', SEED_VERSION);
   setSetting('seed.updatedAt', stamp);
