@@ -1,0 +1,333 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight, ArrowUpRight, AudioLines, Boxes, Camera, Clapperboard, Cpu, Eye,
+  Film, Flame, Gauge, Heart, KeyRound, Layers, LayoutGrid, LogIn, LogOut,
+  Play, Search, ShieldCheck, Sparkles, Star, Type, User, Wand2, Zap,
+} from 'lucide-react';
+import { useStore } from '../store.js';
+import { api } from '../lib/api.js';
+import { Alert, Spinner } from './ui.jsx';
+
+const FEATURES = [
+  { icon: Type, title: 'Real 3D typography', text: 'Extruded, bevelled and outlined text built with Three.js geometry. Gold, chrome, glass, neon, liquid and hologram materials with editable depth.', tag: '3D' },
+  { icon: AudioLines, title: 'Audio-reactive motion', text: 'Import music, analyse seven FFT bands and map any band to position, scale, glow or camera shake. Deterministic, so exports match the preview.', tag: 'SYNC' },
+  { icon: Layers, title: 'Keyframe timeline', text: 'Frame-accurate tracks, easing curves, bezier editing, auto-key and sound-effect clips. Every value can be animated and inspected.', tag: 'TIMELINE' },
+  { icon: Cpu, title: 'AI scene assistant', text: 'Describe a scene or an edit in plain language. The assistant builds real, fully editable layers. Works offline with a built-in planner.', tag: 'AI' },
+  { icon: Film, title: 'True FFmpeg export', text: 'Every frame is captured from the live scene and encoded to MP4 H.264, WebM, PNG/JPEG sequences or GLB — with mixed audio.', tag: 'EXPORT' },
+  { icon: Camera, title: 'Cinematic 3D camera', text: 'Perspective and orthographic cameras, orbit, pan and dolly with the mouse, keyframed fly-bys and depth of field.', tag: 'CAMERA' },
+];
+
+const STEPS = [
+  { n: '01', title: 'Pick a project', text: 'Open an official demo, a BluffTitler-style sample or a community project. Every preview is a real editable timeline.' },
+  { n: '02', title: 'Make it yours', text: 'Swap text, media and materials. Add keyframes, reactions and sound effects. The animation survives every replacement.' },
+  { n: '03', title: 'Publish or export', text: 'Render a real MP4 at up to 4K, or submit to the PROJECTS library for admin review and homepage spotlight.' },
+];
+
+const FALLBACK = '/thumbs/bass-pulse.svg';
+
+function Thumb({ project, className = '' }) {
+  return (
+    <div className={`start-preview ${className}`} style={{ backgroundImage: `url(${project.thumbnail || FALLBACK})` }}>
+      <span className={`kind-badge ${project.kind}`}>{project.kind === 'demo' ? 'Demo' : project.kind === 'sample' ? 'Sample' : project.kind === 'preset' ? 'Preset' : 'Community'}</span>
+      <div className="start-preview-foot">
+        <span className="pv-dot" />
+        <b>{project.title}</b>
+        <span className="tiny dim">by {project.owner || 'RTBRT Studio'}</span>
+      </div>
+    </div>
+  );
+}
+
+function MiniCard({ project, onOpen, delay = 0 }) {
+  return (
+    <button type="button" className="start-mini" style={{ animationDelay: `${delay}ms` }} onClick={() => onOpen(project)}>
+      <div className="start-mini-thumb" style={{ backgroundImage: `url(${project.thumbnail || FALLBACK})` }} />
+      <div className="grow" style={{ minWidth: 0, textAlign: 'left' }}>
+        <b className="nowrap">{project.title}</b>
+        <span className="tiny dim">by {project.owner || 'RTBRT Studio'}</span>
+      </div>
+      <span className="start-mini-metric"><Eye size={10} />{(project.views || 0).toLocaleString()}</span>
+    </button>
+  );
+}
+
+export default function StartPage() {
+  const user = useStore((s) => s.user);
+  const setModal = useStore((s) => s.setModal);
+  const logout = useStore((s) => s.logout);
+  const toast = useStore((s) => s.toast);
+  const openServerProject = useStore((s) => s.openServerProject);
+  const newProject = useStore((s) => s.newProject);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get('/api/home')
+      .then((payload) => { if (!cancelled) setData(payload); })
+      .catch((err) => { if (!cancelled) setError(err.message); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const cards = useMemo(() => data?.cards || [], [data]);
+  const popular = useMemo(() => [...cards].sort((a, b) => (b.views - a.views) || (b.likes - a.likes)), [cards]);
+  const showcase = useMemo(() => {
+    const demos = popular.filter((c) => c.kind === 'demo');
+    const samples = popular.filter((c) => c.kind === 'sample');
+    const presets = popular.filter((c) => c.kind === 'preset');
+    return [demos[0], samples[0], presets[0], demos[1], samples[1], presets[1]].filter(Boolean).slice(0, 6);
+  }, [popular]);
+  const hero = data?.heroProject || popular[0];
+
+  const goProjects = () => { window.location.hash = '#/projects'; };
+  const goStudio = () => { newProject(); window.location.hash = '#/studio'; };
+
+  const openProject = async (project) => {
+    try {
+      await openServerProject(project.id, { countView: true });
+      window.location.hash = '#/studio';
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  return (
+    <div className="start page-enter">
+      <div className="start-bg" aria-hidden="true">
+        <span className="orb orb-a" /><span className="orb orb-b" /><span className="orb orb-c" />
+        <span className="start-grid" />
+        <span className="scanline" />
+      </div>
+
+      <div className="start-inner">
+        <nav className="start-nav">
+          <a className="start-brand" href="#/">
+            <span className="start-mark"><Zap size={13} /></span>
+            <span className="start-wordmark">VID<b>NIMATOR</b></span>
+            <span className="start-tag">MOTION STUDIO</span>
+          </a>
+          <div className="start-links">
+            <a className="active" href="#/">Start</a>
+            <a href="#/projects">Projects</a>
+            <button type="button" onClick={goStudio}>Studio</button>
+            <button type="button" onClick={() => document.getElementById('start-features')?.scrollIntoView({ behavior: 'smooth' })}>Features</button>
+          </div>
+          <div className="start-nav-right">
+            {user ? (
+              <>
+                <span className="chip cyan"><User size={9} />{user.displayName || user.username}</span>
+                {user.isAdmin ? <button type="button" className="chip amber" onClick={() => setModal('admin', true)}><ShieldCheck size={9} />Admin</button> : null}
+                <button type="button" className="btn ghost sm" onClick={logout}><LogOut />Sign out</button>
+              </>
+            ) : (
+              <button type="button" className="btn ghost sm" onClick={() => setModal('auth', true)}><LogIn />Sign in</button>
+            )}
+            <button type="button" className="btn primary start-cta" onClick={goProjects}><LayoutGrid />Templates</button>
+          </div>
+        </nav>
+
+        {error ? <Alert kind="error">The API is unreachable: {error}. Start the server with <span className="mono">npm run server</span>.</Alert> : null}
+
+        <header className="start-hero">
+          <div className="start-hero-copy">
+            <span className="eyebrow start-eyebrow"><Sparkles size={11} />2D / 3D animation · motion graphics · real render engine</span>
+            <h1>
+              Motion that<br />
+              <span className="start-outline">feels</span> <span className="start-glow">expensive.</span>
+            </h1>
+            <p className="start-lead">
+              {data?.site?.tagline || 'Build cinematic titles, audio-reactive visuals and complete motion-graphics projects in the browser. Real Three.js rendering. Real FFmpeg export. Every layer editable — nothing is a video placeholder.'}
+            </p>
+            <div className="start-actions">
+              <button type="button" className="btn primary start-big" onClick={goProjects}><LayoutGrid />Browse templates<ArrowRight /></button>
+              <button type="button" className="btn start-big" onClick={goStudio}><Wand2 />Open blank studio</button>
+              {hero ? <button type="button" className="btn ghost start-big" onClick={() => openProject(hero)}><Play />Play featured</button> : null}
+            </div>
+            <div className="start-facts">
+              <div><b>{data?.counts?.total ?? '—'}</b><span>Editable projects</span></div>
+              <div><b>{(data?.counts?.opens ?? 0).toLocaleString()}</b><span>Studio opens</span></div>
+              <div><b>{data?.counts?.demos ?? '—'}</b><span>Demos</span></div>
+              <div><b>4K</b><span>MP4 export</span></div>
+            </div>
+          </div>
+
+          <div className="start-hero-stage">
+            {hero ? (
+              <button type="button" className="start-hero-preview" onClick={() => openProject(hero)} aria-label={`Open ${hero.title}`}>
+                <img src={hero.thumbnail || FALLBACK} alt={`${hero.title} preview`} />
+                <span className="live-chip">Live scene preview</span>
+                <span className="start-play"><Play /></span>
+                <span className="start-hero-meta">
+                  <b>{hero.title}</b>
+                  <span>by {hero.owner || 'RTBRT Studio'} · {hero.category || 'Motion'}</span>
+                </span>
+              </button>
+            ) : (
+              <div className="start-hero-preview placeholder"><Spinner /><span className="tiny dim">Loading real project previews…</span></div>
+            )}
+            <div className="start-float start-float-a">
+              <Flame size={11} /><span>Popular</span><b>{hero ? hero.views.toLocaleString() : '—'} opens</b>
+            </div>
+            <div className="start-float start-float-b">
+              <Gauge size={11} /><span>Render</span><b>Three.js · FFmpeg</b>
+            </div>
+            <div className="start-float start-float-c">
+              <ShieldCheck size={11} /><span>Curated by</span><b>RTBRT</b>
+            </div>
+          </div>
+        </header>
+
+        <div className="start-marquee" aria-hidden="true">
+          <div className="start-marquee-inner">
+            {['3D TYPOGRAPHY', 'AUDIO REACTIVE', 'KEYFRAMES', 'AI ASSISTANT', 'MP4 / WEBM', 'GLB MODELS', 'PARTICLES', 'CAMERA FLY-BY', 'LUT GRADING', 'SOUND FX'].flatMap((label) => [label, label]).map((label, i) => (
+              <span key={`${label}-${i}`}>{label}<i>◆</i></span>
+            ))}
+          </div>
+        </div>
+
+        <section className="start-section">
+          <div className="start-section-head">
+            <div className="start-kicker">/ 01 — SHOWCASE</div>
+            <h2>Real projects. <span>Real previews.</span></h2>
+            <p>Every card is a rendered frame from an editable timeline. Open one and change anything.</p>
+            <button type="button" className="btn sm" onClick={goProjects}>See all projects<ArrowUpRight /></button>
+          </div>
+          <div className="start-showcase">
+            {showcase.map((project, i) => (
+              <button key={project.id} type="button" className="start-show" style={{ animationDelay: `${80 + i * 60}ms` }} onClick={() => openProject(project)}>
+                <div className="start-show-thumb" style={{ backgroundImage: `url(${project.thumbnail || FALLBACK})` }}>
+                  <span className={`kind-badge ${project.kind}`}>{project.kind}</span>
+                  <span className="start-show-open"><ArrowUpRight /></span>
+                </div>
+                <div className="start-show-body">
+                  <b className="nowrap">{project.title}</b>
+                  <span className="tiny dim nowrap">by {project.owner || 'RTBRT Studio'} · {project.category}</span>
+                  <div className="start-show-metrics">
+                    <span><Eye size={10} />{project.views.toLocaleString()}</span>
+                    <span><Heart size={10} />{project.likes}</span>
+                    <span className="start-show-kind">{project.kind === 'demo' ? <><Flame size={9} />demo</> : project.kind === 'sample' ? <><Clapperboard size={9} />sample</> : <><Star size={9} />preset</>}</span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="start-section" id="start-features">
+          <div className="start-section-head">
+            <div className="start-kicker">/ 02 — ENGINE</div>
+            <h2>Built like a desktop suite.<br /><span>Runs in a tab.</span></h2>
+            <p>No fake buttons. Everything below is wired to the live scene, the timeline and the export pipeline.</p>
+          </div>
+          <div className="start-features">
+            {FEATURES.map((feature, i) => (
+              <article key={feature.title} className="start-feature" style={{ animationDelay: `${i * 55}ms` }}>
+                <div className="start-feature-top">
+                  <span className="start-feature-icon"><feature.icon /></span>
+                  <span className="start-feature-tag">{feature.tag}</span>
+                </div>
+                <h3>{feature.title}</h3>
+                <p>{feature.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="start-section">
+          <div className="start-section-head">
+            <div className="start-kicker">/ 03 — WORKFLOW</div>
+            <h2>From blank canvas to <span>published</span>.</h2>
+          </div>
+          <div className="start-steps">
+            {STEPS.map((step) => (
+              <div key={step.n} className="start-step">
+                <span className="start-step-n">{step.n}</span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="start-section start-split">
+          <div className="start-rank">
+            <div className="start-section-head" style={{ marginBottom: 14 }}>
+              <div className="start-kicker">/ 04 — POPULARITY</div>
+              <h2>Most <span>opened</span> this season.</h2>
+              <p>Projects are ranked by real opens from the studio. Every open is counted once per visitor.</p>
+            </div>
+            <div className="start-ranks">
+              {popular.slice(0, 6).map((project, i) => (
+                <button type="button" key={project.id} className="start-rank-row" onClick={() => openProject(project)}>
+                  <span className="start-rank-n">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="start-rank-thumb" style={{ backgroundImage: `url(${project.thumbnail || FALLBACK})` }} />
+                  <span className="grow" style={{ minWidth: 0, textAlign: 'left' }}>
+                    <b className="nowrap">{project.title}</b>
+                    <span className="tiny dim">by {project.owner || 'RTBRT Studio'} · {project.category}</span>
+                  </span>
+                  <span className="start-rank-bar"><span style={{ width: `${Math.max(8, ((project.views || 0) / Math.max(1, popular[0]?.views || 1)) * 100)}%` }} /></span>
+                  <span className="start-rank-views"><Eye size={10} />{project.views.toLocaleString()}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="start-journal">
+            <div className="start-section-head" style={{ marginBottom: 14 }}>
+              <div className="start-kicker">/ 05 — JOURNAL</div>
+              <h2>Notes from the <span>desk.</span></h2>
+              <p>Pinned announcements, workflow breakdowns and release notes from RTBRT.</p>
+            </div>
+            {(data?.posts || []).slice(0, 3).map((post) => (
+              <article key={post.id} className="start-note">
+                <div className="start-note-meta">
+                  {post.pinned ? <span className="pin"><Star size={9} /> pinned</span> : <span>studio note</span>}
+                  <span>·</span>
+                  <span>{new Date(post.created_at).toLocaleDateString()}</span>
+                  <span>·</span><span>{post.author}</span>
+                </div>
+                <h3>{post.title}</h3>
+                <p>{String(post.body).slice(0, 220)}{String(post.body).length > 220 ? '…' : ''}</p>
+              </article>
+            ))}
+            {!data?.posts?.length ? <div className="empty">The first studio note will appear here.</div> : null}
+          </div>
+        </section>
+
+        <section className="start-cta-band">
+          <div>
+            <span className="eyebrow">Ready when you are</span>
+            <h2>Make the intro they <span>remember.</span></h2>
+            <p>Open a template, swap the words, render it in 4K. The whole pipeline is already running.</p>
+          </div>
+          <div className="start-actions">
+            <button type="button" className="btn primary start-big" onClick={goProjects}><LayoutGrid />Open PROJECTS<ArrowRight /></button>
+            <button type="button" className="btn start-big" onClick={goStudio}><Wand2 />Start from blank</button>
+          </div>
+        </section>
+
+        <footer className="start-footer">
+          <div className="start-footer-brand">
+            <span className="start-mark small"><Zap size={11} /></span>
+            <div>
+              <b>VIDNIMATOR</b>
+              <span>2D/3D animation & motion-graphics studio</span>
+            </div>
+          </div>
+          <div className="start-footer-links">
+            <a href="#/projects">Projects</a>
+            <button type="button" onClick={goStudio}>Studio</button>
+            <button type="button" onClick={() => setModal('shortcuts', true)}>Shortcuts</button>
+            <button type="button" onClick={() => setModal('auth', true)}>Sign in</button>
+          </div>
+          <div className="start-footer-end">
+            <button type="button" className="watermark" onClick={() => setModal('admin', true)} title="Studio administration">
+              Developed by <b>RTBRT</b>
+            </button>
+            <span className="tiny dim">© {new Date().getFullYear()} VIDNIMATOR · all previews rendered live</span>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

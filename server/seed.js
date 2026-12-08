@@ -1,0 +1,1215 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_DIR } from './db.js';
+import { registerUser } from './auth.js';
+import { ensureAdminFile, syncAdminUser } from './adminStore.js';
+
+const SEED_VERSION = 5;
+export const PI = Math.PI;
+
+const deep = (a, b) => {
+  if (Array.isArray(b)) return b.slice();
+  if (b && typeof b === 'object') {
+    const out = { ...(a && typeof a === 'object' && !Array.isArray(a) ? a : {}) };
+    for (const [k, v] of Object.entries(b)) out[k] = deep(out[k], v);
+    return out;
+  }
+  return b;
+};
+
+function objectDefaults(type) {
+  return {
+    id: '', name: '', type, parentId: null, visible: true, locked: false,
+    transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+    appearance: {
+      opacity: 1, color: '#e9f5fb', emissive: '#000000', emissiveIntensity: 1,
+      metalness: 0.35, roughness: 0.32, reflectivity: 0.6, glow: 0,
+      shadow: true, blendMode: 'normal', side: 'front', unlit: false,
+    },
+    text: {
+      content: 'TITLE', font: 'helvetiker-bold', size: 1, weight: 700,
+      letterSpacing: 0.02, lineHeight: 1.05, align: 'center',
+      extrude: 0.18, bevel: 0.02, bevelSize: 0.014, bevelSegments: 2,
+      outline: 0, outlineColor: '#000000', shadow: true,
+      gradient: { enabled: false, from: '#ffffff', to: '#9fd8e8' },
+    },
+    image: { src: null, crop: { x: 0, y: 0, w: 1, h: 1 }, fit: 'contain', opacity: 1 },
+    video: { src: null, muted: true, loop: true },
+    shape: { kind: 'cube', radialSegments: 32, wireframe: false },
+    model: { src: null },
+    particles: {
+      preset: 'sparks', count: 600, size: 0.055, speed: 1, spread: 5,
+      color: '#22d3ee', color2: '#f5a524', lifetime: 2.4, gravity: 0.15,
+      opacity: 0.85, area: [7, 3, 3],
+    },
+    material: {
+      preset: 'standard',
+      texture: {
+        src: null, repeat: [1, 1], offset: [0, 0], rotation: 0,
+        wrapS: 'repeat', wrapT: 'repeat', filtering: 'linear',
+        normalMap: null, bumpMap: null, bumpScale: 0.02,
+      },
+    },
+    light: {
+      lightType: 'point', color: '#ffffff', intensity: 40, distance: 0,
+      angle: 0.6, penumbra: 0.4, target: [0, 0, 0], castShadow: true,
+    },
+    tracks: {},
+    audioMap: [],
+    meta: {},
+  };
+}
+
+let seq = 0;
+const oid = (p = 'obj') => `${p}_${(++seq).toString(36)}`;
+
+function O(type, name, props = {}) {
+  const base = objectDefaults(type);
+  return deep(base, { id: props.id || oid(type), name, type, ...props });
+}
+const T = (o, prop, keys) => { o.tracks[prop] = keys; return o; };
+const kf = (t, v, ease = 'easeInOut') => ({ t, v, ease });
+const M = (o, band, prop, opts = {}) => {
+  o.audioMap.push({
+    id: `am_${o.audioMap.length}_${Math.random().toString(36).slice(2, 6)}`,
+    band, prop, mode: 'add', min: 0, max: 0.2, sensitivity: 1,
+    smoothing: 0.3, attack: 0.02, release: 0.18, threshold: 0.1, curve: 1.2, ...opts,
+  });
+  return o;
+};
+
+function camera(fields = {}) {
+  return deep({
+    name: 'Camera', type: 'perspective', position: [0, 2.4, 9.5], target: [0, 1, 0],
+    fov: 42, near: 0.1, far: 300, dof: { enabled: false, focus: 10, aperture: 0.02, maxblur: 0.01 },
+    tracks: {}, audioMap: [],
+  }, fields);
+}
+
+function effects(fields = {}) {
+  return deep({
+    bloom: { enabled: true, strength: 0.55, radius: 0.6, threshold: 0.72 },
+    chromatic: { enabled: false, amount: 0.0015 },
+    vignette: { enabled: true, amount: 0.45 },
+    grain: { enabled: false, amount: 0.05 },
+    grade: { enabled: false, contrast: 1.05, saturation: 1.05, temperature: 0 },
+    distortion: { enabled: false, amount: 0.15 },
+    dof: { enabled: false, blur: 0.01 },
+    motionBlur: { enabled: false, amount: 0.4 },
+    lensFlare: { enabled: false, intensity: 0.6, color: '#f5a524', position: [0.3, 0.2] },
+  }, fields);
+}
+
+function project(fields) {
+  return deep({
+    version: 1,
+    name: 'Untitled',
+    width: 1920, height: 1080, fps: 30, duration: 10,
+    background: {
+      type: 'gradient', color: '#05070b', color2: '#0c1a22', image: null,
+      preset: 'studio', intensity: 1,
+      fog: { enabled: true, color: '#05070b', near: 16, far: 60 },
+    },
+    environment: { preset: 'studio', intensity: 0.9 },
+    camera: camera(),
+    objects: [],
+    audio: null,
+    effects: effects(),
+    meta: { category: 'General', tags: [] },
+  }, fields);
+}
+
+const img = (name, src, extra = {}) => O('image', name, deep({
+  transform: { position: [0, 1.2, 0], scale: [4, 2, 1] },
+  image: { src, fit: 'contain' }, appearance: { metalness: 0.1, roughness: 0.6, unlit: true },
+}, extra));
+
+const txt2d = (name, content, extra = {}) => O('text2d', name, deep({
+  text: { content, size: 0.5, font: 'Segoe UI', weight: 600, letterSpacing: 0.04 },
+  appearance: { unlit: true, metalness: 0, roughness: 0.9 },
+  transform: { position: [0, 1, 0.4], scale: [1, 1, 1] },
+}, extra));
+
+const txt3d = (name, content, extra = {}) => O('text3d', name, deep({
+  text: { content, size: 1, extrude: 0.22, bevel: 0.02, bevelSize: 0.014 },
+  transform: { position: [0, 2.1, 0] },
+  appearance: { metalness: 0.9, roughness: 0.2 },
+}, extra));
+
+const gold = (o) => deep(o, {
+  appearance: { color: '#f7c96b', metalness: 1, roughness: 0.18, emissive: '#4a2d00', emissiveIntensity: 0.35, glow: 0.35 },
+  material: { preset: 'gold' },
+});
+const chrome = (o) => deep(o, {
+  appearance: { color: '#d9ecff', metalness: 1, roughness: 0.04, emissive: '#0a1a24', emissiveIntensity: 0.3, glow: 0.25 },
+  material: { preset: 'chrome' },
+});
+const neon = (o, color = '#22d3ee') => deep(o, {
+  appearance: { color: '#051015', emissive: color, emissiveIntensity: 2.6, metalness: 0.2, roughness: 0.35, glow: 1.6 },
+  material: { preset: 'neon' },
+});
+const holo = (o) => deep(o, {
+  appearance: { color: '#8cf9ff', emissive: '#ff5ce1', emissiveIntensity: 0.8, metalness: 0.75, roughness: 0.12, opacity: 0.82, glow: 0.8 },
+  material: { preset: 'holographic' },
+});
+const stone = (o) => deep(o, {
+  appearance: { color: '#8f8c87', metalness: 0.05, roughness: 0.92, emissive: '#000000' },
+  material: { preset: 'stone' },
+});
+
+const lightObj = (name, pos, color, intensity, type = 'point', extra = {}) => O('light', name, deep({
+  transform: { position: pos }, light: { lightType: type, color, intensity, castShadow: true },
+}, extra));
+
+// ---------------------------------------------------------------------------
+// OFFICIAL PROJECTS
+// ---------------------------------------------------------------------------
+const OFFICIAL = [];
+
+// 1. BASS PULSE -----------------------------------------------------------------
+{
+  const leftSpeaker = O('group', 'Speaker Stack L', {
+    id: 'spk_l', transform: { position: [-3.35, -0.2, 0], rotation: [0, 0.32, 0] },
+  });
+  const rightSpeaker = O('group', 'Speaker Stack R', {
+    id: 'spk_r', transform: { position: [3.35, -0.2, 0], rotation: [0, -0.32, 0] },
+  });
+  const cabinet = (parentId, x = 0) => O('shape', 'Cabinet', {
+    parentId, shape: { kind: 'cube' },
+    transform: { position: [x, 1.05, 0], scale: [1.15, 2.05, 0.8] },
+    appearance: { color: '#0b0f14', metalness: 0.55, roughness: 0.5, emissive: '#02080a', emissiveIntensity: 0.2 },
+  });
+  const woofer = (parentId, name, y) => O('shape', name, {
+    parentId, shape: { kind: 'cylinder' },
+    transform: { position: [0, y, 0.42], rotation: [PI / 2, 0, 0], scale: [0.46, 0.28, 0.46] },
+    appearance: { color: '#05080b', metalness: 0.3, roughness: 0.6, emissive: '#0a3a44', emissiveIntensity: 0.6, glow: 0.15 },
+  });
+  const ring = (parentId, y) => O('shape', 'Speaker Ring', {
+    parentId, shape: { kind: 'torus' },
+    transform: { position: [0, y, 0.66], scale: [0.58, 0.58, 0.58] },
+    appearance: { color: '#0a1014', emissive: '#22d3ee', emissiveIntensity: 1.4, metalness: 0.9, roughness: 0.25, glow: 1.1 },
+  });
+  const cone = (parentId, y) => O('shape', 'Speaker Cone', {
+    parentId, shape: { kind: 'cone' },
+    transform: { position: [0, y, 0.58], rotation: [PI / 2, 0, 0], scale: [0.16, 0.16, 0.16] },
+    appearance: { color: '#0b1218', emissive: '#f5a524', emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.35, glow: 0.5 },
+  });
+  const speakers = [leftSpeaker, rightSpeaker];
+  for (const g of speakers) {
+    g.tracks = {};
+    g.audioMap = [];
+  }
+  M(leftSpeaker, 'bass', 'transform.scale.x', { max: 0.12, sensitivity: 1.5, threshold: 0.16, curve: 1.4 });
+  M(leftSpeaker, 'bass', 'transform.scale.y', { max: 0.14, sensitivity: 1.5, threshold: 0.16, curve: 1.4 });
+  M(rightSpeaker, 'bass', 'transform.scale.x', { max: 0.12, sensitivity: 1.5, threshold: 0.16, curve: 1.4 });
+  M(rightSpeaker, 'bass', 'transform.scale.y', { max: 0.14, sensitivity: 1.5, threshold: 0.16, curve: 1.4 });
+
+  const title = gold(txt3d('BASS PULSE', 'BASS PULSE', {
+    id: 'txt_bass', text: { size: 0.86, extrude: 0.26, bevel: 0.035, bevelSize: 0.02, letterSpacing: 0.045 },
+    transform: { position: [0, 3.15, 0.3], rotation: [-0.05, -0.16, 0] },
+  }));
+  T(title, 'transform.position.y', [kf(0, 3.15), kf(2.5, 3.28), kf(5, 3.12), kf(7.5, 3.26), kf(10, 3.15)]);
+  T(title, 'transform.rotation.y', [kf(0, -0.22), kf(5, 0.12), kf(10, -0.22)]);
+  T(title, 'appearance.glow', [kf(0, 0.2), kf(4, 0.8), kf(8, 0.3), kf(10, 0.6)]);
+  M(title, 'treble', 'appearance.glow', { max: 1.5, sensitivity: 1.4, threshold: 0.2, curve: 1.6 });
+  M(title, 'bass', 'transform.scale.x', { max: 0.045, threshold: 0.18, sensitivity: 1.2 });
+  M(title, 'bass', 'transform.scale.y', { max: 0.06, threshold: 0.18, sensitivity: 1.2 });
+
+  const subtitle = txt2d('Kicker', 'AUDIO REACTIVE  /  RTBRT', {
+    id: 'txt_kicker', text: { size: 0.2, weight: 500, letterSpacing: 0.3 },
+    transform: { position: [0, 2.34, 0.5], rotation: [0, 0, 0] },
+    appearance: { color: '#a9e9f5', emissive: '#22d3ee', emissiveIntensity: 0.4, unlit: true, glow: 0.2 },
+  });
+  T(subtitle, 'appearance.opacity', [kf(0, 0, 'easeOut'), kf(0.6, 1), kf(9.2, 1), kf(10, 0.2)]);
+  M(subtitle, 'mid', 'appearance.opacity', { mode: 'add', min: 0, max: 0.18, threshold: 0.25 });
+
+  const rings = [O('shape', 'Floor Ring', {
+    id: 'ring_floor', shape: { kind: 'torus' },
+    transform: { position: [0, 0.02, 0], rotation: [PI / 2, 0, 0], scale: [4.4, 4.4, 4.4] },
+    appearance: { color: '#0b1c22', emissive: '#22d3ee', emissiveIntensity: 0.5, metalness: 1, roughness: 0.2, glow: 0.5 },
+  })];
+  T(rings[0], 'transform.rotation.z', [kf(0, 0), kf(10, PI * 2)]);
+  M(rings[0], 'bass', 'appearance.emissiveIntensity', { min: 0.1, max: 2.2, threshold: 0.2, sensitivity: 1.5 });
+
+  const particles = O('particles', 'Air Sparks', {
+    id: 'fx_sparks', particles: { preset: 'sparks', count: 900, size: 0.028, speed: 0.55, spread: 8, color: '#22d3ee', color2: '#f5a524', lifetime: 3.2, gravity: -0.02, opacity: 0.65, area: [9, 4.5, 2] },
+    transform: { position: [0, 1.6, 0.4] },
+  });
+
+  const data = project({
+    name: 'Bassline Speaker Pulse', duration: 10,
+    background: { color: '#020406', color2: '#082028', fog: { near: 12, far: 42 } },
+    environment: { preset: 'dark', intensity: 0.65 },
+    camera: camera({
+      position: [0, 2.3, 9.6], target: [0, 1.5, 0], fov: 40,
+      tracks: {
+        'camera.position.z': [kf(0, 9.8), kf(4, 8.9), kf(7.5, 9.4), kf(10, 9.7)],
+        'camera.position.y': [kf(0, 2.2), kf(5, 2.55), kf(10, 2.25)],
+        'camera.target.y': [kf(0, 1.35), kf(5, 1.55), kf(10, 1.4)],
+      },
+      audioMap: [{ id: 'cam_shake', band: 'bass', prop: 'camera.position.y', mode: 'add', min: 0, max: 0.05, sensitivity: 1.2, smoothing: 0.2, attack: 0.01, release: 0.12, threshold: 0.22, curve: 1.4 }],
+    }),
+    objects: [
+      leftSpeaker, rightSpeaker,
+      cabinet('spk_l'), cabinet('spk_r'),
+      woofer('spk_l', 'Woofer L1', 1.45), woofer('spk_l', 'Woofer L2', 0.55),
+      woofer('spk_r', 'Woofer R1', 1.45), woofer('spk_r', 'Woofer R2', 0.55),
+      ring('spk_l', 1.45), ring('spk_l', 0.55), ring('spk_r', 1.45), ring('spk_r', 0.55),
+      cone('spk_l', 1.45), cone('spk_l', 0.55), cone('spk_r', 1.45), cone('spk_r', 0.55),
+      title, subtitle, rings[0], particles,
+      lightObj('Cyan Key', [-4.5, 5.5, 3.5], '#22d3ee', 110, 'point'),
+      lightObj('Amber Rim', [4.5, 3.2, 2.5], '#f5a524', 80, 'point'),
+      lightObj('Top White', [0, 7, 1.5], '#e8f7ff', 130, 'spot', { light: { angle: 0.7, penumbra: 0.6 } }),
+    ],
+    audio: { name: 'pulse-demo.wav', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.85, muted: false, loop: true },
+    effects: effects({
+      bloom: { enabled: true, strength: 0.8, radius: 0.7, threshold: 0.6 },
+      chromatic: { enabled: true, amount: 0.0009 },
+      vignette: { enabled: true, amount: 0.6 },
+    }),
+    meta: { category: 'Music Visualizers', tags: ['audio-reactive', 'speakers', 'gold', 'bass'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-bass-pulse', title: 'Bassline Speaker Pulse', kind: 'demo', category: 'Music Visualizers',
+    tags: 'audio-reactive,speakers,bass,gold', description: 'Two stacks of speaker cabinets pump to the low end while a gold title floats and glows on treble. Import your own track in the audio panel.',
+    thumbnail: '/thumbs/bass-pulse.svg', views: 18420, likes: 342, featured: 1, weight: 100, data,
+  });
+}
+
+// 2. CINEMATIC FLY BY -------------------------------------------------------------
+{
+  const title = chrome(txt3d('CINEMATIC', 'CINEMATIC', {
+    id: 'txt_cine', text: { size: 1.05, extrude: 0.34, bevel: 0.05, bevelSize: 0.024, letterSpacing: 0.09 },
+    transform: { position: [0, 1.25, 0.2], rotation: [0.04, -0.1, 0] },
+  }));
+  T(title, 'transform.rotation.y', [kf(0, -0.32), kf(11, 0.16)]);
+  T(title, 'appearance.glow', [kf(0, 0.1), kf(3.5, 0.5), kf(11, 0.2)]);
+
+  const knot = gold(O('shape', 'Chrome Torus Knot', {
+    id: 'obj_knot', shape: { kind: 'torusKnot' },
+    transform: { position: [3.1, 0.45, -1.8], rotation: [0.4, 0.2, 0], scale: [0.72, 0.72, 0.72] },
+    appearance: { color: '#ffcf7a', metalness: 1, roughness: 0.12, emissive: '#2a1600', emissiveIntensity: 0.4, glow: 0.4 },
+  }));
+  T(knot, 'transform.rotation.y', [kf(0, 0), kf(11, PI * 2)]);
+  T(knot, 'transform.position.y', [kf(0, 0.3), kf(5.5, 0.85), kf(11, 0.3)]);
+
+  const shard = (i) => O('shape', `Shard ${i}`, {
+    shape: { kind: i % 2 ? 'tetra' : 'octa' },
+    transform: { position: [-5.5 + i * 2.4, -0.2 + (i % 3) * 0.9, -4 - (i % 2) * 2], rotation: [i * 0.7, i * 0.9, 0], scale: [0.16 + (i % 3) * 0.06, 0.16 + (i % 3) * 0.06, 0.16 + (i % 3) * 0.06] },
+    appearance: { color: '#26323c', metalness: 0.95, roughness: 0.2, emissive: '#0a2830', emissiveIntensity: 0.4 },
+  });
+  const shards = [1, 2, 3, 4, 5].map(shard);
+
+  const floor = O('shape', 'Reflective Floor', {
+    shape: { kind: 'plane' },
+    transform: { position: [0, -1.3, -1], rotation: [-PI / 2, 0, 0], scale: [26, 26, 1] },
+    appearance: { color: '#070b0f', metalness: 0.95, roughness: 0.18, reflectivity: 0.9 },
+    material: { preset: 'metal' },
+  });
+
+  const dust = O('particles', 'Dust Motes', {
+    particles: { preset: 'dust', count: 700, size: 0.02, speed: 0.18, spread: 7, color: '#ffe2b0', color2: '#22d3ee', lifetime: 6, gravity: -0.01, opacity: 0.5, area: [14, 5, 8] },
+    transform: { position: [0, 1.5, -1] },
+  });
+
+  const data = project({
+    name: 'Cinematic Camera Fly-By', duration: 11,
+    background: { color: '#030507', color2: '#101d26', fog: { enabled: true, near: 10, far: 40 } },
+    environment: { preset: 'night', intensity: 0.9 },
+    camera: camera({
+      position: [-8, 1.5, 9], target: [-1, 1.2, 0], fov: 43,
+      tracks: {
+        'camera.position.x': [kf(0, -8.5, 'easeInOut'), kf(3.5, 2.4, 'easeInOut'), kf(7, 7.2, 'easeInOut'), kf(11, 1.2, 'easeInOut')],
+        'camera.position.y': [kf(0, 1.1), kf(3.5, 1.7), kf(7, 2.7), kf(11, 1.5)],
+        'camera.position.z': [kf(0, 9.5), kf(3.5, 5.2), kf(7, 8.4), kf(11, 3.4)],
+        'camera.target.x': [kf(0, -1.4), kf(3.5, 0.2), kf(7, 2.2), kf(11, 0.1)],
+        'camera.target.y': [kf(0, 1.1), kf(3.5, 1.35), kf(7, 1.45), kf(11, 1.3)],
+        'camera.fov': [kf(0, 40), kf(3.5, 46), kf(7, 36), kf(11, 51)],
+      },
+    }),
+    objects: [
+      title, knot, floor, dust, ...shards,
+      lightObj('Key Softbox', [-4.5, 4.5, 4], '#d9f4ff', 150, 'spot', { light: { angle: 0.8, penumbra: 0.8 } }),
+      lightObj('Warm Rim', [5, 3, -2], '#f5a524', 120, 'point'),
+      lightObj('Back Edge', [0, 2.5, -6], '#22d3ee', 90, 'point'),
+    ],
+    effects: effects({
+      bloom: { enabled: true, strength: 0.42, radius: 0.8, threshold: 0.78 },
+      vignette: { enabled: true, amount: 0.62 },
+      grain: { enabled: true, amount: 0.035 },
+      grade: { enabled: true, contrast: 1.08, saturation: 0.95, temperature: 0.08 },
+    }),
+    meta: { category: '3D Typography', tags: ['camera', 'fly-by', 'cinematic', 'chrome'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-camera-flyby', title: 'Cinematic Camera Fly-By', kind: 'sample', category: '3D Typography',
+    tags: 'camera,flyby,cinematic,chrome', description: 'A 4-shot camera move that sweeps past chrome typography, a gold torus knot and reflective floor. All camera keys are editable in the timeline.',
+    thumbnail: '/thumbs/camera-flyby.svg', views: 14230, likes: 288, featured: 1, weight: 95, data,
+  });
+}
+
+// 3. GOLD DJ INTRO ----------------------------------------------------------------
+{
+  const title = gold(txt3d('DJ NOVA', 'DJ NOVA', {
+    id: 'txt_dj', text: { size: 1.35, extrude: 0.42, bevel: 0.06, bevelSize: 0.03, letterSpacing: 0.08 },
+    transform: { position: [0, 1.55, 0.6], rotation: [0.02, -0.06, 0] },
+  }));
+  T(title, 'transform.position.z', [kf(0, -3.5, 'easeOut'), kf(2, 0.6, 'easeOut'), kf(8, 1.1)]);
+  T(title, 'transform.scale.x', [kf(0, 0.72, 'easeOut'), kf(2.2, 1.02, 'easeOut'), kf(7.5, 1.0)]);
+  T(title, 'transform.scale.y', [kf(0, 0.72, 'easeOut'), kf(2.2, 1.02, 'easeOut'), kf(7.5, 1.0)]);
+  T(title, 'transform.rotation.y', [kf(0, -0.5), kf(4, 0.08), kf(8, 0.36)]);
+  T(title, 'appearance.glow', [kf(0, 0), kf(1.6, 1.2), kf(3, 0.35), kf(6.5, 0.6)]);
+
+  const halo = O('shape', 'Chrome Halo', {
+    id: 'halo', shape: { kind: 'torus' },
+    transform: { position: [0, 1.6, -2.2], rotation: [0.12, 0.2, 0], scale: [2.8, 2.8, 2.8] },
+    appearance: { color: '#adc8da', metalness: 1, roughness: 0.08, emissive: '#12303c', emissiveIntensity: 0.4, glow: 0.3 },
+    material: { preset: 'chrome' },
+  });
+  T(halo, 'transform.rotation.y', [kf(0, 0), kf(8, PI * 2)]);
+  T(halo, 'transform.rotation.z', [kf(0, 0.2), kf(8, 0.2 + PI * 1.2)]);
+
+  const sub = txt2d('Subtitle', 'LIVE FROM THE GRID  /  2026', {
+    text: { content: 'LIVE FROM THE GRID  /  2026', size: 0.18, letterSpacing: 0.28, weight: 500 },
+    transform: { position: [0, 0.42, 0.9] },
+    appearance: { color: '#ffe1a3', emissive: '#f5a524', emissiveIntensity: 0.3, unlit: true },
+  });
+  T(sub, 'appearance.opacity', [kf(0.8, 0), kf(1.6, 1), kf(7.4, 1), kf(8, 0)]);
+  T(sub, 'transform.position.y', [kf(0.8, 0.28), kf(2.2, 0.46)]);
+  T(sub, 'text.letterSpacing', [kf(0.8, 0.42), kf(2.6, 0.28)]);
+
+  const bars = Array.from({ length: 7 }, (_, i) => O('shape', `Light Bar ${i + 1}`, {
+    shape: { kind: 'cube' },
+    transform: { position: [-6 + i * 2, -1.5, -3], scale: [0.035, 3.2, 0.035], rotation: [0, 0, 0] },
+    appearance: { color: '#071014', emissive: i % 2 ? '#22d3ee' : '#f5a524', emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.4, glow: 0.9 },
+  }));
+
+  const embers = O('particles', 'Gold Embers', {
+    particles: { preset: 'energy', count: 500, size: 0.032, speed: 0.5, spread: 5, color: '#ffd88a', color2: '#f5a524', lifetime: 3.6, gravity: -0.06, opacity: 0.7, area: [9, 4.5, 4] },
+    transform: { position: [0, 1.1, 0] },
+  });
+
+  const data = project({
+    name: 'Gold Standard DJ Intro', duration: 8,
+    background: { color: '#030506', color2: '#132229', fog: { near: 12, far: 38 } },
+    environment: { preset: 'studio', intensity: 1.1 },
+    camera: camera({
+      position: [0, 2.7, 11], target: [0, 1.5, 0], fov: 42,
+      tracks: {
+        'camera.position.z': [kf(0, 12.2, 'easeOut'), kf(2.4, 7.6, 'easeOut'), kf(8, 7.1)],
+        'camera.position.y': [kf(0, 3.4), kf(2.4, 1.75), kf(8, 1.7)],
+        'camera.target.y': [kf(0, 1.5), kf(2.4, 1.62), kf(8, 1.55)],
+        'camera.fov': [kf(0, 46), kf(2.4, 38)],
+      },
+    }),
+    objects: [
+      title, halo, sub, embers, ...bars,
+      lightObj('Gold Key', [-3.5, 4.4, 3.6], '#ffcf7a', 140, 'point'),
+      lightObj('Cyan Rim', [4.2, 2.8, -1.5], '#22d3ee', 100, 'point'),
+      lightObj('Overhead', [0, 6, 1], '#ffffff', 90, 'spot', { light: { angle: 0.55, penumbra: 0.7 } }),
+    ],
+    effects: effects({
+      bloom: { enabled: true, strength: 0.75, radius: 0.65, threshold: 0.62 },
+      chromatic: { enabled: true, amount: 0.0007 },
+      vignette: { enabled: true, amount: 0.5 },
+      lensFlare: { enabled: true, intensity: 0.35, color: '#f5a524', position: [0.2, 0.1] },
+    }),
+    meta: { category: 'DJ Intros', tags: ['gold', 'dj', '3d-title', 'chrome'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-gold-dj', title: 'Gold Standard DJ Intro', kind: 'demo', category: 'DJ Intros',
+    tags: 'gold,dj,intro,3d-title', description: 'Premium gold extrusion, a rotating chrome halo and a punchy camera push. Swap the name and material in two clicks.',
+    thumbnail: '/thumbs/gold-dj.svg', views: 22140, likes: 421, featured: 1, weight: 110, data,
+  });
+}
+
+// 4. NEON LOWER THIRD --------------------------------------------------------------
+{
+  const bgBar = O('shape', 'Accent Bar', {
+    shape: { kind: 'cube' },
+    transform: { position: [-6.6, 0.4, -0.2], scale: [0.08, 1.35, 0.08] },
+    appearance: { color: '#051015', emissive: '#22d3ee', emissiveIntensity: 2.2, metalness: 0.4, roughness: 0.4, glow: 1.4 },
+  });
+  T(bgBar, 'transform.position.x', [kf(0, -8.6, 'easeOut'), kf(0.55, -6.6, 'easeOut')]);
+  T(bgBar, 'transform.scale.y', [kf(0, 0.02, 'easeOut'), kf(0.55, 1.35, 'easeOut')]);
+
+  const glowBar = O('shape', 'Amber Underline', {
+    shape: { kind: 'cube' },
+    transform: { position: [-3.5, -0.3, -0.1], scale: [4.4, 0.035, 0.05] },
+    appearance: { color: '#100b02', emissive: '#f5a524', emissiveIntensity: 2, metalness: 0.3, roughness: 0.4, glow: 1.2 },
+  });
+  T(glowBar, 'transform.scale.x', [kf(0.25, 0.01, 'easeOut'), kf(1, 4.4, 'easeOut')]);
+
+  const name = txt2d('Name', 'ALEX RIVERA', {
+    text: { content: 'ALEX RIVERA', size: 0.64, weight: 700, letterSpacing: 0.12 },
+    transform: { position: [-2.2, 0.55, 0.2] },
+    appearance: { color: '#f2fbff', emissive: '#22d3ee', emissiveIntensity: 0.35, unlit: true, glow: 0.35 },
+  });
+  T(name, 'transform.position.x', [kf(0.05, -7.6, 'easeOut'), kf(0.85, -2.2, 'easeOut')]);
+  T(name, 'appearance.opacity', [kf(0, 0), kf(0.35, 1)]);
+
+  const role = txt2d('Role', 'LIVE SET  /  21:00  /  ROOFTOP', {
+    text: { content: 'LIVE SET  /  21:00  /  ROOFTOP', size: 0.2, weight: 500, letterSpacing: 0.2 },
+    transform: { position: [-2.05, -0.08, 0.2] },
+    appearance: { color: '#ffdda1', emissive: '#f5a524', emissiveIntensity: 0.3, unlit: true },
+  });
+  T(role, 'transform.position.x', [kf(0.35, -7.4, 'easeOut'), kf(1.15, -2.05, 'easeOut')]);
+  T(role, 'appearance.opacity', [kf(0.35, 0), kf(0.8, 1)]);
+
+  const ticker = O('shape', 'Ticker Dot', {
+    shape: { kind: 'sphere' },
+    transform: { position: [-6.1, 0.98, 0.3], scale: [0.07, 0.07, 0.07] },
+    appearance: { color: '#ff4cd8', emissive: '#ff3ec8', emissiveIntensity: 2.4, glow: 1.6 },
+  });
+  T(ticker, 'appearance.opacity', [kf(1, 0), kf(1.3, 1)]);
+
+  const data = project({
+    name: 'Neon Lower Third', duration: 6,
+    background: { type: 'transparent', color: '#05070a', color2: '#05070a', fog: { enabled: false } },
+    environment: { preset: 'none', intensity: 0 },
+    camera: camera({ type: 'orthographic', position: [0, 0, 12], target: [0, 0, 0], fov: 32 }),
+    objects: [bgBar, glowBar, name, role, ticker],
+    effects: effects({
+      bloom: { enabled: true, strength: 0.9, radius: 0.55, threshold: 0.45 },
+      vignette: { enabled: false, amount: 0 },
+      chromatic: { enabled: true, amount: 0.0005 },
+    }),
+    meta: { category: 'Lower Thirds', tags: ['neon', 'lower-third', 'transparent'] },
+  });
+  OFFICIAL.push({
+    id: 'preset-neon-lower-third', title: 'Neon Lower Third', kind: 'preset', category: 'Lower Thirds',
+    tags: 'neon,lower-third,transparent,broadcast', description: 'A crisp broadcast lower third with transparent background, animated accent bars and editable 2D type. Export a transparent PNG sequence for overlays.',
+    thumbnail: '/thumbs/neon-lower-third.svg', views: 9860, likes: 201, featured: 0, weight: 80, data,
+  });
+}
+
+// 5. WEDDING -----------------------------------------------------------------------
+{
+  const title = txt2d('Couple', 'EMMA & JAMES', {
+    text: { content: 'EMMA & JAMES', size: 0.82, font: 'Georgia', weight: 400, letterSpacing: 0.16 },
+    transform: { position: [0, 1.5, 0.6] },
+    appearance: { color: '#f6e3c7', emissive: '#b98a58', emissiveIntensity: 0.22, unlit: true, glow: 0.18 },
+  });
+  T(title, 'appearance.opacity', [kf(0.4, 0, 'easeOut'), kf(2.4, 1), kf(8.4, 1), kf(10, 0.55)]);
+  T(title, 'transform.position.y', [kf(0.4, 1.1, 'easeOut'), kf(3, 1.5, 'easeInOut'), kf(10, 1.62)]);
+  T(title, 'text.letterSpacing', [kf(0.4, 0.34, 'easeOut'), kf(3.2, 0.16)]);
+  T(title, 'text.size', [kf(0.4, 0.74, 'easeOut'), kf(3.2, 0.82)]);
+
+  const date = txt2d('Date', 'JUNE 14  ·  2026  ·  SANTORINI', {
+    text: { content: 'JUNE 14  ·  2026  ·  SANTORINI', size: 0.2, font: 'Georgia', letterSpacing: 0.26 },
+    transform: { position: [0, 0.78, 0.6] },
+    appearance: { color: '#d8bc93', unlit: true },
+  });
+  T(date, 'appearance.opacity', [kf(1.4, 0), kf(3.2, 1), kf(9, 1), kf(10, 0.4)]);
+  T(date, 'transform.position.y', [kf(1.4, 0.58), kf(3.4, 0.78)]);
+
+  const line = O('shape', 'Gold Rule', {
+    shape: { kind: 'cube' },
+    transform: { position: [0, 1.02, 0.55], scale: [2.6, 0.012, 0.01] },
+    appearance: { color: '#b98a58', emissive: '#f3d9b1', emissiveIntensity: 0.5, metalness: 1, roughness: 0.25, glow: 0.2 },
+  });
+  T(line, 'transform.scale.x', [kf(1.2, 0.01), kf(3, 2.6)]);
+  T(line, 'appearance.opacity', [kf(1.2, 0), kf(2, 0.9)]);
+
+  const dust = O('particles', 'Golden Dust', {
+    particles: { preset: 'dust', count: 650, size: 0.026, speed: 0.15, spread: 6, color: '#f3d9b1', color2: '#b98a58', lifetime: 7, gravity: -0.015, opacity: 0.55, area: [12, 5, 3] },
+    transform: { position: [0, 1.5, 0.4] },
+  });
+
+  const data = project({
+    name: 'Eternal Bloom Wedding Titles', duration: 10,
+    background: { type: 'image', image: '/media/floral-bg.svg', color: '#120a10', color2: '#23141b', intensity: 0.8, fog: { enabled: false } },
+    environment: { preset: 'warm', intensity: 0.7 },
+    camera: camera({ position: [0, 0.9, 9], target: [0, 1.05, 0], fov: 38, tracks: {
+      'camera.position.z': [kf(0, 9.4), kf(10, 8.2)],
+      'camera.position.y': [kf(0, 0.82), kf(10, 0.98)],
+    } }),
+    objects: [title, date, line, dust],
+    audio: { name: 'ambient-demo.wav', src: '/audio/ambient-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.55, muted: false, loop: true },
+    effects: effects({
+      bloom: { enabled: true, strength: 0.45, radius: 0.8, threshold: 0.85 },
+      vignette: { enabled: true, amount: 0.5 },
+      grain: { enabled: true, amount: 0.02 },
+      grade: { enabled: true, contrast: 1.02, saturation: 0.9, temperature: 0.12 },
+    }),
+    meta: { category: 'Wedding Titles', tags: ['wedding', 'elegant', 'gold', 'floral'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-wedding', title: 'Eternal Bloom — Wedding Titles', kind: 'sample', category: 'Wedding Titles',
+    tags: 'wedding,floral,gold,elegant', description: 'Soft serif typography, drifting golden dust and a hand-drawn floral backdrop. Change the names, date and venue in the inspector.',
+    thumbnail: '/thumbs/wedding.svg', views: 11230, likes: 264, featured: 0, weight: 75, data,
+  });
+}
+
+// 6. BIRTHDAY ----------------------------------------------------------------------
+{
+  const happy = neon(txt3d('Happy', 'HAPPY', {
+    id: 'txt_happy', text: { size: 0.92, extrude: 0.24, bevel: 0.04, bevelSize: 0.02, letterSpacing: 0.06 },
+    transform: { position: [0, 2.45, 0.2], rotation: [-0.06, 0.08, 0] },
+  }), '#ff5ce1');
+  const birthdayTitle = neon(txt3d('Birthday', 'BIRTHDAY', {
+    id: 'txt_bday', text: { size: 1.16, extrude: 0.3, bevel: 0.045, bevelSize: 0.022, letterSpacing: 0.05 },
+    transform: { position: [0, 1.2, 0.2], rotation: [0.04, -0.08, 0] },
+  }), '#22d3ee');
+  for (const [o, delay] of [[happy, 0.2], [birthdayTitle, 0.55]]) {
+    T(o, 'transform.scale.x', [kf(delay, 0.6, 'easeOut'), kf(delay + 0.55, 1.03, 'easeOut'), kf(delay + 1.1, 1)]);
+    T(o, 'transform.scale.y', [kf(delay, 0.6, 'easeOut'), kf(delay + 0.55, 1.03, 'easeOut'), kf(delay + 1.1, 1)]);
+    T(o, 'appearance.glow', [kf(delay, 0.2), kf(delay + 0.6, 2.2), kf(delay + 2, 0.9)]);
+  }
+  T(birthdayTitle, 'transform.position.y', [kf(0, 1.2), kf(2, 1.3), kf(4, 1.16), kf(6, 1.28), kf(8, 1.2)]);
+
+  const confetti = O('particles', 'Confetti Burst', {
+    particles: { preset: 'confetti', count: 1400, size: 0.07, speed: 2.2, spread: 8, color: '#ff5ce1', color2: '#22d3ee', lifetime: 4.2, gravity: 0.32, opacity: 0.9, area: [10, 5, 3] },
+    transform: { position: [0, 1.5, 0.8] },
+  });
+
+  const age = txt2d('Age', '30', {
+    text: { content: '30', size: 0.9, weight: 800, letterSpacing: 0.02 },
+    transform: { position: [4.4, 2.8, -0.4], rotation: [0, -0.18, 0] },
+    appearance: { color: '#f5a524', emissive: '#f5a524', emissiveIntensity: 0.8, unlit: true, glow: 0.7 },
+  });
+  T(age, 'transform.rotation.z', [kf(0, -0.25), kf(4, 0.16), kf(8, -0.2)]);
+  T(age, 'appearance.opacity', [kf(1, 0), kf(1.7, 1)]);
+
+  const data = project({
+    name: 'Neon Birthday Bash', duration: 8,
+    background: { color: '#0b0512', color2: '#251038', fog: { enabled: true, near: 14, far: 42 } },
+    environment: { preset: 'dark', intensity: 0.8 },
+    camera: camera({ position: [0, 2.1, 10], target: [0, 1.6, 0], fov: 42, tracks: {
+      'camera.position.x': [kf(0, -1.4), kf(4, 0.9), kf(8, 1.6)],
+      'camera.position.y': [kf(0, 2.5), kf(3, 1.9), kf(8, 2.2)],
+      'camera.target.y': [kf(0, 1.8), kf(8, 1.65)],
+    } }),
+    objects: [
+      happy, birthdayTitle, confetti, age,
+      lightObj('Magenta Wash', [-4, 4, 3], '#ff5ce1', 120, 'point'),
+      lightObj('Cyan Rim', [4.5, 2.8, 2], '#22d3ee', 110, 'point'),
+      lightObj('Top', [0, 6, 1], '#ffffff', 80, 'point'),
+    ],
+    effects: effects({
+      bloom: { enabled: true, strength: 0.85, radius: 0.6, threshold: 0.55 },
+      chromatic: { enabled: true, amount: 0.0012 },
+      vignette: { enabled: true, amount: 0.48 },
+    }),
+    meta: { category: 'Birthday Greetings', tags: ['birthday', 'neon', 'confetti', 'party'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-birthday', title: 'Neon Birthday Bash', kind: 'demo', category: 'Birthday Greetings',
+    tags: 'birthday,neon,confetti,celebration', description: 'Two stacked neon titles, a confetti storm and a rolling camera. Set the name and age, then export a 9:16 version.',
+    thumbnail: '/thumbs/birthday.svg', views: 13560, likes: 310, featured: 0, weight: 70, data,
+  });
+}
+
+// 7. CORPORATE ---------------------------------------------------------------------
+{
+  const title = chrome(txt3d('MOMENTUM', 'MOMENTUM', {
+    id: 'txt_corp', text: { size: 0.92, extrude: 0.18, bevel: 0.025, bevelSize: 0.012, letterSpacing: 0.1 },
+    transform: { position: [0, 1.62, 0.3] },
+    appearance: { color: '#dceeff', metalness: 0.85, roughness: 0.14, emissive: '#0e3355', emissiveIntensity: 0.5, glow: 0.25 },
+  }));
+  T(title, 'transform.position.x', [kf(0, -2.4, 'easeOut'), kf(1.4, 0, 'easeOut')]);
+  T(title, 'appearance.opacity', [kf(0, 0), kf(1.1, 1)]);
+  T(title, 'transform.rotation.y', [kf(0, 0.3), kf(8, -0.12)]);
+
+  const accent = O('shape', 'Blue Beam', {
+    shape: { kind: 'cube' },
+    transform: { position: [0, 0.98, 0.1], scale: [3.6, 0.018, 0.02] },
+    appearance: { color: '#0a1622', emissive: '#5aa9ff', emissiveIntensity: 2, glow: 1.1, metalness: 0.4, roughness: 0.3 },
+  });
+  T(accent, 'transform.scale.x', [kf(0.5, 0.01, 'easeOut'), kf(1.6, 3.6)]);
+  T(accent, 'transform.position.x', [kf(0.5, -2.3), kf(1.6, 0)]);
+
+  const sub = txt2d('Tagline', 'BUILD  /  SHIP  /  REPEAT', {
+    text: { content: 'BUILD  /  SHIP  /  REPEAT', size: 0.19, weight: 500, letterSpacing: 0.32 },
+    transform: { position: [0, 0.72, 0.3] },
+    appearance: { color: '#a8c8e8', unlit: true },
+  });
+  T(sub, 'appearance.opacity', [kf(1.2, 0), kf(2.1, 1)]);
+
+  const cards = [0, 1, 2].map((i) => {
+    const c = O('shape', `Plate ${i + 1}`, {
+      shape: { kind: 'cube' },
+      transform: { position: [-3.1 + i * 3.1, -1.4 - i * 0.1, -3.4 - i * 0.6], rotation: [0, 0.25 - i * 0.25, 0], scale: [1.5, 0.9, 0.06] },
+      appearance: { color: '#0e1a26', metalness: 0.9, roughness: 0.22, emissive: '#0c2e45', emissiveIntensity: 0.5 },
+    });
+    T(c, 'transform.position.y', [kf(0, -2.3 - i * 0.1), kf(1.8 + i * 0.25, -1.4 - i * 0.1)]);
+    return c;
+  });
+
+  const dust = O('particles', 'Clean Dust', { particles: { preset: 'dust', count: 300, size: 0.018, speed: 0.12, spread: 5, color: '#cfe9ff', color2: '#5aa9ff', lifetime: 6, gravity: 0, opacity: 0.35, area: [12, 5, 4] } });
+
+  const data = project({
+    name: 'Corporate Momentum', duration: 8,
+    background: { color: '#04080d', color2: '#0a1f33', fog: { enabled: true, near: 16, far: 48 } },
+    environment: { preset: 'studio', intensity: 1 },
+    camera: camera({ position: [0, 2.1, 9.2], target: [0, 1.15, 0], fov: 40, tracks: {
+      'camera.position.x': [kf(0, -2.8), kf(4, 0.2), kf(8, 2.2)],
+      'camera.target.x': [kf(0, -1.1), kf(8, 0.9)],
+    } }),
+    objects: [title, accent, sub, ...cards, dust,
+      lightObj('Cool Key', [-4, 4, 4], '#bfe4ff', 140, 'point'),
+      lightObj('Blue Rim', [4.5, 2, -1], '#5aa9ff', 110, 'point')],
+    effects: effects({ bloom: { enabled: true, strength: 0.5, radius: 0.7, threshold: 0.78 }, vignette: { enabled: true, amount: 0.45 } }),
+    meta: { category: 'Corporate Intros', tags: ['corporate', 'clean', 'blue', 'intro'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-corporate', title: 'Corporate Momentum', kind: 'sample', category: 'Corporate Intros',
+    tags: 'corporate,business,intro,blue', description: 'A restrained corporate opener with a chrome wordmark, kinetic accent bar and floating glass plates. Replace the wordmark and logo in under a minute.',
+    thumbnail: '/thumbs/corporate.svg', views: 8720, likes: 143, featured: 0, weight: 60, data,
+  });
+}
+
+// 8. GAMING ------------------------------------------------------------------------
+{
+  const title = O('text3d', 'Ascend', {
+    id: 'txt_ascend', text: { content: 'ASCEND', size: 1.16, extrude: 0.38, bevel: 0.04, bevelSize: 0.018, letterSpacing: 0.06 },
+    transform: { position: [0, 2.15, 0.4], rotation: [0.06, -0.12, 0] },
+    appearance: { color: '#1b0709', emissive: '#ff3b3b', emissiveIntensity: 2.1, metalness: 0.95, roughness: 0.22, glow: 1.4 },
+  });
+  const sub = txt2d('Event', 'ESPORTS CHAMPIONSHIP  /  FINALS', {
+    text: { content: 'ESPORTS CHAMPIONSHIP  /  FINALS', size: 0.19, weight: 600, letterSpacing: 0.24 },
+    transform: { position: [0, 1.12, 0.6] },
+    appearance: { color: '#dcfeff', emissive: '#22d3ee', emissiveIntensity: 0.5, unlit: true, glow: 0.4 },
+  });
+  T(sub, 'appearance.opacity', [kf(0, 0), kf(0.5, 1, 'hold'), kf(0.55, 0.3, 'hold'), kf(0.6, 1), kf(4.5, 1), kf(4.55, 0.2), kf(4.6, 1)]);
+  T(title, 'transform.scale.x', [kf(0, 1.1), kf(0.12, 0.98), kf(0.2, 1.02), kf(2.5, 1), kf(6, 1.04)]);
+  T(title, 'transform.rotation.z', [kf(0, -0.015), kf(0.5, 0.01), kf(6, 0)]);
+  T(title, 'appearance.glow', [kf(0, 1), kf(0.4, 2.4), kf(1, 1.1), kf(3.5, 0.7), kf(5.5, 1.6)]);
+
+  const blocks = Array.from({ length: 9 }, (_, i) => {
+    const b = O('shape', `Debris ${i + 1}`, {
+      shape: { kind: i % 2 ? 'tetra' : 'cube' },
+      transform: {
+        position: [-6 + (i * 1.5), 0.3 + (i % 4) * 0.75, -1.5 - (i % 3) * 1.2],
+        rotation: [i * 0.4, i * 0.7, i * 0.2], scale: [0.14 + (i % 3) * 0.05, 0.14 + (i % 3) * 0.05, 0.14 + (i % 3) * 0.05],
+      },
+      appearance: { color: '#0a0d11', metalness: 0.8, roughness: 0.3, emissive: i % 2 ? '#ff2222' : '#22d3ee', emissiveIntensity: 0.8, glow: 0.4 },
+    });
+    T(b, 'transform.rotation.y', [kf(0, i * 0.7), kf(6, i * 0.7 + PI)]);
+    return b;
+  });
+
+  const sparks = O('particles', 'Impact Sparks', {
+    particles: { preset: 'sparks', count: 1000, size: 0.03, speed: 1.6, spread: 9, color: '#ff4d4d', color2: '#22d3ee', lifetime: 1.8, gravity: 0.18, opacity: 0.8, area: [8, 4, 3] },
+    transform: { position: [0, 1.8, 0.4] },
+  });
+
+  const data = project({
+    name: 'Ascend Esports Opener', duration: 6,
+    background: { type: 'image', image: '/media/city-bg.svg', color: '#05070a', color2: '#151015', intensity: 0.85, fog: { enabled: true, near: 10, far: 34 } },
+    environment: { preset: 'night', intensity: 0.8 },
+    camera: camera({ position: [0, 1.9, 9.5], target: [0, 1.7, 0], fov: 44, tracks: {
+      'camera.position.z': [kf(0, 10.6), kf(0.35, 8.2), kf(6, 8.8)],
+      'camera.position.x': [kf(0, -0.8), kf(3, 0.4), kf(6, -0.2)],
+      'camera.fov': [kf(0, 49), kf(0.4, 41), kf(6, 44)],
+    } }),
+    objects: [title, sub, ...blocks, sparks,
+      lightObj('Red Key', [-3.4, 3.5, 3], '#ff3b3b', 130, 'point'),
+      lightObj('Cyan Rim', [4, 2.5, 2], '#22d3ee', 120, 'point'),
+      lightObj('Back Flash', [0, 3, -4], '#ffffff', 70, 'point')],
+    effects: effects({
+      bloom: { enabled: true, strength: 0.95, radius: 0.55, threshold: 0.5 },
+      chromatic: { enabled: true, amount: 0.0022 },
+      distortion: { enabled: true, amount: 0.16 },
+      vignette: { enabled: true, amount: 0.62 },
+      grain: { enabled: true, amount: 0.045 },
+    }),
+    meta: { category: 'Gaming Intros', tags: ['gaming', 'esports', 'glitch', 'red'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-gaming', title: 'Ascend — Esports Opener', kind: 'demo', category: 'Gaming Intros',
+    tags: 'gaming,esports,intro,glitch', description: 'Aggressive red metal type, floating debris and a hostile glitch grade. Duplicate it for team intros and swap the accent color per player.',
+    thumbnail: '/thumbs/gaming.svg', views: 16780, likes: 356, featured: 0, weight: 72, data,
+  });
+}
+
+// 9. LOGO REVEAL -------------------------------------------------------------------
+{
+  const logo = img('RTBRT Logo', '/media/rtbrt-logo.svg', {
+    id: 'logo_img', transform: { position: [0, 1.8, 0.3], scale: [4.6, 1.53, 1] },
+    image: { fit: 'contain' },
+    appearance: { opacity: 1, metalness: 0.2, roughness: 0.4, emissive: '#0e4a56', emissiveIntensity: 0.4, glow: 0.3, unlit: true },
+  });
+  T(logo, 'appearance.opacity', [kf(0.8, 0, 'easeOut'), kf(1.8, 1)]);
+  T(logo, 'transform.scale.x', [kf(0.8, 3.4, 'easeOut'), kf(2.1, 4.6)]);
+  T(logo, 'transform.scale.y', [kf(0.8, 1.13, 'easeOut'), kf(2.1, 1.53)]);
+
+  const rings = [0, 1].map((i) => {
+    const r = O('shape', `Halo ${i + 1}`, {
+      shape: { kind: 'torus' },
+      transform: { position: [0, 1.8, -0.6 - i * 0.5], rotation: [0.12, 0, 0], scale: [2.2 + i * 0.7, 2.2 + i * 0.7, 2.2 + i * 0.7] },
+      appearance: { color: '#061418', emissive: '#22d3ee', emissiveIntensity: 0.8, metalness: 1, roughness: 0.15, glow: 0.6 },
+    });
+    T(r, 'transform.rotation.y', [kf(0, 0), kf(7, PI * 2)]);
+    T(r, 'transform.rotation.z', [kf(0, i * 0.4), kf(7, i * 0.4 + PI)]);
+    T(r, 'appearance.opacity', [kf(0, 0), kf(1, 1), kf(6.4, 1), kf(7, 0)]);
+    return r;
+  });
+
+  const line = O('shape', 'Signature Rule', {
+    shape: { kind: 'cube' },
+    transform: { position: [0, 0.72, 0.35], scale: [2.2, 0.012, 0.02] },
+    appearance: { color: '#0a1a20', emissive: '#22d3ee', emissiveIntensity: 1.7, glow: 1 },
+  });
+  T(line, 'transform.scale.x', [kf(2.2, 0.01, 'easeOut'), kf(3.2, 4.2)]);
+  T(line, 'appearance.opacity', [kf(2.2, 0), kf(2.8, 1)]);
+
+  const tagline = txt2d('Studio Line', 'MOTION  /  3D  /  FILM', {
+    text: { content: 'MOTION  /  3D  /  FILM', size: 0.17, letterSpacing: 0.4, weight: 500 },
+    transform: { position: [0, 0.35, 0.35] },
+    appearance: { color: '#9fdfe9', unlit: true, emissive: '#22d3ee', emissiveIntensity: 0.2 },
+  });
+  T(tagline, 'appearance.opacity', [kf(2.8, 0), kf(3.6, 1), kf(6.4, 1), kf(7, 0)]);
+
+  const dust = O('particles', 'Logo Dust', {
+    particles: { preset: 'energy', count: 500, size: 0.024, speed: 0.35, spread: 6, color: '#22d3ee', color2: '#9cecff', lifetime: 4, gravity: -0.03, opacity: 0.5, area: [9, 4, 3] },
+    transform: { position: [0, 1.7, 0] },
+  });
+
+  const data = project({
+    name: 'RTBRT Logo Reveal', duration: 7,
+    background: { color: '#020507', color2: '#071820', fog: { enabled: false } },
+    environment: { preset: 'dark', intensity: 0.75 },
+    camera: camera({ position: [0, 1.9, 10.5], target: [0, 1.5, 0], fov: 38, tracks: {
+      'camera.position.z': [kf(0, 12), kf(2.5, 9.2), kf(7, 8.8)],
+      'camera.fov': [kf(0, 42), kf(2.5, 37)],
+      'camera.target.y': [kf(0, 1.7), kf(3, 1.55)],
+    } }),
+    objects: [logo, ...rings, line, tagline, dust,
+      lightObj('Cyan Core', [0, 2, 3], '#22d3ee', 100, 'point'),
+      lightObj('White Top', [0, 6, 2], '#ffffff', 90, 'spot', { light: { angle: 0.6, penumbra: 0.7 } })],
+    effects: effects({
+      bloom: { enabled: true, strength: 0.8, radius: 0.7, threshold: 0.6 },
+      chromatic: { enabled: true, amount: 0.0008 },
+      vignette: { enabled: true, amount: 0.55 },
+    }),
+    meta: { category: 'Logo Reveals', tags: ['logo', 'reveal', 'rtbrt', 'cyan'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-logo-reveal', title: 'RTBRT Logo Reveal', kind: 'demo', category: 'Logo Reveals',
+    tags: 'logo,reveal,brand,intro', description: 'A clean cyan logo reveal with orbital halos and a precision signature line. Replace the imported logo and its animation is preserved.',
+    thumbnail: '/thumbs/logo-reveal.svg', views: 20140, likes: 398, featured: 1, weight: 90, data,
+  });
+}
+
+// 10. SPECTRUM VISUALIZER ----------------------------------------------------------
+{
+  const audio = { name: 'pulse-demo.wav', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.7, muted: false, loop: true };
+  const palette = ['#22d3ee', '#3ce0f0', '#7cefff', '#f5a524', '#ff8f4d', '#ff5ce1'];
+  const bars = [];
+  for (let i = 0; i < 17; i++) {
+    const centered = Math.abs(i - 8) / 8;
+    const x = (i - 8) * 0.62;
+    const band = centered < 0.34 ? 'bass' : centered < 0.7 ? 'mid' : 'treble';
+    const color = palette[i % palette.length];
+    const bar = O('shape', `Bar ${String(i + 1).padStart(2, '0')}`, {
+      shape: { kind: 'cube' },
+      transform: { position: [x, -1.15, 0], scale: [0.36, 0.5, 0.36] },
+      appearance: { color: '#071014', emissive: color, emissiveIntensity: 1.5, metalness: 0.8, roughness: 0.25, glow: 0.8 },
+    });
+    T(bar, 'transform.scale.y', [kf(0, 0.25), kf(5, 0.6 + Math.sin(i) * 0.2), kf(10, 0.25)]);
+    M(bar, band, 'transform.scale.y', { max: 3.4, sensitivity: 1.7, threshold: 0.2, curve: 1.5, smoothing: 0.18 });
+    M(bar, band, 'appearance.glow', { max: 1.4, sensitivity: 1.3, threshold: 0.25 });
+    bars.push(bar);
+  }
+  const title = chrome(txt3d('SPECTRUM', 'SPECTRUM', {
+    id: 'txt_spec', text: { size: 1.02, extrude: 0.26, bevel: 0.03, bevelSize: 0.016, letterSpacing: 0.1 },
+    transform: { position: [0, 2.35, -0.5], rotation: [-0.04, -0.12, 0] },
+  }));
+  T(title, 'transform.rotation.y', [kf(0, -0.24), kf(10, 0.14)]);
+  M(title, 'mid', 'appearance.glow', { max: 1.1, threshold: 0.3 });
+  const sub = txt2d('Caption', 'REAL-TIME AUDIO ANALYSIS  /  7 BAND FFT', {
+    text: { content: 'REAL-TIME AUDIO ANALYSIS  /  7 BAND FFT', size: 0.16, letterSpacing: 0.24, weight: 500 },
+    transform: { position: [0, 1.55, -0.4] },
+    appearance: { color: '#8fdfe9', unlit: true },
+  });
+  const grid = img('Backdrop Grid', '/media/grid-bg.svg', {
+    transform: { position: [0, 1.7, -6], scale: [18, 10, 1] },
+    image: { fit: 'cover' }, appearance: { opacity: 0.5, unlit: true, metalness: 0, roughness: 1 },
+  });
+  const data = project({
+    name: 'Spectrum Music Visualizer', duration: 10,
+    background: { color: '#020407', color2: '#06131a' },
+    environment: { preset: 'dark', intensity: 0.7 },
+    camera: camera({ position: [0, 1.2, 9.6], target: [0, 0.5, 0], fov: 43, tracks: {
+      'camera.position.x': [kf(0, -0.6), kf(5, 0.7), kf(10, 0.2)],
+      'camera.position.y': [kf(0, 1.5), kf(5, 0.9), kf(10, 1.3)],
+    } }),
+    objects: [grid, title, sub, ...bars,
+      lightObj('Cyan Left', [-4, 3, 3], '#22d3ee', 110, 'point'),
+      lightObj('Amber Right', [4, 2.5, 2], '#f5a524', 90, 'point')],
+    audio,
+    effects: effects({
+      bloom: { enabled: true, strength: 0.9, radius: 0.6, threshold: 0.55 },
+      vignette: { enabled: true, amount: 0.55 },
+      chromatic: { enabled: true, amount: 0.0008 },
+    }),
+    meta: { category: 'Music Visualizers', tags: ['audio-reactive', 'visualizer', 'fft', 'bars'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-visualizer', title: 'Spectrum Music Visualizer', kind: 'demo', category: 'Music Visualizers',
+    tags: 'audio-reactive,visualizer,music,bars', description: '17 GPU bars driven by the pre-analysed FFT spectrum of the timeline audio. Swap the track and the visuals follow automatically.',
+    thumbnail: '/thumbs/visualizer.svg', views: 24380, likes: 512, featured: 1, weight: 115, data,
+  });
+}
+
+// 11. YOUTUBE INTRO ---------------------------------------------------------------
+{
+  const button = O('shape', 'Red Plate', {
+    shape: { kind: 'cube' },
+    transform: { position: [0, 0.35, -0.1], scale: [3.7, 1.05, 0.08] },
+    appearance: { color: '#6e0d0d', emissive: '#ff2222', emissiveIntensity: 0.7, metalness: 0.7, roughness: 0.3, glow: 0.4 },
+  });
+  T(button, 'transform.scale.x', [kf(0.5, 0.01, 'easeOut'), kf(1.2, 3.7, 'easeOut')]);
+  T(button, 'transform.scale.y', [kf(0.5, 0.01, 'easeOut'), kf(1.2, 1.05, 'easeOut')]);
+  const btnText = txt2d('Button Label', 'SUBSCRIBE', {
+    text: { content: 'SUBSCRIBE', size: 0.46, weight: 800, letterSpacing: 0.1 },
+    transform: { position: [0, 0.35, 0.1] },
+    appearance: { color: '#ffffff', unlit: true, emissive: '#ffffff', emissiveIntensity: 0.15, glow: 0.2 },
+  });
+  T(btnText, 'appearance.opacity', [kf(1.1, 0), kf(1.5, 1)]);
+  T(btnText, 'transform.scale.x', [kf(1.1, 0.7, 'easeOut'), kf(1.8, 1)]);
+  T(btnText, 'transform.scale.y', [kf(1.1, 0.7, 'easeOut'), kf(1.8, 1)]);
+  const top = txt2d('Channel', 'NOVA CREATES', {
+    text: { content: 'NOVA CREATES', size: 0.24, weight: 600, letterSpacing: 0.4 },
+    transform: { position: [0, 1.55, 0.1] },
+    appearance: { color: '#f3fbff', unlit: true },
+  });
+  T(top, 'appearance.opacity', [kf(0.1, 0), kf(0.8, 1)]);
+  const sub = txt2d('Prompt', 'NEW VIDEO EVERY FRIDAY', {
+    text: { content: 'NEW VIDEO EVERY FRIDAY', size: 0.16, weight: 500, letterSpacing: 0.3 },
+    transform: { position: [0, -0.45, 0.1] },
+    appearance: { color: '#ffb3b3', unlit: true },
+  });
+  T(sub, 'appearance.opacity', [kf(1.6, 0), kf(2.2, 1)]);
+  const click = O('shape', 'Cursor Burst', {
+    shape: { kind: 'ring' }, transform: { position: [1.35, 0.3, 0.3], scale: [0.01, 0.01, 0.01] },
+    appearance: { color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 2, unlit: true, glow: 1 },
+  });
+  T(click, 'transform.scale.x', [kf(2.3, 0.01, 'easeOut'), kf(2.9, 2.2, 'easeOut'), kf(3.4, 0.01)]);
+  T(click, 'transform.scale.y', [kf(2.3, 0.01, 'easeOut'), kf(2.9, 2.2, 'easeOut'), kf(3.4, 0.01)]);
+  const data = project({
+    name: 'Subscribe — YouTube Intro', duration: 5,
+    background: { color: '#0a1017', color2: '#171c24' },
+    environment: { preset: 'studio', intensity: 0.9 },
+    camera: camera({ position: [0, 0.4, 9], target: [0, 0.4, 0], fov: 38, tracks: {
+      'camera.position.z': [kf(0, 9.8), kf(1.2, 8.6), kf(5, 8.5)],
+    } }),
+    objects: [button, btnText, top, sub, click,
+      lightObj('White Key', [0, 3, 3], '#ffffff', 80, 'point'),
+      lightObj('Red Back', [0, 0.4, -3], '#ff2222', 120, 'point')],
+    effects: effects({ bloom: { enabled: true, strength: 0.65, radius: 0.6, threshold: 0.7 }, vignette: { enabled: true, amount: 0.4 } }),
+    meta: { category: 'YouTube Intros', tags: ['youtube', 'subscribe', 'intro', 'red'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-youtube', title: 'Subscribe — YouTube Intro', kind: 'sample', category: 'YouTube Intros',
+    tags: 'youtube,subscribe,intro,social', description: 'A five-second subscribe sting with a kinetic red plate and cursor burst. Perfect for channel outros and vertical edits.',
+    thumbnail: '/thumbs/youtube-intro.svg', views: 7240, likes: 122, featured: 0, weight: 55, data,
+  });
+}
+
+// 12. CHROME PRESET ---------------------------------------------------------------
+{
+  const title = chrome(txt3d('Chrome', 'CHROME', {
+    id: 'txt_chrome', text: { size: 1.3, extrude: 0.5, bevel: 0.08, bevelSize: 0.04, letterSpacing: 0.1 },
+    transform: { position: [0, 1.55, 0.2], rotation: [0.04, -0.18, 0] },
+  }));
+  T(title, 'transform.rotation.y', [kf(0, -0.36), kf(6, 0.2)]);
+  T(title, 'appearance.glow', [kf(0, 0.2), kf(3, 0.55), kf(6, 0.2)]);
+  const title2 = stone(txt3d('Subtitle', 'MATERIAL / 01', {
+    id: 'txt_sub', text: { content: 'MATERIAL / 01', size: 0.22, extrude: 0.05, bevel: 0.008, bevelSize: 0.004, letterSpacing: 0.24 },
+    transform: { position: [0, 0.62, 0.4] },
+    appearance: { color: '#aeb8c2', metalness: 0.2, roughness: 0.7, unlit: true },
+  }));
+  T(title2, 'appearance.opacity', [kf(0.4, 0), kf(1.4, 1)]);
+  const data = project({
+    name: 'Chrome Reflection Title', duration: 6,
+    background: { color: '#04070b', color2: '#15222e', fog: { enabled: true, near: 14, far: 42 } },
+    environment: { preset: 'studio', intensity: 1.2 },
+    camera: camera({ position: [0, 1.7, 8.4], target: [0, 1.4, 0], fov: 40, tracks: { 'camera.position.z': [kf(0, 9.2), kf(6, 8) ] } }),
+    objects: [title, title2,
+      lightObj('Soft Strip L', [-4, 3.5, 3], '#e6f4ff', 150, 'point'),
+      lightObj('Soft Strip R', [4, 2.8, 2.5], '#9fd8ff', 130, 'point')],
+    effects: effects({ bloom: { enabled: true, strength: 0.5, radius: 0.8, threshold: 0.8 }, vignette: { enabled: true, amount: 0.5 }, grain: { enabled: true, amount: 0.02 } }),
+    meta: { category: 'Presets', tags: ['chrome', 'material', 'preset'] },
+  });
+  OFFICIAL.push({
+    id: 'preset-chrome', title: 'Chrome Reflection Title', kind: 'preset', category: 'Presets',
+    tags: 'chrome,metal,material,preset', description: 'A drop-in chrome material preset with deep extrusion, bevelled edges and studio strip lights. Apply it to any 3D title.',
+    thumbnail: '/thumbs/chrome-title.svg', views: 6450, likes: 98, featured: 0, weight: 40, data,
+  });
+}
+
+// 13. HOLOGRAM PRESET -------------------------------------------------------------
+{
+  const title = holo(txt3d('Hologram', 'HOLOGRAM', {
+    id: 'txt_holo', text: { size: 1.02, extrude: 0.24, bevel: 0.03, bevelSize: 0.016, letterSpacing: 0.08 },
+    transform: { position: [0, 1.65, 0.2] },
+  }));
+  T(title, 'transform.rotation.y', [kf(0, -0.3), kf(6, 0.3)]);
+  T(title, 'appearance.opacity', [kf(0, 0.35), kf(2, 0.85), kf(6, 0.75)]);
+  const plane = O('shape', 'Scan Plane', {
+    shape: { kind: 'plane' },
+    transform: { position: [0, 1.65, -1.2], rotation: [0, 0, 0], scale: [7, 3.2, 1] },
+    appearance: { color: '#062428', emissive: '#22d3ee', emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.6, opacity: 0.28, glow: 0.4, unlit: true },
+  });
+  const scan = O('shape', 'Scan Line', {
+    shape: { kind: 'cube' },
+    transform: { position: [0, 0.6, 0.3], scale: [5.6, 0.012, 0.01] },
+    appearance: { color: '#9cf9ff', emissive: '#9cf9ff', emissiveIntensity: 2.4, unlit: true, glow: 1.4 },
+  });
+  T(scan, 'transform.position.y', [kf(0, 0.35), kf(3, 3.1), kf(6, 0.35)]);
+  T(scan, 'appearance.opacity', [kf(0, 0.2), kf(3, 0.9), kf(6, 0.2)]);
+  const dust = O('particles', 'Data Motes', {
+    particles: { preset: 'energy', count: 650, size: 0.02, speed: 0.4, spread: 5, color: '#7cf7ff', color2: '#ff5ce1', lifetime: 3.4, gravity: -0.04, opacity: 0.6, area: [8, 4, 2] },
+    transform: { position: [0, 1.6, 0] },
+  });
+  const data = project({
+    name: 'Hologram Title Preset', duration: 6,
+    background: { color: '#02080a', color2: '#0a2026', fog: { enabled: true, near: 12, far: 36 } },
+    environment: { preset: 'dark', intensity: 0.6 },
+    camera: camera({ position: [0, 1.8, 9], target: [0, 1.55, 0], fov: 42, tracks: { 'camera.position.x': [kf(0, -1), kf(6, 1)], 'camera.target.y': [kf(0, 1.6), kf(6, 1.45)] } }),
+    objects: [plane, title, scan, dust,
+      lightObj('Cyan Halo', [0, 2, 2], '#22d3ee', 100, 'point'),
+      lightObj('Magenta Rim', [3.5, 1.2, -1], '#ff5ce1', 90, 'point')],
+    effects: effects({
+      bloom: { enabled: true, strength: 0.9, radius: 0.6, threshold: 0.55 },
+      chromatic: { enabled: true, amount: 0.0018 },
+      distortion: { enabled: true, amount: 0.08 },
+      grain: { enabled: true, amount: 0.03 },
+    }),
+    meta: { category: 'Presets', tags: ['hologram', 'sci-fi', 'cyan', 'preset'] },
+  });
+  OFFICIAL.push({
+    id: 'preset-hologram', title: 'Hologram Title Preset', kind: 'preset', category: 'Presets',
+    tags: 'hologram,sci-fi,futuristic,preset', description: 'Translucent holographic type with a scanning beam, data motes and chromatic bleed. A one-click sci-fi look for any scene.',
+    thumbnail: '/thumbs/hologram-title.svg', views: 7810, likes: 134, featured: 0, weight: 45, data,
+  });
+}
+
+// 14. PARTICLE STORM --------------------------------------------------------------
+{
+  const storm = O('particles', 'Storm Core', {
+    particles: { preset: 'sparks', count: 2600, size: 0.035, speed: 2.6, spread: 9, color: '#f5a524', color2: '#22d3ee', lifetime: 1.6, gravity: 0.1, opacity: 0.8, area: [8, 4, 3] },
+    transform: { position: [0, 1.4, 0] },
+  });
+  const smoke = O('particles', 'Smoke Volume', {
+    particles: { preset: 'smoke', count: 260, size: 0.38, speed: 0.25, spread: 7, color: '#1b2b33', color2: '#0b1116', lifetime: 5.5, gravity: -0.02, opacity: 0.32, area: [7, 2, 3] },
+    transform: { position: [0, 1.1, -1] },
+  });
+  const snow = O('particles', 'Ash Fall', {
+    particles: { preset: 'snow', count: 900, size: 0.02, speed: 0.12, spread: 8, color: '#d9eef5', color2: '#f5a524', lifetime: 8, gravity: 0.03, opacity: 0.4, area: [12, 5, 4] },
+    transform: { position: [0, 2.2, 0] },
+  });
+  const title = O('text3d', 'Storm', {
+    id: 'txt_storm', text: { content: 'STORM', size: 1.3, extrude: 0.32, bevel: 0.05, bevelSize: 0.02, letterSpacing: 0.14 },
+    transform: { position: [0, 1.7, 0.4] },
+    appearance: { color: '#0c0f12', metalness: 0.95, roughness: 0.25, emissive: '#f5a524', emissiveIntensity: 1.4, glow: 1.1 },
+  });
+  T(title, 'transform.rotation.y', [kf(0, -0.4), kf(6, 0.15)]);
+  T(title, 'appearance.glow', [kf(0, 0.5), kf(2, 2), kf(4, 0.8), kf(6, 1.4)]);
+  const data = project({
+    name: 'Particle Storm', duration: 6,
+    background: { color: '#030507', color2: '#0b151b', fog: { enabled: true, near: 10, far: 34 } },
+    environment: { preset: 'dark', intensity: 0.6 },
+    camera: camera({ position: [0, 2, 9], target: [0, 1.4, 0], fov: 45, tracks: {
+      'camera.position.x': [kf(0, -4), kf(3, 1.2), kf(6, 3)],
+      'camera.position.y': [kf(0, 3), kf(3, 1.6), kf(6, 2.2)],
+      'camera.position.z': [kf(0, 9.5), kf(6, 7.6)],
+    }, audioMap: [{ id: 'storm_cam', band: 'treble', prop: 'camera.position.x', mode: 'add', min: 0, max: 0.04, sensitivity: 1.2, smoothing: 0.2, attack: 0.01, release: 0.1, threshold: 0.25, curve: 1.2 }] }),
+    objects: [storm, smoke, snow, title,
+      lightObj('Amber Fire', [0, 0.4, 2], '#f5a524', 160, 'point'),
+      lightObj('Cyan Rim', [-4, 3, -2], '#22d3ee', 100, 'point')],
+    audio: { name: 'pulse-demo.wav', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 6, volume: 0.6, muted: false, loop: false },
+    effects: effects({
+      bloom: { enabled: true, strength: 1.1, radius: 0.55, threshold: 0.45 },
+      chromatic: { enabled: true, amount: 0.0015 },
+      vignette: { enabled: true, amount: 0.7 },
+      grain: { enabled: true, amount: 0.06 },
+    }),
+    meta: { category: 'VFX Samples', tags: ['particles', 'fire', 'storm', 'vfx'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-particle-storm', title: 'Particle Storm', kind: 'sample', category: 'VFX Samples',
+    tags: 'particles,storm,fire,vfx', description: 'Three layered particle systems — sparks, smoke and falling ash — with a camera that pushes through the storm. Audio scatters the frame.',
+    thumbnail: '/thumbs/particle-storm.svg', views: 9310, likes: 176, featured: 0, weight: 62, data,
+  });
+}
+
+// 15. PRODUCT PROMO ---------------------------------------------------------------
+{
+  const pedestal = O('shape', 'Pedestal', {
+    shape: { kind: 'cylinder' },
+    transform: { position: [0, -0.85, 0], scale: [1.6, 0.22, 1.6] },
+    appearance: { color: '#0c1117', metalness: 0.95, roughness: 0.2, emissive: '#0b2530', emissiveIntensity: 0.4 },
+  });
+  const product = O('shape', 'Product', {
+    shape: { kind: 'capsule' },
+    transform: { position: [0, 0.55, 0], rotation: [0, 0.3, 0.08], scale: [0.55, 1.25, 0.55] },
+    appearance: { color: '#dfeefb', metalness: 0.9, roughness: 0.12, emissive: '#123040', emissiveIntensity: 0.35, glow: 0.25 },
+  });
+  T(product, 'transform.rotation.y', [kf(0, -0.5), kf(8, PI * 2 - 0.5)]);
+  T(product, 'transform.position.y', [kf(0, 0.35), kf(2, 0.8), kf(8, 0.7)]);
+  const title = chrome(txt3d('Product Title', 'NOVA ONE', {
+    text: { size: 0.62, extrude: 0.14, bevel: 0.02, bevelSize: 0.01, letterSpacing: 0.16 },
+    transform: { position: [0, 2.1, 0.4] },
+  }));
+  const sub = txt2d('Product Line', 'PRECISION IN MOTION', {
+    text: { content: 'PRECISION IN MOTION', size: 0.17, letterSpacing: 0.34, weight: 500 },
+    transform: { position: [0, 1.6, 0.4] },
+    appearance: { color: '#9fc9e6', unlit: true },
+  });
+  T(title, 'appearance.opacity', [kf(0.5, 0), kf(1.6, 1)]);
+  T(sub, 'appearance.opacity', [kf(1.2, 0), kf(2.2, 1)]);
+  const ring = O('shape', 'Orbit Ring', {
+    shape: { kind: 'torus' },
+    transform: { position: [0, 0.6, 0], rotation: [0.9, 0, 0], scale: [1.7, 1.7, 1.7] },
+    appearance: { color: '#0b151c', emissive: '#22d3ee', emissiveIntensity: 0.9, metalness: 1, roughness: 0.2, glow: 0.6 },
+  });
+  T(ring, 'transform.rotation.y', [kf(0, 0), kf(8, PI * 2)]);
+  const dust = O('particles', 'Studio Dust', { particles: { preset: 'dust', count: 320, size: 0.018, speed: 0.1, spread: 4, color: '#dff6ff', color2: '#5aa9ff', lifetime: 6, gravity: 0, opacity: 0.35, area: [10, 4, 4] } });
+  const data = project({
+    name: 'Nova One — Product Promo', duration: 8,
+    background: { color: '#04070b', color2: '#101c26', fog: { enabled: true, near: 14, far: 40 } },
+    environment: { preset: 'studio', intensity: 1.15 },
+    camera: camera({ position: [0, 1.2, 9], target: [0, 0.7, 0], fov: 38, tracks: {
+      'camera.position.x': [kf(0, -4.2), kf(4, 1.2), kf(8, 3.6)],
+      'camera.position.y': [kf(0, 2.4), kf(4, 1.1), kf(8, 1.5)],
+      'camera.target.y': [kf(0, 0.8), kf(8, 0.75)],
+      'camera.fov': [kf(0, 44), kf(4, 36), kf(8, 40)],
+    } }),
+    objects: [pedestal, product, ring, title, sub, dust,
+      lightObj('Key White', [-3.5, 3.5, 3], '#ffffff', 150, 'point'),
+      lightObj('Cyan Accent', [3.5, 1.8, 2], '#22d3ee', 120, 'point'),
+      lightObj('Back Rim', [0, 2.2, -3], '#5aa9ff', 90, 'point')],
+    effects: effects({ bloom: { enabled: true, strength: 0.55, radius: 0.75, threshold: 0.75 }, vignette: { enabled: true, amount: 0.5 }, grade: { enabled: true, contrast: 1.04, saturation: 0.95, temperature: -0.04 } }),
+    meta: { category: 'Promotional Videos', tags: ['product', 'promo', '3d', 'studio'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-product-promo', title: 'Nova One — Product Promo', kind: 'sample', category: 'Promotional Videos',
+    tags: 'product,promo,3d,commercial', description: 'A studio product spot with an orbiting camera, chrome wordmark and a pedestal lit in cyan. Drop in a GLB product model to replace the capsule.',
+    thumbnail: '/thumbs/product-promo.svg', views: 10420, likes: 189, featured: 0, weight: 65, data,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// POSTS / SETTINGS
+// ---------------------------------------------------------------------------
+const POSTS = [
+  {
+    id: 'post-welcome', title: 'Vidnimator 1.0 is live — build, animate, export',
+    body: 'Vidnimator is an AI-assisted motion graphics studio built around a real keyframe engine, real 3D typography and a real frame-by-frame export pipeline.\n\nStart with a demo above, change the type, attach your own audio, then publish your cut for review. Approved projects appear on this page and are sorted by traffic.',
+    pinned: 1, published: 1,
+  },
+  {
+    id: 'post-guidelines', title: 'Publishing guidelines',
+    body: 'Publish from inside the studio with a captured thumbnail. Submissions enter the review queue and are checked by an administrator.\n\n• Keep titles and descriptions accurate.\n• Do not upload audio you do not have rights to use.\n• Templates must remain editable after approval.\n• Rejected submissions include a reason in your project library.',
+    pinned: 1, published: 1,
+  },
+  {
+    id: 'post-bass-breakdown', title: 'Breakdown: how Bassline Speaker Pulse reacts to audio',
+    body: 'The speaker stacks are parented groups. A bass audio map targets transform.scale.x/y on each group while a treble map drives appearance.glow on the gold title. The camera has its own bass map for a subtle shake.\n\nBecause the spectrum is pre-analysed from the imported track, preview and MP4 export use exactly the same values.',
+    pinned: 0, published: 1,
+  },
+];
+
+const DEFAULT_HOMEPAGE = {
+  hero: {
+    eyebrow: 'RTBRT MOTION STUDIO  /  V1.0',
+    title: 'MAKE TITLES\nTHAT MOVE',
+    subtitle: 'AI-assisted 3D typography, keyframe animation and audio-reactive motion. Preview in real time, then export a real MP4 frame by frame.',
+    ctaPrimary: 'Open Studio',
+    ctaSecondary: 'Browse demos',
+    heroProject: 'demo-bass-pulse',
+  },
+  sections: [
+    { id: 'featured', title: 'Featured motion', subtitle: 'Hand-picked openers from the studio', enabled: true, layout: 'rail', limit: 6 },
+    { id: 'trending', title: 'Trending now', subtitle: 'Ranked by opens, plays and likes', enabled: true, layout: 'grid', limit: 8 },
+    { id: 'demos', title: 'Demo projects', subtitle: 'Fully animated studio demos — open and remix', enabled: true, layout: 'grid', limit: 6 },
+    { id: 'samples', title: 'Sample projects', subtitle: 'Practical starting points for real briefs', enabled: true, layout: 'grid', limit: 6 },
+    { id: 'presets', title: 'Presets & looks', subtitle: 'Materials, lower thirds and finishing presets', enabled: true, layout: 'grid', limit: 6 },
+    { id: 'community', title: 'Community cuts', subtitle: 'Approved projects published by Vidnimator users', enabled: true, layout: 'grid', limit: 8 },
+  ],
+  pinnedPosts: true,
+  showStats: true,
+  announcement: 'New: publish your project to the homepage — admin review required.',
+};
+
+function ensureAssets() {
+  const thumbs = path.join(CLIENT_PUBLIC, 'thumbs');
+  if (!fs.existsSync(thumbs) || fs.readdirSync(thumbs).length < 5) {
+    console.warn('[seed] Static thumbnails missing. Run `node scripts/gen-assets.js` first (already part of setup).');
+  }
+}
+
+export function seedDatabase({ force = false } = {}) {
+  ensureAssets();
+
+  const adminUsername = process.env.ADMIN_USERNAME || 'admin';
+  const adminPassword = process.env.ADMIN_PASSWORD || 'admin2001';
+  const admin = db.prepare('SELECT id FROM users WHERE username = ?').get(adminUsername);
+  if (!admin) {
+    registerUser({ username: adminUsername, password: adminPassword, displayName: 'RTBRT Administrator', isAdmin: true, mustChange: true });
+    console.log(`[seed] Administrator "${adminUsername}" created. Password change is required on first login.`);
+  } else {
+    db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(admin.id);
+  }
+  // Credentials are also persisted to data/admin.json (hash only). This file
+  // is the source of truth for administrator sign-in.
+  ensureAdminFile(adminUsername, adminPassword);
+  syncAdminUser();
+
+  const seeded = getSetting('seed.version');
+  if (seeded === SEED_VERSION && !force) return false;
+
+  const insert = db.prepare(`
+    INSERT INTO projects (id, owner_id, title, description, category, tags, kind, status, data, thumbnail,
+      views, likes, featured, sort_weight, source, created_at, updated_at, published_at)
+    VALUES (?, NULL, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, 'seed', ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      title = excluded.title, description = excluded.description, category = excluded.category,
+      tags = excluded.tags, kind = excluded.kind, status = 'approved', data = excluded.data,
+      thumbnail = excluded.thumbnail, featured = excluded.featured, sort_weight = excluded.sort_weight,
+      updated_at = excluded.updated_at
+  `);
+  const stamp = nowIso();
+  for (const p of OFFICIAL) {
+    if (p.data) {
+      p.data.name = p.title;
+      p.data.meta = p.data.meta || {};
+    }
+    insert.run(p.id, p.title, p.description, p.category, p.tags, p.kind, JSON.stringify(p.data),
+      p.thumbnail, p.views, p.likes, p.featured, p.weight, stamp, stamp, stamp);
+  }
+
+  for (const post of POSTS) {
+    db.prepare(`INSERT INTO posts (id, title, body, pinned, published, author, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 'RTBRT', ?, ?)
+      ON CONFLICT(id) DO UPDATE SET title = excluded.title, body = excluded.body,
+        pinned = excluded.pinned, published = excluded.published, updated_at = excluded.updated_at`)
+      .run(post.id, post.title, post.body, post.pinned, post.published, stamp, stamp);
+  }
+
+  if (!getSetting('homepage') || force) setSetting('homepage', DEFAULT_HOMEPAGE);
+  if (!getSetting('site')) {
+    setSetting('site', {
+      name: 'VIDNIMATOR',
+      brand: 'Developed by RTBRT',
+      tagline: 'AI-Powered 2D/3D Animation & Motion Graphics Studio',
+      contact: '',
+      communityEnabled: true,
+    });
+  }
+  setSetting('seed.version', SEED_VERSION);
+  setSetting('seed.updatedAt', stamp);
+  audit('system', force ? 'seed.force' : 'seed', { projects: OFFICIAL.length, version: SEED_VERSION });
+  console.log(`[seed] ${OFFICIAL.length} official projects ready.`);
+  return true;
+}
+
+if (process.argv[1] && process.argv[1].endsWith('seed.js')) {
+  const force = process.argv.includes('--force');
+  seedDatabase({ force });
+  console.log('[seed] Done.');
+}

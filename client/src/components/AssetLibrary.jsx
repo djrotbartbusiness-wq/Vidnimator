@@ -1,0 +1,482 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Aperture, AudioLines, Boxes, CaseSensitive, ChevronRight, CircleDot, Clapperboard,
+  Download, Film, FolderOpen, Image as ImageIcon, Layers3, LayoutTemplate, Lightbulb,
+  Palette, Plus, Search, Shapes, Sparkles, Type, Upload, Wand2, Wallpaper, X, Trash2,
+} from 'lucide-react';
+import { useStore } from '../store.js';
+import {
+  ASSET_TABS, MATERIALS, SHAPES, PARTICLE_PRESETS, EFFECTS, GRADIENT_PRESETS,
+  BACKGROUND_IMAGES, BUILTIN_MEDIA, BUILTIN_AUDIO, ANIMATION_PRESETS, CAMERA_PRESETS,
+  TEMPLATES, createTextObject,
+} from '../lib/model.js';
+import { Alert, Empty, Section, Spinner } from './ui.jsx';
+
+const TAB_ICON = {
+  templates: LayoutTemplate, text: Type, shapes: Shapes, objects: Boxes, images: ImageIcon,
+  videos: Film, audio: AudioLines, backgrounds: Wallpaper, materials: Palette, effects: Aperture,
+  particles: Sparkles, presets: Wand2,
+};
+
+const TEXT_PRESETS = [
+  { id: 'block', label: 'Bold Block', content: 'BOLD TITLE', kind: 'text3d', props: { text: { size: 1.05, extrude: 0.3, bevel: 0.04, bevelSize: 0.02, letterSpacing: 0.02 }, appearance: { color: '#f7c96b', metalness: 1, roughness: 0.18, glow: 0.4 }, material: { preset: 'gold' } } },
+  { id: 'outline', label: 'Outline Display', content: 'OUTLINE', kind: 'text3d', props: { text: { size: 1.1, extrude: 0.1, outline: 0.06, outlineColor: '#22d3ee', letterSpacing: 0.12 }, appearance: { color: '#0b1116', metalness: 0.3, roughness: 0.4, glow: 1.1, emissive: '#22d3ee', emissiveIntensity: 1.2 } } },
+  { id: 'chrome', label: 'Chrome Slab', content: 'CHROME', kind: 'text3d', props: { text: { size: 0.98, extrude: 0.42, bevel: 0.06, bevelSize: 0.03, letterSpacing: 0.05 }, appearance: { color: '#d9ecff', metalness: 1, roughness: 0.04, glow: 0.25 }, material: { preset: 'chrome' } } },
+  { id: 'neon', label: 'Neon Script', content: 'NEON', kind: 'text3d', props: { text: { size: 1.02, extrude: 0.16, bevel: 0.02 }, appearance: { color: '#051015', emissive: '#ff5ce1', emissiveIntensity: 2.8, glow: 1.8, metalness: 0.2, roughness: 0.4 }, material: { preset: 'neon' } } },
+  { id: 'caption', label: '2D Caption', content: 'A new way to move', kind: 'text2d', props: { text: { size: 0.28, weight: 600, letterSpacing: 0.02 }, appearance: { color: '#eaf7ff', unlit: true, glow: 0.15 } } },
+  { id: 'lower3d', label: 'Lower Third', content: 'ALEX RIVERA', kind: 'text3d', props: { text: { size: 0.34, extrude: 0.1, bevel: 0.01, align: 'left' }, appearance: { color: '#f5f7fa', metalness: 0.6, roughness: 0.25 }, transform: { position: [-2.1, -0.95, 0.6] } } },
+];
+
+export default function AssetLibrary() {
+  const assetTab = useStore((s) => s.assetTab);
+  const assetSearch = useStore((s) => s.assetSearch);
+  const setUI = useStore((s) => s.setUI);
+  const addObject = useStore((s) => s.addObject);
+  const addObjectData = useStore((s) => s.addObjectData);
+  const project = useStore((s) => s.project);
+  const assets = useStore((s) => s.assets);
+  const customTemplates = useStore((s) => s.customTemplates);
+  const templatesLoading = useStore((s) => s.templatesLoading);
+  const selection = useStore((s) => s.selectedIds);
+  const selectedId = useStore((s) => s.selectedId);
+  const applyMaterialToSelected = useStore((s) => s.applyMaterialToSelected);
+  const applyEffect = useStore((s) => s.applyEffect);
+  const applyAnimationPreset = useStore((s) => s.applyAnimationPreset);
+  const applyCameraPreset = useStore((s) => s.applyCameraPreset);
+  const openTemplate = useStore((s) => s.openTemplate);
+  const saveAsTemplate = useStore((s) => s.saveAsTemplate);
+  const deleteTemplate = useStore((s) => s.deleteTemplate);
+  const uploadMedia = useStore((s) => s.uploadMedia);
+  const insertAssetFromUrl = useStore((s) => s.insertAssetFromUrl);
+  const setAudio = useStore((s) => s.setAudio);
+  const updateProject = useStore((s) => s.updateProject);
+  const setModal = useStore((s) => s.setModal);
+  const toast = useStore((s) => s.toast);
+  const removeUploadedAsset = useStore((s) => s.removeUploadedAsset);
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [templateCategory, setTemplateCategory] = useState('');
+  const fileRef = useRef(null);
+
+  const q = assetSearch.trim().toLowerCase();
+  const hasSelection = selection.length > 0 || selectedId;
+  const filtered = (label) => !q || label.toLowerCase().includes(q);
+
+  const uploadTile = () => fileRef.current?.click();
+
+  const handleFiles = async (files, forcedKind = '') => {
+    const list = [...files];
+    if (!list.length) return;
+    setBusy(true);
+    try {
+      for (const file of list) {
+        const ext = file.name.split('.').pop()?.toLowerCase();
+        const kind = forcedKind || (/^(png|jpe?g|webp|svg|gif)$/.test(ext) ? 'image' : /^(mp4|webm|mov|m4v)$/.test(ext) ? 'video' : /^(mp3|wav|ogg|m4a|aac)$/.test(ext) ? 'audio' : /^(glb|gltf)$/.test(ext) ? 'model' : /^(ttf|otf|woff2?|json)$/.test(ext) ? 'font' : 'image');
+        const asset = await uploadMedia(file, kind);
+        if (kind === 'audio') setAudio({ name: asset.name, src: asset.url, duration: 0 });
+        else if (kind === 'font') {
+          await useStore.getState().importFont(file);
+        } else if (kind === 'video') addObject('video', { name: asset.name, video: { src: asset.url } });
+        else if (kind === 'model') addObject('model', { name: asset.name, model: { src: asset.url } });
+        else addObject('image', { name: asset.name, image: { src: asset.url } });
+      }
+      toast(`${list.length} asset${list.length > 1 ? 's' : ''} imported.`, 'success');
+    } catch (error) {
+      toast(error.message, 'error');
+    } finally {
+      setBusy(false);
+      setOver(false);
+    }
+  };
+
+  const onDrop = (event) => {
+    event.preventDefault();
+    handleFiles(event.dataTransfer.files);
+  };
+
+  const addText = (preset) => {
+    const object = createTextObject(preset.kind, {
+      content: preset.content,
+      name: preset.label,
+      text: preset.props?.text,
+      appearance: preset.props?.appearance,
+      transform: preset.props?.transform,
+      material: preset.props?.material?.preset,
+    });
+    addObjectData(object);
+  };
+
+  const addShape = (shape) => {
+    addObject('shape', {
+      name: shape.label,
+      shape: { kind: shape.kind },
+      transform: shape.kind === 'plane' ? { position: [0, -1.2, -1], rotation: [-Math.PI / 2, 0, 0], scale: [20, 20, 1] } : { position: [0, 1.4, 0] },
+    });
+  };
+
+  const addPrimitive = (shape) => addShape(shape);
+
+  const setBackground = (patch, label) => {
+    updateProject((p) => { p.background = { ...p.background, ...patch }; }, { history: true, label: label || 'Change background' });
+  };
+
+  const filteredTemplates = useMemo(() => {
+    const all = [
+      ...(customTemplates || []).map((t) => ({ ...t, custom: true })),
+      ...TEMPLATES.map((t) => ({ ...t, custom: false })),
+    ];
+    return all.filter((t) => (!templateCategory || t.category === templateCategory) && filtered(`${t.name} ${t.category}`));
+  }, [customTemplates, templateCategory, q]);
+
+  const customTemplateCats = [...new Set([...(customTemplates || []).map((t) => t.category || 'Custom'), ...TEMPLATES.map((t) => t.category)])];
+
+  const instantiateAsset = (asset) => {
+    if (asset.type === 'audio') setAudio({ name: asset.name, src: asset.url, duration: 0 });
+    else if (asset.type === 'video') addObject('video', { name: asset.name, video: { src: asset.url } });
+    else if (asset.type === 'model') addObject('model', { name: asset.name, model: { src: asset.url } });
+    else addObject('image', { name: asset.name, image: { src: asset.url } });
+  };
+
+  const imageAssets = (assets || []).filter((a) => a.type === 'image' && filtered(a.name));
+  const videoAssets = (assets || []).filter((a) => a.type === 'video' && filtered(a.name));
+  const audioAssets = (assets || []).filter((a) => a.type === 'audio' && filtered(a.name));
+  const modelAssets = (assets || []).filter((a) => a.type === 'model' && filtered(a.name));
+
+  const visibleTabs = ASSET_TABS;
+
+  return (
+    <div className="assetlib">
+      <div className="assetlib-top">
+        <div className="searchbox">
+          <Search />
+          <input
+            type="search"
+            placeholder={`Search ${ASSET_TABS.find((t) => t.id === assetTab)?.label?.toLowerCase() || 'assets'}…`}
+            value={assetSearch}
+            onChange={(e) => setUI({ assetSearch: e.target.value })}
+          />
+          {assetSearch ? <button type="button" className="iconbtn sm" onClick={() => setUI({ assetSearch: '' })}><X /></button> : null}
+        </div>
+        <div className="tabs" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: 4 }}>
+          {visibleTabs.map((tab) => {
+            const Icon = TAB_ICON[tab.id] || Layers3;
+            return (
+              <button key={tab.id} type="button" className={`tab-btn ${assetTab === tab.id ? 'active' : ''}`} onClick={() => setUI({ assetTab: tab.id })} title={tab.label}>
+                <Icon size={11} />{tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div
+        className="asset-scroll"
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={onDrop}
+      >
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          hidden
+          accept={assetTab === 'audio' ? 'audio/*,video/*' : assetTab === 'videos' ? 'video/*' : assetTab === 'objects' ? '.glb,.gltf,image/*' : assetTab === 'text' ? '.ttf,.otf,.woff,.woff2,.json' : 'image/*,video/*,audio/*,.glb,.gltf'}
+          onChange={(e) => { handleFiles(e.target.files, assetTab === 'audio' ? 'audio' : assetTab === 'videos' ? 'video' : ''); e.target.value = ''; }}
+        />
+        {over ? <div className="dropzone over"><Upload />Drop files to import</div> : null}
+        {busy ? <div className="row" style={{ padding: 6, gap: 8 }}><Spinner small /><span className="tiny dim">Uploading and importing…</span></div> : null}
+
+        {assetTab === 'templates' ? (
+          <>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Templates</span><span className="tiny dim">{filteredTemplates.length}</span></div>
+              <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
+                <button type="button" className={`chip ${!templateCategory ? 'cyan' : ''}`} onClick={() => setTemplateCategory('')}>All</button>
+                {customTemplateCats.slice(0, 8).map((cat) => (
+                  <button key={cat} type="button" className={`chip ${templateCategory === cat ? 'cyan' : ''}`} onClick={() => setTemplateCategory(cat)}>{cat}</button>
+                ))}
+              </div>
+              <div className="template-list" style={{ display: 'grid', gap: 6 }}>
+                {templatesLoading ? <div className="row" style={{ gap: 8 }}><Spinner small />Loading library…</div> : null}
+                {filteredTemplates.map((t) => (
+                  <div key={t.id} className="template-card" style={{ cursor: 'pointer' }} onClick={() => openTemplate(t.id)}>
+                    <img src={t.thumb || t.thumbnail || '/thumbs/bass-pulse.svg'} alt="" style={{ width: 54, height: 34, objectFit: 'cover', borderRadius: 2 }} />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="nowrap" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.name}</div>
+                      <div className="tiny dim nowrap">{t.category || 'Custom'}{t.custom ? ' · yours' : ' · official'}</div>
+                    </div>
+                    {t.custom ? (
+                      <button type="button" className="iconbtn sm" title="Delete template" onClick={(e) => { e.stopPropagation(); deleteTemplate(t.id); }}><Trash2 /></button>
+                    ) : <ChevronRight size={12} />}
+                  </div>
+                ))}
+                {!filteredTemplates.length ? <Empty title="No templates match">Try another search or category.</Empty> : null}
+              </div>
+            </div>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Your library</span></div>
+              <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                <button type="button" className="btn sm" onClick={() => setModal('saveTemplate', true)}><Plus />Save as template</button>
+                <button type="button" className="btn sm ghost" onClick={() => { setModal('open', true); }}><FolderOpen />Open project</button>
+              </div>
+            </div>
+          </>
+        ) : null}
+
+        {assetTab === 'text' ? (
+          <>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Add text</span></div>
+              <div className="asset-grid">
+                <button type="button" className="asset-tile" onClick={() => addObject('text3d', { content: 'NEW TITLE', name: '3D Title' })}><Type /><span>3D Text</span><em>extruded</em></button>
+                <button type="button" className="asset-tile" onClick={() => addObject('text2d', { content: 'Caption text', name: '2D Text' })}><CaseSensitive /><span>2D Text</span><em>flat</em></button>
+                <button type="button" className="asset-tile" onClick={uploadTile}><Upload /><span>Import font</span><em>TTF/JSON</em></button>
+              </div>
+            </div>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Type presets</span><span className="tiny dim">{TEXT_PRESETS.filter((p) => filtered(p.label)).length}</span></div>
+              <div className="asset-grid">
+                {TEXT_PRESETS.filter((p) => filtered(`${p.label} ${p.content}`)).map((p) => (
+                  <button key={p.id} type="button" className="asset-tile" onClick={() => addText(p)}><Type /><span>{p.label}</span><em>{p.kind === 'text3d' ? '3D' : '2D'}</em></button>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : null}
+
+        {assetTab === 'shapes' ? (
+          <div className="asset-section">
+            <div className="asset-section-title"><span>Primitives</span><span className="tiny dim">{SHAPES.filter((s) => filtered(s.label)).length}</span></div>
+            <div className="asset-grid three">
+              {SHAPES.filter((s) => filtered(s.label)).map((s) => (
+                <button key={s.kind} type="button" className="asset-tile" onClick={() => addShape(s)}><Shapes /><span>{s.label}</span></button>
+              ))}
+            </div>
+            <div className="tiny dim" style={{ marginTop: 6 }}>Shapes are real meshes. Assign materials in the inspector.</div>
+          </div>
+        ) : null}
+
+        {assetTab === 'objects' ? (
+          <>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>3D primitives</span></div>
+              <div className="asset-grid three">
+                {SHAPES.filter((s) => filtered(s.label)).map((s) => (
+                  <button key={s.kind} type="button" className="asset-tile" onClick={() => addPrimitive(s)}><Boxes /><span>{s.label}</span></button>
+                ))}
+              </div>
+            </div>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Imported models</span><span className="tiny dim">GLB / GLTF</span></div>
+              <div className="asset-grid">
+                <button type="button" className="asset-tile" onClick={uploadTile}><Upload /><span>Load model</span><em>.glb</em></button>
+                {modelAssets.map((a) => (
+                  <button key={a.id} type="button" className="asset-tile" onClick={() => instantiateAsset(a)} title={a.name}>
+                    <Boxes /><span className="nowrap" style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</span>
+                    <em>model</em>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Lights</span></div>
+              <div className="asset-grid">
+                <button type="button" className="asset-tile" onClick={() => addObject('light', { light: { lightType: 'point', intensity: 60, color: '#ffffff' } })}><Lightbulb /><span>Point</span></button>
+                <button type="button" className="asset-tile" onClick={() => addObject('light', { light: { lightType: 'spot', intensity: 90, color: '#22d3ee', angle: 0.6 } })}><Lightbulb /><span>Spot</span></button>
+                <button type="button" className="asset-tile" onClick={() => addObject('light', { light: { lightType: 'directional', intensity: 3, color: '#ffffff' } })}><Lightbulb /><span>Directional</span></button>
+                <button type="button" className="asset-tile" onClick={() => addObject('light', { light: { lightType: 'ambient', intensity: 0.6, color: '#8fd8ff' } })}><Lightbulb /><span>Ambient</span></button>
+              </div>
+            </div>
+          </>
+        ) : null}
+
+        {assetTab === 'images' ? (
+          <>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Import</span></div>
+              <div className="dropzone" onClick={uploadTile} style={{ cursor: 'pointer', marginBottom: 8 }}>
+                <Upload /><div><b>Drop images here</b></div><div className="tiny dim">PNG, JPG, JPEG, WEBP, safe SVG · replaces textures with animation intact</div>
+              </div>
+              <div className="asset-grid three">
+                {BUILTIN_MEDIA.filter((m) => filtered(m.name)).map((m) => (
+                  <button key={m.id} type="button" className="asset-tile wide" onClick={() => addObject('image', { name: m.name, image: { src: m.src } })}>
+                    <img src={m.src} alt="" style={{ width: '100%', height: 52, objectFit: 'cover', borderRadius: 2 }} />
+                    <span>{m.name}</span>
+                  </button>
+                ))}
+                {imageAssets.map((a) => (
+                  <button key={a.id} type="button" className="asset-tile wide" onClick={() => instantiateAsset(a)}>
+                    <img src={a.url} alt="" style={{ width: '100%', height: 52, objectFit: 'cover', borderRadius: 2 }} />
+                    <span className="nowrap" style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</span>
+                    <button type="button" className="iconbtn sm" style={{ position: 'absolute', right: 4, top: 4 }} onClick={(e) => { e.stopPropagation(); removeUploadedAsset(a.id); }}><Trash2 /></button>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : null}
+
+        {assetTab === 'videos' ? (
+          <div className="asset-section">
+            <div className="asset-section-title"><span>Video layers</span></div>
+            <div className="dropzone" onClick={uploadTile} style={{ cursor: 'pointer', marginBottom: 8 }}>
+              <Film /><div><b>Drop video files</b></div><div className="tiny dim">MP4, WEBM, MOV — played muted and synced to the timeline</div>
+            </div>
+            <div className="asset-grid">
+              {videoAssets.map((a) => (
+                <button key={a.id} type="button" className="asset-tile" onClick={() => instantiateAsset(a)}><Film /><span className="nowrap">{a.name}</span><em>video</em></button>
+              ))}
+              {!videoAssets.length ? <Empty title="No videos yet">Drop an MP4 or WEBM to add a video layer.</Empty> : null}
+            </div>
+          </div>
+        ) : null}
+
+        {assetTab === 'audio' ? (
+          <>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Audio track</span></div>
+              <div className="dropzone" onClick={uploadTile} style={{ cursor: 'pointer', marginBottom: 8 }}>
+                <AudioLines /><div><b>Drop audio</b></div><div className="tiny dim">MP3, WAV, OGG, M4A — decoded for real FFT reactivity</div>
+              </div>
+              <div className="asset-grid">
+                {BUILTIN_AUDIO.filter((a) => filtered(a.name)).map((a) => (
+                  <button key={a.id} type="button" className="asset-tile" onClick={() => setAudio({ name: a.name, src: a.src, duration: a.duration })}>
+                    <AudioLines /><span>{a.name}</span><em>built-in</em>
+                  </button>
+                ))}
+                {audioAssets.map((a) => (
+                  <button key={a.id} type="button" className="asset-tile" onClick={() => instantiateAsset(a)}><AudioLines /><span className="nowrap">{a.name}</span><em>uploaded</em></button>
+                ))}
+              </div>
+            </div>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Reactive bands</span></div>
+              <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                {['subBass', 'bass', 'lowMid', 'mid', 'highMid', 'treble', 'volume'].map((band) => (
+                  <button key={band} type="button" className="band-pill" onClick={() => useStore.getState().connectAudioBand(band, 'appearance.glow')}>{band}</button>
+                ))}
+              </div>
+              <div className="tiny dim" style={{ marginTop: 5 }}>Click a band to connect it to glow on the selected layer, then fine-tune in Inspector → Audio.</div>
+              <button type="button" className="btn sm block" style={{ marginTop: 8 }} onClick={() => setModal('audio', true)}><AudioLines />Open audio panel</button>
+            </div>
+          </>
+        ) : null}
+
+        {assetTab === 'backgrounds' ? (
+          <>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Gradients</span></div>
+              <div className="asset-grid three">
+                {GRADIENT_PRESETS.filter((g) => filtered(g.label)).map((g) => (
+                  <button key={g.id} type="button" className="asset-tile" onClick={() => setBackground({ type: 'gradient', color: g.color, color2: g.color2, image: null }, `Background: ${g.label}`)}>
+                    <span style={{ display: 'block', width: '100%', height: 34, background: `linear-gradient(140deg, ${g.color}, ${g.color2})`, borderRadius: 2, border: '1px solid var(--line)' }} />
+                    <span>{g.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Images</span></div>
+              <div className="asset-grid three">
+                {BACKGROUND_IMAGES.filter((b) => filtered(b.label)).map((b) => (
+                  <button key={b.id} type="button" className="asset-tile wide" onClick={() => setBackground({ type: 'image', image: b.src }, `Background: ${b.label}`)}>
+                    <img src={b.src} alt="" style={{ width: '100%', height: 48, objectFit: 'cover', borderRadius: 2 }} />
+                    <span>{b.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Solid / Transparent</span></div>
+              <div className="row" style={{ gap: 6 }}>
+                <input type="color" value={/^#[0-9a-f]{6}$/i.test(project.background.color) ? project.background.color : '#05070b'} onChange={(e) => setBackground({ type: 'solid', color: e.target.value, image: null })} style={{ width: 44, height: 30, padding: 2 }} aria-label="Background color" />
+                <button type="button" className="btn sm" onClick={() => setBackground({ type: 'gradient', color: project.background.color, color2: project.background.color2 })}>Gradient</button>
+                <button type="button" className="btn sm" onClick={() => setBackground({ type: 'transparent' })}>Transparent</button>
+              </div>
+              <div className="tiny dim" style={{ marginTop: 6 }}>Transparent background exports as alpha only with PNG sequence.</div>
+            </div>
+          </>
+        ) : null}
+
+        {assetTab === 'materials' ? (
+          <div className="asset-section">
+            <div className="asset-section-title"><span>Material library</span><span className="tiny dim">{hasSelection ? 'applies to selection' : 'select a layer'}</span></div>
+            <div className="material-grid">
+              {MATERIALS.filter((m) => filtered(`${m.name} ${m.group}`)).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`material-swatch ${project.objects.find((o) => o.id === selectedId)?.material?.preset === m.id ? 'active' : ''}`}
+                  style={{ '--swatch': m.swatch }}
+                  onClick={() => applyMaterialToSelected(m.id)}
+                  title={m.name}
+                >
+                  <span className="material-name">{m.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {assetTab === 'effects' ? (
+          <div className="asset-section">
+            <div className="asset-section-title"><span>Post effects</span></div>
+            <div style={{ display: 'grid', gap: 5 }}>
+              {EFFECTS.filter((e) => filtered(e.label)).map((effect) => {
+                const active = project.effects?.[effect.field]?.enabled;
+                return (
+                  <div key={effect.id} className="row" style={{ gap: 6, border: '1px solid var(--line)', padding: '5px 7px', background: active ? 'rgba(34,211,238,0.06)' : 'transparent' }}>
+                    <Aperture size={12} style={{ color: active ? 'var(--cyan)' : 'var(--ink-3)' }} />
+                    <span className="small" style={{ flex: 1 }}>{effect.label}</span>
+                    <button type="button" className={`switch ${active ? 'on' : ''}`} onClick={() => {
+                      if (active) updateProject((p) => { p.effects[effect.field] = { ...p.effects[effect.field], enabled: false }; }, { history: true, label: `Disable ${effect.label}` });
+                      else applyEffect(effect.id);
+                    }} aria-label={effect.label} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {assetTab === 'particles' ? (
+          <div className="asset-section">
+            <div className="asset-section-title"><span>Particle systems</span></div>
+            <div className="asset-grid three">
+              {PARTICLE_PRESETS.filter((p) => filtered(p.label)).map((p) => (
+                <button key={p.id} type="button" className="asset-tile" onClick={() => addObject('particles', { name: `${p.label} Particles`, particles: { ...p } })}>
+                  <span style={{ width: 14, height: 14, borderRadius: '50%', background: `radial-gradient(circle at 35% 35%, ${p.color2}, ${p.color})`, boxShadow: `0 0 10px ${p.color}` }} />
+                  <span>{p.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="tiny dim" style={{ marginTop: 6 }}>Particles are GPU-shaded and deterministic against timeline time.</div>
+          </div>
+        ) : null}
+
+        {assetTab === 'presets' ? (
+          <>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Animation presets</span><span className="tiny dim">{hasSelection ? 'selected layer' : 'select a layer'}</span></div>
+              <div className="asset-grid three">
+                {ANIMATION_PRESETS.filter((p) => filtered(p.label)).map((p) => (
+                  <button key={p.id} type="button" className="asset-tile" onClick={() => applyAnimationPreset(p.id)} title={p.group}>
+                    <Wand2 /><span>{p.label}</span><em>{p.group}</em>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>Camera moves</span></div>
+              <div className="asset-grid three">
+                {CAMERA_PRESETS.filter((p) => filtered(p.label)).map((p) => (
+                  <button key={p.id} type="button" className="asset-tile" onClick={() => applyCameraPreset(p.id)}><Clapperboard /><span>{p.label}</span></button>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}

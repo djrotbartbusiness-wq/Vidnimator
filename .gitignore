@@ -1,0 +1,13 @@
+node_modules/
+public/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/admin.json
+data/admin.json.tmp
+data/media/
+data/exports/
+server.out
+server.err
+*.log
+.DS_Store
