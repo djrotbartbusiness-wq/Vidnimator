@@ -2,8 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   Boxes, CaseSensitive, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Folder,
   FolderOpen, GripVertical, Image as ImageIcon, Layers as LayersIcon, Lightbulb,
-  Lock, LockOpen, Minus, Plus, Sparkles, Trash2, Type, Unlink, Video, ClipboardPaste,
-  Group, Ungroup, ArrowUp, ArrowDown, Camera,
+  Lock, LockOpen, Minus, Plus, Search, Sparkles, Trash2, Type, Unlink, Video, ClipboardPaste,
+  Group, Ungroup, ArrowUp, ArrowDown, Camera, X,
 } from 'lucide-react';
 import { useStore } from '../store.js';
 import { TYPE_LABELS } from '../lib/model.js';
@@ -47,7 +47,9 @@ export default function Layers() {
   const [draggingId, setDraggingId] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [layerQuery, setLayerQuery] = useState('');
   const dragRef = useRef(null);
+  const searchRef = useRef(null);
 
   const byId = useMemo(() => new Map(project.objects.map((o) => [o.id, o])), [project.objects]);
 
@@ -124,6 +126,55 @@ export default function Layers() {
 
   const cameraSelected = selectedId === '__camera';
 
+  // Layer search: matches name/type/text; ancestors of matches and whole
+  // groups stay visible so hierarchy context is never lost.
+  const q = layerQuery.trim().toLowerCase();
+  const visibleOrdered = useMemo(() => {
+    if (!q) return ordered;
+    const matches = (obj) => {
+      const content = obj.type === 'text3d' || obj.type === 'text2d' ? (obj.text?.content || '') : '';
+      const hay = `${obj.name || ''} ${obj.type} ${TYPE_LABELS[obj.type] || ''} ${content}`.toLowerCase();
+      return hay.includes(q);
+    };
+    const keep = new Set();
+    for (const { obj } of ordered) {
+      if (!matches(obj)) continue;
+      keep.add(obj.id);
+      let parent = obj.parentId ? byId.get(obj.parentId) : null;
+      while (parent) { keep.add(parent.id); parent = parent.parentId ? byId.get(parent.parentId) : null; }
+      if (obj.type === 'group') {
+        for (const other of project.objects) {
+          let cursor = other;
+          while (cursor?.parentId) {
+            if (cursor.parentId === obj.id) { keep.add(other.id); break; }
+            cursor = byId.get(cursor.parentId);
+          }
+        }
+      }
+    }
+    return ordered.filter(({ obj }) => keep.has(obj.id));
+  }, [ordered, q, byId, project.objects]);
+
+  const cameraMatches = !q || 'camera scene camera'.includes(q);
+  const matchCount = q ? visibleOrdered.filter(({ obj }) => {
+    const content = obj.type === 'text3d' || obj.type === 'text2d' ? (obj.text?.content || '') : '';
+    const hay = `${obj.name || ''} ${obj.type} ${TYPE_LABELS[obj.type] || ''} ${content}`.toLowerCase();
+    return hay.includes(q);
+  }).length : 0;
+
+  const renderHighlighted = (name) => {
+    if (!q || !name) return name;
+    const idx = name.toLowerCase().indexOf(q);
+    if (idx < 0) return name;
+    return (
+      <>
+        {name.slice(0, idx)}
+        <mark className="search-mark">{name.slice(idx, idx + q.length)}</mark>
+        {name.slice(idx + q.length)}
+      </>
+    );
+  };
+
   return (
     <div className="layers">
       <div className="layers-head">
@@ -141,6 +192,25 @@ export default function Layers() {
         <button type="button" className="iconbtn sm danger" title="Delete (Del)" onClick={deleteSelected}><Trash2 /></button>
       </div>
 
+      <div className="layers-search">
+        <Search size={12} />
+        <input
+          ref={searchRef}
+          type="search"
+          value={layerQuery}
+          onChange={(e) => setLayerQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') { setLayerQuery(''); searchRef.current?.blur(); } }}
+          placeholder="Search layers by name or type…"
+          aria-label="Search layers"
+        />
+        {q ? (
+          <>
+            <span className="tiny dim">{matchCount} of {project.objects.length}</span>
+            <button type="button" className="iconbtn sm" title="Clear layer search" onClick={() => setLayerQuery('')}><X /></button>
+          </>
+        ) : null}
+      </div>
+
       {adding ? (
         <div className="row" style={{ gap: 3, padding: '4px 6px', flexWrap: 'wrap', borderBottom: '1px solid var(--line)' }}>
           {(advanced ? [
@@ -155,21 +225,23 @@ export default function Layers() {
       ) : null}
 
       <div className="layers-list" onDragOver={(e) => e.preventDefault()} onDrop={dropOnRoot}>
-        <div
-          className={`layer ${cameraSelected ? 'selected' : ''}`}
-          onClick={() => select('__camera')}
-          role="button"
-          tabIndex={0}
-          title="Scene camera"
-        >
-          <span className="layer-grip" />
-          <Camera size={12} />
-          <span className="layer-name">Camera</span>
-          {(project.camera.tracks && Object.keys(project.camera.tracks).length) ? <span className="tiny dim">{Object.keys(project.camera.tracks).length}</span> : null}
-          <span className="tiny dim">{project.camera.type}</span>
-        </div>
+        {cameraMatches ? (
+          <div
+            className={`layer ${cameraSelected ? 'selected' : ''}`}
+            onClick={() => select('__camera')}
+            role="button"
+            tabIndex={0}
+            title="Scene camera"
+          >
+            <span className="layer-grip" />
+            <Camera size={12} />
+            <span className="layer-name">Camera</span>
+            {(project.camera.tracks && Object.keys(project.camera.tracks).length) ? <span className="tiny dim">{Object.keys(project.camera.tracks).length}</span> : null}
+            <span className="tiny dim">{project.camera.type}</span>
+          </div>
+        ) : null}
 
-        {ordered.map(({ obj, depth }) => {
+        {visibleOrdered.map(({ obj, depth }) => {
           const Icon = iconFor(obj);
           const active = selectedIds.includes(obj.id) || selectedId === obj.id;
           const tracks = Object.keys(obj.tracks || {}).length;
@@ -203,7 +275,7 @@ export default function Layers() {
                   style={{ flex: 1, minWidth: 0, height: 20 }}
                 />
               ) : (
-                <span className="layer-name" style={{ opacity: obj.visible === false ? 0.45 : 1 }}>{obj.name}</span>
+                <span className="layer-name" style={{ opacity: obj.visible === false ? 0.45 : 1 }}>{renderHighlighted(obj.name)}</span>
               )}
               {tracks ? <span className="tiny dim" title={`${tracks} animated tracks`}>{tracks}<span style={{ opacity: 0.5 }}>k</span></span> : null}
               {maps ? <span className="tiny" style={{ color: 'var(--cyan)' }} title={`${maps} audio mappings`}>♪</span> : null}
@@ -219,10 +291,16 @@ export default function Layers() {
           );
         })}
         {!project.objects.length ? <Empty title="Empty scene">Add a text, shape or particle layer from the left library.</Empty> : null}
+        {q && !visibleOrdered.length && !cameraMatches ? (
+          <div className="tl-hint">
+            No layers match “{layerQuery.trim()}”.
+            <button type="button" className="btn sm ghost" style={{ marginLeft: 6 }} onClick={() => setLayerQuery('')}>Clear search</button>
+          </div>
+        ) : null}
       </div>
 
       <div className="row" style={{ padding: '4px 8px', borderTop: '1px solid var(--line)', gap: 6 }}>
-        <span className="tiny dim">{selectedIds.length || (selectedId ? 1 : 0)} selected</span>
+        <span className="tiny dim">{selectedIds.length || (selectedId ? 1 : 0)} selected{q ? ` · ${visibleOrdered.length} shown` : ''}</span>
         {selectedId && selectedId !== '__camera' && byId.get(selectedId)?.parentId ? (
           <button type="button" className="btn sm ghost" style={{ marginLeft: 'auto' }} onClick={() => setParent(selectedId, null)}><Unlink />Unparent</button>
         ) : null}

@@ -429,6 +429,10 @@ input[type='file'] { display: none; }
 .layers { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .layers-head { display: flex; align-items: center; gap: 3px; padding: 5px 6px; border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap; row-gap: 3px; min-width: 0; }
 .layers-head > * { flex: none; }
+.layers-search { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-bottom: 1px solid var(--line); background: #070b10; flex: none; }
+.layers-search > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; color: var(--ink-4); pointer-events: none; }
+.layers-search input { flex: 1; min-width: 0; height: 25px; padding-left: 26px; }
+.search-mark { background: var(--amber); color: #1a0e00; padding: 0 1px; border-radius: 1px; }
 .layers-list { overflow: auto; min-height: 0; flex: 1; padding: 3px; }
 .layer {
   display: flex; align-items: center; gap: 4px; height: 27px; padding: 0 4px 0 2px;
@@ -1065,6 +1069,11 @@ button.chip { font-family: inherit; }
   filter: drop-shadow(0 0 22px rgba(34, 211, 238, 0.22)); }
 .projects-hero .start-lead { margin-top: 0; }
 .projects-hero-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 18px; }
+.projects-hero-search { display: flex; gap: 8px; align-items: stretch; max-width: 620px; margin: 16px 0 4px; }
+.hero-search-box { position: relative; flex: 1; min-width: 0; }
+.hero-search-box svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--cyan); pointer-events: none; }
+.hero-search-box input { width: 100%; height: 100%; min-height: 38px; padding-left: 34px; font-size: 12px; background: linear-gradient(180deg, #0d141c, #080c11); border-color: var(--line-strong); }
+.projects-hero-search .btn { flex: none; }
 .projects-hero-actions .start-actions { margin: 0; }
 .projects-hero-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .projects-stat { border: 1px solid var(--line); background: linear-gradient(180deg, rgba(13, 22, 30, 0.85), rgba(7, 11, 16, 0.9)); padding: 13px 14px; position: relative; overflow: hidden; }

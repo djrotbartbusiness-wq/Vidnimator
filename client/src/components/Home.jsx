@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, ArrowUpRight, Boxes, Clapperboard, Eye, Flame, Heart, ImagePlus, LayoutGrid,
   LogIn, LogOut, MessageSquare, Play, RefreshCw, Search, Send, ShieldCheck, Sparkles, Star, User, Wand2, Zap,
@@ -207,6 +207,22 @@ export default function Projects() {
   const [kind, setKind] = useState('all');
   const [sort, setSort] = useState('popular');
   const [query, setQuery] = useState('');
+  const heroSearchRef = useRef(null);
+
+  // Press "/" anywhere on PROJECTS to jump to search.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== '/') return;
+      const target = event.target;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      event.preventDefault();
+      heroSearchRef.current?.focus();
+      heroSearchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [category, setCategory] = useState('');
   const [likes, setLikes] = useState({});
 
@@ -306,6 +322,23 @@ export default function Projects() {
             <p className="start-lead">
               A library of finished, editable projects from the studio team and the community. Pick a preview, open it in the studio, and make it your own.
             </p>
+            <form
+              className="projects-hero-search"
+              onSubmit={(e) => { e.preventDefault(); document.getElementById('projects-grid')?.scrollIntoView({ behavior: 'smooth' }); }}
+            >
+              <div className="hero-search-box">
+                <Search />
+                <input
+                  ref={heroSearchRef}
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search projects, tags, owners…  ( press / )"
+                  aria-label="Search projects"
+                />
+              </div>
+              <button type="submit" className="btn primary start-big"><Search />Search</button>
+            </form>
             <div className="projects-hero-actions">
               <button type="button" className="btn primary start-big" onClick={() => document.getElementById('projects-grid')?.scrollIntoView({ behavior: 'smooth' })}><Sparkles />Browse all projects<ArrowRight /></button>
               <button type="button" className="btn start-big" onClick={openBlank}><Wand2 />Start from blank</button>
