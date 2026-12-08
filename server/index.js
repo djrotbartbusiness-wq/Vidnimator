@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   db, DATA_DIR, MEDIA_DIR, EXPORT_DIR, PUBLIC_DIR, CLIENT_PUBLIC,
-  nowIso, getSetting, setSetting, audit, rowUser, cardFromRow,
+  nowIso, getSetting, setSetting, audit, rowUser, cardFromRow, userRank,
 } from './db.js';
 import {
   attachUser, requireUser, requireAdmin, createSession, destroySession, setSessionCookie,
@@ -151,7 +151,8 @@ function visibleTo(row, req) {
   return req.user.isAdmin || row.owner_id === req.user.id;
 }
 
-const cardSelect = `SELECT p.*, u.display_name AS owner_name,
+const cardSelect = `SELECT p.*, u.display_name AS owner_name, u.username AS owner_username, u.avatar_url AS owner_avatar,
+  (SELECT COUNT(*) FROM comments c WHERE c.project_id = p.id) AS comment_count,
   json_extract(p.data, '$.duration') AS duration,
   json_extract(p.data, '$.fps') AS fps,
   json_extract(p.data, '$.width') AS width,
@@ -249,11 +250,33 @@ app.post('/api/auth/password', requireUser, (req, res) => {
   res.json({ ok: true, user: { ...req.user, mustChangePassword: false } });
 });
 
+function safeAvatarUrl(value) {
+  const url = String(value || '').trim().slice(0, 500);
+  if (!url) return null;
+  if (url.startsWith('/media/') || url.startsWith('/thumbs/') || url.startsWith('https://')) return url;
+  return undefined;
+}
+
 app.patch('/api/auth/profile', requireUser, (req, res) => {
-  const displayName = String(req.body?.displayName || '').trim().slice(0, 48);
-  if (!displayName) return res.status(400).json({ error: 'Display name is required.' });
-  db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(displayName, req.user.id);
-  res.json({ ok: true, user: { ...req.user, displayName } });
+  const sets = [];
+  const params = [];
+  if (req.body?.displayName !== undefined) {
+    const displayName = String(req.body.displayName || '').trim().slice(0, 48);
+    if (!displayName) return res.status(400).json({ error: 'Display name is required.' });
+    sets.push('display_name = ?'); params.push(displayName);
+  }
+  if (req.body?.avatarUrl !== undefined) {
+    const avatar = safeAvatarUrl(req.body.avatarUrl);
+    if (avatar === undefined) return res.status(400).json({ error: 'Profile photo must be an uploaded image on this site.' });
+    sets.push('avatar_url = ?'); params.push(avatar);
+  }
+  if (req.body?.bio !== undefined) {
+    sets.push('bio = ?'); params.push(String(req.body.bio || '').slice(0, 240));
+  }
+  if (!sets.length) return res.status(400).json({ error: 'Nothing to update.' });
+  db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...params, req.user.id);
+  const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  res.json({ ok: true, user: rowUser(fresh) });
 });
 
 // ---------------------------------------------------------------------------
@@ -276,7 +299,7 @@ app.get('/api/home', (req, res) => {
   }
   const site = getSetting('site', {});
   const homepage = getSetting('homepage', { sections: [], hero: {} });
-  const posts = db.prepare('SELECT id, title, body, pinned, author, created_at, updated_at FROM posts WHERE published = 1 ORDER BY pinned DESC, created_at DESC LIMIT 12').all();
+  const posts = db.prepare('SELECT id, title, body, pinned, author, created_at, updated_at FROM posts WHERE published = 1 AND author_id IS NULL ORDER BY pinned DESC, created_at DESC LIMIT 12').all();
   const allRows = db.prepare(`${cardSelect} WHERE p.status = 'approved' ORDER BY p.views DESC, p.likes DESC, p.published_at DESC LIMIT 300`).all();
   const cards = allRows.map(publicCard);
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -376,6 +399,188 @@ app.post('/api/projects/:id/like', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// Comments, posts, profiles & messages (community layer)
+// ---------------------------------------------------------------------------
+function authorPublic(userRow) {
+  if (!userRow) {
+    return { id: null, username: 'rtbrt', displayName: 'RTBRT Studio', avatarUrl: null, rank: { level: 7, label: 'Admin · Developer', score: 0 } };
+  }
+  return {
+    id: userRow.id,
+    username: userRow.username,
+    displayName: userRow.display_name || userRow.username,
+    avatarUrl: userRow.avatar_url || null,
+    rank: userRank(userRow),
+  };
+}
+
+function postPublic(row, req) {
+  const actor = req?.user ? `u:${req.user.id}` : `ip:${clientIp(req)}`;
+  return {
+    id: row.id,
+    title: row.title || '',
+    body: row.body,
+    image: row.image || null,
+    pinned: !!row.pinned,
+    author: row.author_id ? authorPublic({
+      id: row.author_id, username: row.author_username, display_name: row.author_display_name, avatar_url: row.author_avatar, is_admin: row.author_is_admin,
+    }) : { id: null, username: 'rtbrt', displayName: row.author || 'RTBRT Studio', avatarUrl: null, rank: { level: 7, label: 'Admin · Developer', score: 0 } },
+    likes: row.like_count ?? 0,
+    liked: !!row.author_id && !!db.prepare('SELECT 1 FROM post_likes WHERE post_id = ? AND actor = ?').get(row.id, actor),
+    createdAt: row.created_at,
+  };
+}
+
+const POST_SELECT = `SELECT p.*, u.username AS author_username, u.display_name AS author_display_name,
+  u.avatar_url AS author_avatar, u.is_admin AS author_is_admin,
+  (SELECT COUNT(*) FROM post_likes pl WHERE pl.post_id = p.id) AS like_count
+  FROM posts p LEFT JOIN users u ON u.id = p.author_id`;
+
+app.get('/api/projects/:id/comments', (req, res) => {
+  const row = projectRow(req.params.id);
+  if (!row || (row.status !== 'approved' && !visibleTo(row, req))) return res.status(404).json({ error: 'Project not found.' });
+  const comments = db.prepare(`SELECT c.id, c.body, c.created_at, u.id AS user_id, u.username, u.display_name, u.avatar_url, u.is_admin
+    FROM comments c JOIN users u ON u.id = c.user_id WHERE c.project_id = ? ORDER BY c.created_at ASC LIMIT 300`).all(row.id);
+  res.json({
+    comments: comments.map((c) => ({
+      id: c.id, body: c.body, createdAt: c.created_at,
+      author: authorPublic({ id: c.user_id, username: c.username, display_name: c.display_name, avatar_url: c.avatar_url, is_admin: c.is_admin }),
+      mine: req.user && c.user_id === req.user.id,
+    })),
+  });
+});
+
+app.post('/api/projects/:id/comments', requireUser, (req, res) => {
+  const row = projectRow(req.params.id);
+  if (!row || row.status !== 'approved') return res.status(404).json({ error: 'Project not found.' });
+  if (!rateLimit(`comment:${actorOf(req)}`, 30, 60 * 60 * 1000)) return res.status(429).json({ error: 'You are commenting too fast. Try again later.' });
+  const body = String(req.body?.body || '').trim().slice(0, 1000);
+  if (body.length < 1) return res.status(400).json({ error: 'Write a comment first.' });
+  const id = `c_${crypto.randomBytes(8).toString('hex')}`;
+  db.prepare('INSERT INTO comments (id, project_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(id, row.id, req.user.id, body, nowIso());
+  res.status(201).json({
+    comment: {
+      id, body, createdAt: nowIso(),
+      author: authorPublic(req.userRow || db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)),
+      mine: true,
+    },
+  });
+});
+
+app.delete('/api/projects/:id/comments/:cid', requireUser, (req, res) => {
+  const comment = db.prepare('SELECT * FROM comments WHERE id = ? AND project_id = ?').get(req.params.cid, req.params.id);
+  if (!comment) return res.status(404).json({ error: 'Comment not found.' });
+  if (comment.user_id !== req.user.id && !req.user.isAdmin) return res.status(403).json({ error: 'You can only delete your own comments.' });
+  db.prepare('DELETE FROM comments WHERE id = ?').run(comment.id);
+  res.json({ ok: true });
+});
+
+app.get('/api/posts', (req, res) => {
+  const limit = Math.min(80, Math.max(1, Number(req.query.limit) || 40));
+  const rows = db.prepare(`${POST_SELECT} WHERE p.published = 1 ORDER BY RANDOM() LIMIT ?`).all(limit);
+  res.json({ posts: rows.map((r) => postPublic(r, req)) });
+});
+
+app.post('/api/posts', requireUser, (req, res) => {
+  if (!rateLimit(`post:${actorOf(req)}`, 10, 60 * 60 * 1000)) return res.status(429).json({ error: 'Post limit reached. Try again later.' });
+  const body = String(req.body?.body || '').trim().slice(0, 2000);
+  if (body.length < 1) return res.status(400).json({ error: 'Write something first.' });
+  const image = safeAvatarUrl(req.body?.image || '');
+  if (req.body?.image && image === undefined) return res.status(400).json({ error: 'Post images must be uploaded to this site first.' });
+  const id = `p_${crypto.randomBytes(8).toString('hex')}`;
+  const stamp = nowIso();
+  db.prepare('INSERT INTO posts (id, title, body, pinned, published, author, author_id, image, created_at, updated_at) VALUES (?, ?, ?, 0, 1, ?, ?, ?, ?, ?)')
+    .run(id, '', body, req.user.display_name || req.user.username, req.user.id, image || null, stamp, stamp);
+  const row = db.prepare(`${POST_SELECT} WHERE p.id = ?`).get(id);
+  audit(req.user.username, 'post.create', { id });
+  res.status(201).json({ post: postPublic(row, req) });
+});
+
+app.post('/api/posts/:id/like', requireUser, (req, res) => {
+  const post = db.prepare('SELECT * FROM posts WHERE id = ?').get(req.params.id);
+  if (!post || !post.published) return res.status(404).json({ error: 'Post not found.' });
+  const actor = actorOf(req);
+  const existing = db.prepare('SELECT 1 FROM post_likes WHERE post_id = ? AND actor = ?').get(post.id, actor);
+  if (existing) db.prepare('DELETE FROM post_likes WHERE post_id = ? AND actor = ?').run(post.id, actor);
+  else db.prepare('INSERT INTO post_likes (post_id, actor, created_at) VALUES (?, ?, ?)').run(post.id, actor, nowIso());
+  const likes = db.prepare('SELECT COUNT(*) n FROM post_likes WHERE post_id = ?').get(post.id).n;
+  res.json({ likes, liked: !existing });
+});
+
+app.get('/api/users/:username', (req, res) => {
+  const user = db.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE').get(String(req.params.username).trim());
+  if (!user) return res.status(404).json({ error: 'User not found.' });
+  const projects = db.prepare(`${cardSelect} WHERE p.owner_id = ? AND p.status = 'approved' ORDER BY p.views DESC LIMIT 60`).all(user.id).map(publicCard);
+  const posts = db.prepare(`${POST_SELECT} WHERE p.author_id = ? AND p.published = 1 ORDER BY p.created_at DESC LIMIT 20`).all(user.id).map((r) => postPublic(r, req));
+  res.json({
+    user: {
+      id: user.id, username: user.username, displayName: user.display_name || user.username,
+      avatarUrl: user.avatar_url || null, bio: user.bio || '', isAdmin: !!user.is_admin, createdAt: user.created_at,
+      rank: userRank(user),
+    },
+    projects,
+    posts,
+    mine: req.user && req.user.id === user.id,
+  });
+});
+
+app.get('/api/messages/unread', requireUser, (req, res) => {
+  const unread = db.prepare('SELECT COUNT(*) n FROM messages WHERE receiver_id = ? AND read_at IS NULL').get(req.user.id).n;
+  res.json({ unread });
+});
+
+app.get('/api/messages/conversations', requireUser, (req, res) => {
+  const rows = db.prepare(`
+    SELECT u.id, u.username, u.display_name, u.avatar_url, u.is_admin,
+      (SELECT body FROM messages m WHERE (m.sender_id = u.id AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = u.id) ORDER BY m.created_at DESC LIMIT 1) AS last_body,
+      (SELECT created_at FROM messages m WHERE (m.sender_id = u.id AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = u.id) ORDER BY m.created_at DESC LIMIT 1) AS last_at,
+      (SELECT COUNT(*) FROM messages m WHERE m.sender_id = u.id AND m.receiver_id = ? AND m.read_at IS NULL) AS unread
+    FROM users u
+    WHERE u.id IN (SELECT sender_id FROM messages WHERE receiver_id = ? UNION SELECT receiver_id FROM messages WHERE sender_id = ?)
+    ORDER BY last_at DESC LIMIT 60`).all(req.user.id, req.user.id, req.user.id, req.user.id, req.user.id, req.user.id, req.user.id);
+  res.json({
+    conversations: rows.map((r) => ({
+      user: authorPublic(r),
+      lastBody: r.last_body || '',
+      lastAt: r.last_at,
+      unread: r.unread || 0,
+    })),
+  });
+});
+
+app.get('/api/messages/:userId', requireUser, (req, res) => {
+  const other = db.prepare('SELECT * FROM users WHERE id = ? OR username = ? COLLATE NOCASE').get(req.params.userId, req.params.userId);
+  if (!other) return res.status(404).json({ error: 'User not found.' });
+  db.prepare('UPDATE messages SET read_at = ? WHERE sender_id = ? AND receiver_id = ? AND read_at IS NULL')
+    .run(nowIso(), other.id, req.user.id);
+  const rows = db.prepare(`SELECT * FROM messages
+    WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
+    ORDER BY created_at ASC LIMIT 200`).all(req.user.id, other.id, other.id, req.user.id);
+  res.json({
+    user: authorPublic(other),
+    messages: rows.map((m) => ({
+      id: m.id, body: m.body, createdAt: m.created_at,
+      fromMe: m.sender_id === req.user.id,
+    })),
+  });
+});
+
+app.post('/api/messages/:userId', requireUser, (req, res) => {
+  const other = db.prepare('SELECT * FROM users WHERE id = ? OR username = ? COLLATE NOCASE').get(req.params.userId, req.params.userId);
+  if (!other) return res.status(404).json({ error: 'User not found.' });
+  if (other.id === req.user.id) return res.status(400).json({ error: 'You cannot message yourself.' });
+  if (!rateLimit(`message:${actorOf(req)}`, 60, 60 * 60 * 1000)) return res.status(429).json({ error: 'Message limit reached. Try again later.' });
+  const body = String(req.body?.body || '').trim().slice(0, 2000);
+  if (body.length < 1) return res.status(400).json({ error: 'Write a message first.' });
+  const id = `m_${crypto.randomBytes(8).toString('hex')}`;
+  const stamp = nowIso();
+  db.prepare('INSERT INTO messages (id, sender_id, receiver_id, body, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(id, req.user.id, other.id, body, stamp);
+  res.status(201).json({ message: { id, body, createdAt: stamp, fromMe: true } });
+});
+
+// ---------------------------------------------------------------------------
 // User project persistence & publishing
 // ---------------------------------------------------------------------------
 function validateProjectPayload(body) {
@@ -419,9 +624,9 @@ app.post('/api/guest/publish', (req, res) => {
   const stamp = nowIso();
   data.name = title;
   db.prepare(`INSERT INTO projects (id, owner_id, guest_name, title, description, category, tags, kind, status, data, thumbnail,
-    views, likes, featured, sort_weight, source, created_at, updated_at, published_at)
-    VALUES (?, NULL, ?, ?, ?, ?, ?, 'community', 'pending', ?, ?, 0, 0, 0, 0, 'guest', ?, ?, NULL)`)
-    .run(id, guestName, title, description, category, tags, JSON.stringify(data), thumbnail, stamp, stamp);
+    views, likes, featured, sort_weight, source, created_at, updated_at, published_at, updated_by)
+    VALUES (?, NULL, ?, ?, ?, ?, ?, 'community', 'pending', ?, ?, 0, 0, 0, 0, 'guest', ?, ?, NULL, ?)`)
+    .run(id, guestName, title, description, category, tags, JSON.stringify(data), thumbnail, stamp, stamp, `guest:${guestName}`);
   audit(`guest:${guestName}`, 'project.guest-submit', { id, title });
   res.status(201).json({ ok: true, review: true, project: publicCard(projectRow(id)) });
 });
@@ -437,9 +642,9 @@ app.post('/api/projects', requireUser, async (req, res) => {
   const stamp = nowIso();
   data.name = title;
   db.prepare(`INSERT INTO projects (id, owner_id, title, description, category, tags, kind, status, data, thumbnail,
-    views, likes, featured, sort_weight, source, created_at, updated_at, published_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'community', ?, ?, ?, 0, 0, 0, 0, 'user', ?, ?, ?)`)
-    .run(id, req.user.id, title, description, category, tags, status, JSON.stringify(data), thumbnail, stamp, stamp, publish ? stamp : null);
+    views, likes, featured, sort_weight, source, created_at, updated_at, published_at, updated_by)
+    VALUES (?, ?, ?, ?, ?, ?, 'community', ?, ?, ?, 0, 0, 0, 0, 'user', ?, ?, ?, ?)`)
+    .run(id, req.user.id, title, description, category, tags, status, JSON.stringify(data), thumbnail, stamp, stamp, publish ? stamp : null, req.user.username);
   audit(req.user.username, publish ? 'project.submit' : 'project.create', { id, title });
   res.status(201).json({ project: projectWithData(projectRow(id), req) });
 });
@@ -458,8 +663,8 @@ app.put('/api/projects/:id', requireUser, (req, res) => {
   if (req.body?.status === 'draft' && (row.status === 'draft' || row.status === 'rejected' || row.status === 'pending')) status = 'draft';
   data.name = title;
   db.prepare(`UPDATE projects SET title = ?, description = ?, category = ?, tags = ?, data = ?, thumbnail = ?, status = ?,
-    published_at = CASE WHEN ? = 'approved' THEN COALESCE(published_at, ?) ELSE published_at END, updated_at = ? WHERE id = ?`)
-    .run(title, description, category, tags, JSON.stringify(data), thumbnail, status, status, nowIso(), nowIso(), row.id);
+    published_at = CASE WHEN ? = 'approved' THEN COALESCE(published_at, ?) ELSE published_at END, updated_at = ?, updated_by = ? WHERE id = ?`)
+    .run(title, description, category, tags, JSON.stringify(data), thumbnail, status, status, nowIso(), nowIso(), req.user.username, row.id);
   audit(req.user.username, publish ? 'project.submit' : 'project.update', { id: row.id });
   res.json({ project: projectWithData(projectRow(row.id), req) });
 });
@@ -486,8 +691,8 @@ app.post('/api/projects/:id/publish', requireUser, (req, res) => {
     data = JSON.stringify(req.body.data);
   }
   db.prepare(`UPDATE projects SET title = ?, description = ?, category = ?, thumbnail = ?, status = ?, data = ?,
-    published_at = CASE WHEN ? = 'approved' THEN ? ELSE published_at END, updated_at = ? WHERE id = ?`)
-    .run(title, description, category, thumbnail, status, data, status, stamp, stamp, row.id);
+    published_at = CASE WHEN ? = 'approved' THEN ? ELSE published_at END, updated_at = ?, updated_by = ? WHERE id = ?`)
+    .run(title, description, category, thumbnail, status, data, status, stamp, stamp, req.user.username, row.id);
   audit(req.user.username, 'project.submit', { id: row.id, status });
   res.json({ project: projectWithData(projectRow(row.id), req), review: status === 'pending' });
 });
@@ -843,9 +1048,29 @@ app.get('/api/admin/users', requireAdmin, (_req, res) => {
   res.json({ users });
 });
 
+app.post('/api/admin/users', requireAdmin, (req, res) => {
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
+  const displayName = String(req.body?.displayName || '').trim().slice(0, 48);
+  const uErr = validateUsername(username);
+  if (uErr) return res.status(400).json({ error: uErr });
+  const pErr = validatePassword(password);
+  if (pErr) return res.status(400).json({ error: pErr });
+  const user = registerUser({ username, password, displayName: displayName || username, isAdmin: Boolean(req.body?.isAdmin), mustChange: Boolean(req.body?.mustChange) });
+  if (!user) return res.status(409).json({ error: 'That username is already taken.' });
+  audit(req.user.username, 'admin.user.create', { user: username, admin: Boolean(req.body?.isAdmin) });
+  res.status(201).json({ ok: true, user });
+});
+
 app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'User not found.' });
+  if (req.body?.displayName !== undefined) {
+    const displayName = String(req.body.displayName || '').trim().slice(0, 48);
+    if (!displayName) return res.status(400).json({ error: 'Display name is required.' });
+    db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(displayName, user.id);
+    audit(req.user.username, 'admin.user.rename', { user: user.username, displayName });
+  }
   if (typeof req.body?.isAdmin === 'boolean') {
     if (user.id === req.user.id && !req.body.isAdmin) return res.status(400).json({ error: 'You cannot remove your own admin role.' });
     db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(req.body.isAdmin ? 1 : 0, user.id);

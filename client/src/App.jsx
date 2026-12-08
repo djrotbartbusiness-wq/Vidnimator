@@ -14,6 +14,9 @@ import SettingsModal from './components/SettingsModal.jsx';
 import ShortcutsModal from './components/ShortcutsModal.jsx';
 import AudioPanel from './components/AudioPanel.jsx';
 import CurveEditor from './components/CurveEditor.jsx';
+import ProjectDetail from './components/ProjectDetail.jsx';
+import ProfilePage from './components/ProfilePage.jsx';
+import MessagesModal from './components/MessagesModal.jsx';
 
 function useHashRoute() {
   const read = () => (window.location.hash || '#/').replace(/^#/, '') || '/';
@@ -51,6 +54,7 @@ function Modals() {
       {modals.shortcuts ? <ShortcutsModal /> : null}
       {modals.audio ? <AudioPanel /> : null}
       {modals.curve ? <CurveEditor /> : null}
+      {modals.messages ? <MessagesModal /> : null}
     </>
   );
 }
@@ -110,12 +114,17 @@ export default function App() {
   }
 
   const isStudio = route.startsWith('/studio');
-  const isProjects = route.startsWith('/projects');
+  const isDetail = route.startsWith('/project/');
+  const isProfile = route.startsWith('/u/');
+  const isProjects = route.startsWith('/projects') && !isDetail;
 
   return (
     <div className="app">
-      <div className="route-layer" key={isStudio ? 'studio' : isProjects ? 'projects' : 'start'}>
-        {isStudio ? <Studio /> : isProjects ? <Projects /> : <StartPage />}
+      <div className="route-layer" key={isStudio ? 'studio' : isDetail ? `detail-${route}` : isProfile ? `profile-${route}` : isProjects ? 'projects' : 'start'}>
+        {isStudio ? <Studio />
+          : isDetail ? <ProjectDetail id={decodeURIComponent(route.slice('/project/'.length))} />
+          : isProfile ? <ProfilePage username={decodeURIComponent(route.slice('/u/'.length))} />
+          : isProjects ? <Projects /> : <StartPage />}
       </div>
       {routeLoading ? (
         <div className="route-loading" aria-live="polite">
@@ -123,7 +132,7 @@ export default function App() {
             <span className="loader-ring" />
             <span className="route-loading-title">VID<b>NIMATOR</b></span>
             <span className="route-loading-sub">
-              {isStudio ? 'Opening the studio…' : isProjects ? 'Loading PROJECTS…' : 'Loading start page…'}
+              {isStudio ? 'Opening the studio…' : isDetail ? 'Loading project preview…' : isProfile ? 'Loading profile…' : isProjects ? 'Loading PROJECTS…' : 'Loading start page…'}
             </span>
             <span className="route-loading-bar"><i /></span>
           </div>

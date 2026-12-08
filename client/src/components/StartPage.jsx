@@ -2,11 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight, ArrowUpRight, AudioLines, Boxes, Camera, Clapperboard, Cpu, Eye,
   Film, Flame, Heart, KeyRound, Layers, LayoutGrid, LogIn, LogOut, Users,
-  Play, Search, ShieldCheck, Sparkles, Star, Type, User, Wand2, Zap,
+  MessageSquare, Play, Search, ShieldCheck, Sparkles, Star, Type, User, Wand2, Zap,
 } from 'lucide-react';
 import { useStore } from '../store.js';
 import { api } from '../lib/api.js';
 import { Alert, Spinner } from './ui.jsx';
+import { Avatar, useUnreadMessages } from './RankBadge.jsx';
 
 const FEATURES = [
   { icon: Type, title: 'Real 3D typography', text: 'Extruded, bevelled and outlined text built with Three.js geometry. Gold, chrome, glass, neon, liquid and hologram materials with editable depth.', tag: '3D' },
@@ -53,6 +54,7 @@ function MiniCard({ project, onOpen, delay = 0 }) {
 
 export default function StartPage() {
   const user = useStore((s) => s.user);
+  const unread = useUnreadMessages();
   const setModal = useStore((s) => s.setModal);
   const logout = useStore((s) => s.logout);
   const toast = useStore((s) => s.toast);
@@ -115,7 +117,8 @@ export default function StartPage() {
           <div className="start-nav-right">
             {user ? (
               <>
-                <span className="chip cyan"><User size={9} />{user.displayName || user.username}</span>
+                <a className="chip cyan" href={`#/u/${encodeURIComponent(user.username)}`} title="My profile"><Avatar author={user} size={16} />{user.displayName || user.username}</a>
+                <button type="button" className="btn ghost sm" onClick={() => setModal('messages', true)} title="Messages"><MessageSquare />Messages{unread ? <span className="unread-badge">{unread}</span> : null}</button>
                 {user.isAdmin ? <button type="button" className="chip amber" onClick={() => setModal('admin', true)}><ShieldCheck size={9} />Admin</button> : null}
                 <button type="button" className="btn ghost sm" onClick={logout}><LogOut />Sign out</button>
               </>

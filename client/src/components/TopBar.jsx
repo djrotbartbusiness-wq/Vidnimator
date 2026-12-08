@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
-  CloudUpload, Download, FolderOpen, Home, Lock, Redo2, Save, Settings, Sparkles, Undo2, Upload, Wand2, Zap,
+  CloudUpload, Download, FolderOpen, Home, Lock, MessageSquare, Redo2, Save, Settings, Sparkles, Undo2, Upload, Wand2, Zap,
 } from 'lucide-react';
 import { useStore } from '../store.js';
 import { NumberInput, Select } from './ui.jsx';
+import { Avatar, useUnreadMessages } from './RankBadge.jsx';
 
 const RESOLUTIONS = [
   { value: '1920x1080', label: '1920 × 1080 · HD' },
@@ -32,6 +33,7 @@ export default function TopBar() {
   const advancedMode = useStore((s) => s.advancedMode);
   const setAdvancedMode = useStore((s) => s.setAdvancedMode);
   const advanced = Boolean(user && advancedMode);
+  const unread = useUnreadMessages();
   const newProject = useStore((s) => s.newProject);
   const [name, setName] = useState(project.name);
 
@@ -112,7 +114,13 @@ export default function TopBar() {
 
       <div className="topbar-actions">
         {user ? (
-          <span className="chip cyan" title={`Signed in as ${user.username}`}>{user.displayName}</span>
+          <>
+            <a className="chip cyan" href={`#/u/${encodeURIComponent(user.username)}`} title={`Signed in as ${user.username} — view profile`}><Avatar author={user} size={16} />{user.displayName}</a>
+            <button type="button" className="btn icon" title="Messages" onClick={() => setModal('messages', true)} style={{ position: 'relative' }}>
+              <MessageSquare size={13} />
+              {unread ? <span className="unread-badge-dot">{unread}</span> : null}
+            </button>
+          </>
         ) : (
           <button type="button" className="btn ghost sm" onClick={() => setModal('auth', true)}>Sign in</button>
         )}

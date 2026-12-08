@@ -87,7 +87,7 @@ export default function AuthModal() {
   return (
     <Modal
       title={mode === 'login' ? 'Sign in' : 'Create account'}
-      subtitle={mode === 'login' ? 'Save, publish and keep your projects in sync.' : 'Publishing to the homepage requires an account.'}
+      subtitle={mode === 'login' ? 'Welcome back — you stay signed in on this device.' : 'Free account, no confirmation needed. Pick a display name to get started.'}
       icon={mode === 'login' ? LogIn : UserPlus}
       onClose={close}
       size="narrow"
@@ -103,8 +103,8 @@ export default function AuthModal() {
           <input value={form.username} onChange={(e) => set({ username: e.target.value })} autoComplete="username" required minLength={3} />
         </Field>
         {mode === 'register' ? (
-          <Field label="Display name" hint="Shown on your published projects.">
-            <input value={form.displayName} onChange={(e) => set({ displayName: e.target.value })} maxLength={60} />
+          <Field label="Display name" hint="Shown on your projects, posts and profile.">
+            <input value={form.displayName} onChange={(e) => set({ displayName: e.target.value })} maxLength={60} required placeholder="e.g. Alex Rivera" />
           </Field>
         ) : null}
         <Field label="Password" hint={mode === 'register' ? 'Minimum 8 characters.' : undefined}>
@@ -115,7 +115,7 @@ export default function AuthModal() {
           {mode === 'login' ? 'Sign in' : 'Create account'}
         </button>
         <div className="tiny dim">
-          Accounts are optional for local work. Sign in to publish, like projects and sync media. Sessions are stored in a secure, http-only cookie.
+          Accounts are optional for local work. Sign in to publish, comment, post and message. You stay signed in on this device for 30 days.
         </div>
       </form>
     </Modal>

@@ -29,6 +29,8 @@ db.exec(`
     password_hash TEXT NOT NULL,
     is_admin INTEGER NOT NULL DEFAULT 0,
     must_change_password INTEGER NOT NULL DEFAULT 0,
+    avatar_url TEXT,
+    bio TEXT,
     created_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS sessions (
@@ -58,7 +60,8 @@ db.exec(`
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     published_at TEXT,
-    guest_name TEXT
+    guest_name TEXT,
+    updated_by TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_projects_kind ON projects(kind, status);
   CREATE INDEX IF NOT EXISTS idx_projects_views ON projects(views DESC);
@@ -82,9 +85,34 @@ db.exec(`
     pinned INTEGER NOT NULL DEFAULT 0,
     published INTEGER NOT NULL DEFAULT 1,
     author TEXT DEFAULT 'RTBRT',
+    author_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    image TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS comments (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_comments_project ON comments(project_id, created_at);
+  CREATE TABLE IF NOT EXISTS post_likes (
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    actor TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (post_id, actor)
+  );
+  CREATE TABLE IF NOT EXISTS messages (
+    id TEXT PRIMARY KEY,
+    sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    receiver_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    read_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, receiver_id, created_at);
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -108,12 +136,18 @@ db.exec(`
 `);
 
 // Migrate older databases: guest submissions carry a display name instead
-// of an account owner.
+// of an account owner; profiles/reactions/posts gain their own columns.
 {
-  const columns = db.prepare("PRAGMA table_info(projects)").all().map((r) => r.name);
-  if (!columns.includes('guest_name')) {
-    db.exec('ALTER TABLE projects ADD COLUMN guest_name TEXT');
-  }
+  const addIfMissing = (table, column, type) => {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((r) => r.name);
+    if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  };
+  addIfMissing('projects', 'guest_name', 'TEXT');
+  addIfMissing('projects', 'updated_by', 'TEXT');
+  addIfMissing('users', 'avatar_url', 'TEXT');
+  addIfMissing('users', 'bio', 'TEXT');
+  addIfMissing('posts', 'author_id', 'TEXT');
+  addIfMissing('posts', 'image', 'TEXT');
 }
 
 export const nowIso = () => new Date().toISOString();
@@ -144,8 +178,47 @@ export function rowUser(row) {
     displayName: row.display_name || row.username,
     isAdmin: !!row.is_admin,
     mustChangePassword: !!row.must_change_password,
+    avatarUrl: row.avatar_url || null,
+    bio: row.bio || '',
     createdAt: row.created_at,
   };
+}
+
+const RANK_LEVELS = [
+  { min: 0, label: 'Novice' },
+  { min: 60, label: 'Beginner' },
+  { min: 180, label: 'Creator' },
+  { min: 450, label: 'Editor' },
+  { min: 1000, label: 'Pro Creator' },
+  { min: 2200, label: 'Master' },
+  { min: 4500, label: 'Legend' },
+];
+
+// Engagement rank from real activity: publishing, editing others'
+// templates, comments, likes given/received and posts.
+export function userRank(user) {
+  const row = user && typeof user === 'object' ? user : db.prepare('SELECT * FROM users WHERE id = ?').get(user);
+  if (!row) return { level: 0, label: 'Novice', score: 0, stats: {} };
+  if (row.is_admin) {
+    return { level: 7, label: 'Admin · Developer', score: 0, stats: { admin: true } };
+  }
+  const one = (sql, ...args) => db.prepare(sql).get(...args)?.n || 0;
+  const actor = `u:${row.id}`;
+  const stats = {
+    published: one("SELECT COUNT(*) n FROM projects WHERE owner_id = ? AND kind = 'community' AND status = 'approved'", row.id),
+    created: one('SELECT COUNT(*) n FROM projects WHERE owner_id = ?', row.id),
+    templatesEdited: one("SELECT COUNT(DISTINCT v.project_id) n FROM views v JOIN projects p ON p.id = v.project_id WHERE v.actor = ? AND p.owner_id IS NOT NULL AND p.owner_id != ?", actor, row.id),
+    commentsMade: one('SELECT COUNT(*) n FROM comments WHERE user_id = ?', row.id),
+    likesGiven: one('SELECT COUNT(*) n FROM project_likes WHERE actor = ?', actor) + one('SELECT COUNT(*) n FROM post_likes WHERE actor = ?', actor),
+    likesReceived: one('SELECT COALESCE(SUM(likes),0) n FROM projects WHERE owner_id = ?', row.id)
+      + one('SELECT COUNT(*) n FROM post_likes pl JOIN posts p ON p.id = pl.post_id WHERE p.author_id = ?', row.id),
+    postsMade: one('SELECT COUNT(*) n FROM posts WHERE author_id = ?', row.id),
+  };
+  const score = stats.published * 40 + stats.created * 5 + stats.templatesEdited * 3
+    + stats.commentsMade * 4 + stats.likesGiven * 2 + stats.likesReceived + stats.postsMade * 6;
+  let level = 0;
+  RANK_LEVELS.forEach((tier, i) => { if (score >= tier.min) level = i; });
+  return { level, label: RANK_LEVELS[level].label, score, stats };
 }
 
 export function cardFromRow(row) {
@@ -160,10 +233,14 @@ export function cardFromRow(row) {
     thumbnail: row.thumbnail,
     views: row.views,
     likes: row.likes,
+    comments: row.comment_count ?? 0,
+    updatedBy: row.updated_by || null,
     featured: !!row.featured,
     sortWeight: row.sort_weight,
     source: row.source,
     owner: row.owner_name || row.guest_name || (row.kind === 'community' ? 'Community' : 'RTBRT Studio'),
+    ownerUsername: row.owner_username || null,
+    ownerAvatar: row.owner_avatar || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     publishedAt: row.published_at,

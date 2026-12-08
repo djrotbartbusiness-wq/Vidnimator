@@ -131,8 +131,8 @@ export default function Layers() {
         <span className="tiny dim">{project.objects.length}</span>
         <span className="grow" />
         <button type="button" className="iconbtn sm" title="Add layer" onClick={() => setAdding(!adding)}><Plus /></button>
-        {advanced ? <button type="button" className="iconbtn sm" title="Group selected (2+)" onClick={groupSelected}><Group /></button> : null}
-        {advanced ? <button type="button" className="iconbtn sm" title="Ungroup" onClick={ungroupSelected}><Ungroup /></button> : null}
+        <button type="button" className="iconbtn sm" title="Group selected layers (2+)" onClick={groupSelected}><Group /></button>
+        <button type="button" className="iconbtn sm" title="Ungroup selected group" onClick={ungroupSelected}><Ungroup /></button>
         <button type="button" className="iconbtn sm" title="Copy" onClick={copySelected}><Copy /></button>
         <button type="button" className="iconbtn sm" title="Paste" disabled={!clipboardObjects?.length} onClick={pasteObjects}><ClipboardPaste /></button>
         <button type="button" className="iconbtn sm" title="Move up" onClick={() => move(1)}><ArrowUp /></button>

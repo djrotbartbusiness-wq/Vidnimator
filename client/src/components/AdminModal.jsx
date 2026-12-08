@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, Check, CheckCircle2, Clock, Cpu, Database,
   Film, FolderKanban, Gauge, Globe, KeyRound, LayoutDashboard, ListChecks, Lock,
-  Mail, MessageSquare, RefreshCw, RotateCcw, Save, ShieldCheck, Star, Trash2,
+  Mail, MessageSquare, Pencil, RefreshCw, RotateCcw, Save, ShieldCheck, Star, Trash2,
   UserCog, Users, X, Zap,
 } from 'lucide-react';
 import { useStore } from '../store.js';
@@ -282,7 +282,7 @@ function ProjectsTab({ log }) {
         <div style={{ overflow: 'auto' }}>
           <table className="admin-table">
             <thead>
-              <tr><th>Preview</th><th>Project</th><th>Kind</th><th>Owner</th><th>Opens</th><th>Status</th><th>Actions</th></tr>
+              <tr><th>Preview</th><th>Project</th><th>Kind</th><th>Owner</th><th>Opens</th><th>Status</th><th>Last touched by</th><th>Actions</th></tr>
             </thead>
             <tbody>
               {rows.map((row) => (
@@ -301,6 +301,7 @@ function ProjectsTab({ log }) {
                   <td className="tiny">{row.owner || '—'}</td>
                   <td className="mono tiny">{row.views}</td>
                   <td><span className={`chip ${STATUS_CHIP[row.status] || ''}`}>{row.status}</span></td>
+                  <td className="tiny dim">{(row.updatedBy || row.updated_by) ? <>{row.updatedBy || row.updated_by}<br />{ago(row.updatedAt || row.updated_at)}</> : <span>—</span>}</td>
                   <td>
                     <div className="admin-actions">
                       {row.status !== 'approved' ? <button type="button" className="btn sm primary" title="Approve" onClick={() => act(row, 'approve')}><Check /></button> : null}
@@ -597,6 +598,20 @@ function UsersTab() {
   const me = useStore((s) => s.user);
   const [users, setUsers] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [createForm, setCreateForm] = useState({ username: '', password: '', displayName: '', isAdmin: false });
+  const [creating, setCreating] = useState(false);
+
+  const createUser = async (event) => {
+    event.preventDefault();
+    setCreating(true);
+    try {
+      await api.post('/api/admin/users', createForm);
+      toast(`Account ${createForm.username} created.`, 'success');
+      setCreateForm({ username: '', password: '', displayName: '', isAdmin: false });
+      load();
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setCreating(false); }
+  };
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -625,9 +640,19 @@ function UsersTab() {
   return (
     <div className="col" style={{ gap: 10 }}>
       <div className="section-title-row" style={{ margin: 0 }}>
-        <div><h3>User accounts</h3><p className="tiny dim">Promote administrators, reset passwords and remove accounts.</p></div>
+        <div><h3>User accounts</h3><p className="tiny dim">Every registered account. Create, edit, promote, reset passwords and remove accounts.</p></div>
         <button type="button" className="btn sm" onClick={load} disabled={busy}>{busy ? <Spinner small /> : <RefreshCw />}Refresh</button>
       </div>
+      <form className="settings-card col" style={{ gap: 8, margin: 0 }} onSubmit={createUser}>
+        <span className="label">Create account</span>
+        <div className="insp-grid2" style={{ gridTemplateColumns: '1fr 1fr 1fr auto' }}>
+          <Field label="Username"><input value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} required minLength={3} maxLength={24} placeholder="username" /></Field>
+          <Field label="Display name"><input value={createForm.displayName} onChange={(e) => setCreateForm({ ...createForm, displayName: e.target.value })} maxLength={48} placeholder="Display name" /></Field>
+          <Field label="Password"><input type="password" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} required minLength={8} autoComplete="new-password" /></Field>
+          <div className="field"><label>&nbsp;</label><button type="submit" className="btn primary sm" disabled={creating}>{creating ? <Spinner small /> : <Users />}Create user</button></div>
+        </div>
+        <Toggle label="Administrator (Admin · Developer)" checked={createForm.isAdmin} onChange={(v) => setCreateForm({ ...createForm, isAdmin: v })} />
+      </form>
       {users?.length ? (
         <div style={{ overflow: 'auto' }}>
           <table className="admin-table">
@@ -642,6 +667,7 @@ function UsersTab() {
                   <td>
                     <div className="admin-actions">
                       <button type="button" className={`btn sm ${user.is_admin ? 'amber' : ''}`} title="Toggle admin" disabled={user.id === me?.id} onClick={() => patch(user, { isAdmin: !user.is_admin })}><UserCog /></button>
+                      <button type="button" className="btn sm" title="Edit display name" onClick={() => { const name = window.prompt('Display name for ' + user.username + ':', user.display_name || user.username); if (name && name.trim()) patch(user, { displayName: name.trim() }); }}><Pencil /></button>
                       <button type="button" className="btn sm" title="Reset password" onClick={() => patch(user, { resetPassword: true })}><KeyRound /></button>
                       <button type="button" className="btn sm danger" title="Delete user" disabled={user.id === me?.id} onClick={() => remove(user)}><Trash2 /></button>
                     </div>

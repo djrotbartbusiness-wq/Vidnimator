@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 9;
+const SEED_VERSION = 10;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1934,13 +1934,13 @@ export function seedDatabase({ force = false } = {}) {
 
   const insert = db.prepare(`
     INSERT INTO projects (id, owner_id, title, description, category, tags, kind, status, data, thumbnail,
-      views, likes, featured, sort_weight, source, created_at, updated_at, published_at)
-    VALUES (?, NULL, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, 'seed', ?, ?, ?)
+      views, likes, featured, sort_weight, source, created_at, updated_at, published_at, updated_by)
+    VALUES (?, NULL, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, 'seed', ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       title = excluded.title, description = excluded.description, category = excluded.category,
       tags = excluded.tags, kind = excluded.kind, status = 'approved', data = excluded.data,
       thumbnail = excluded.thumbnail, featured = excluded.featured, sort_weight = excluded.sort_weight,
-      updated_at = excluded.updated_at
+      updated_at = excluded.updated_at, updated_by = excluded.updated_by
   `);
   const stamp = nowIso();
   for (const p of OFFICIAL) {
@@ -1949,7 +1949,7 @@ export function seedDatabase({ force = false } = {}) {
       p.data.meta = p.data.meta || {};
     }
     insert.run(p.id, p.title, p.description, p.category, p.tags, p.kind, JSON.stringify(p.data),
-      p.thumbnail, p.views, p.likes, p.featured, p.weight, stamp, stamp, stamp);
+      p.thumbnail, p.views, p.likes, p.featured, p.weight, stamp, stamp, stamp, 'RTBRT Studio');
   }
 
   for (const post of POSTS) {

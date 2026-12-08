@@ -133,8 +133,9 @@ export const useStore = create((set, get) => ({
   timelineCollapsed: false,
   modals: {
     ai: false, export: false, render: false, publish: false, auth: false, admin: false,
-    open: false, settings: false, saveTemplate: false, curve: false, audio: false, shortcuts: false,
+    open: false, settings: false, saveTemplate: false, curve: false, audio: false, shortcuts: false, messages: false,
   },
+  messageTarget: null,
   adminDashboard: false,
   toastMessage: null,
   booted: false,

@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Boxes, Clapperboard, Eye, Flame, Heart, LayoutGrid,
-  LogIn, LogOut, Play, Search, ShieldCheck, Sparkles, Star, User, Wand2, Zap,
+  ArrowRight, ArrowUpRight, Boxes, Clapperboard, Eye, Flame, Heart, ImagePlus, LayoutGrid,
+  LogIn, LogOut, MessageSquare, Play, RefreshCw, Search, Send, ShieldCheck, Sparkles, Star, User, Wand2, Zap,
 } from 'lucide-react';
 import { useStore } from '../store.js';
 import { api } from '../lib/api.js';
 import { Alert, Empty, Spinner } from './ui.jsx';
+import { Avatar, RankBadge, useUnreadMessages } from './RankBadge.jsx';
 
 const KIND_LABEL = { demo: 'Demo', sample: 'Sample', preset: 'Preset', community: 'Community' };
 const FALLBACK = '/thumbs/bass-pulse.svg';
@@ -32,7 +33,7 @@ function badgesFor(project) {
   return out;
 }
 
-function ProjectCard({ project, onOpen, onLike, index = 0 }) {
+export function ProjectCard({ project, onOpen, onLike, index = 0 }) {
   const [busy, setBusy] = useState(false);
   const [thumb, setThumb] = useState(project.thumbnail || FALLBACK);
   const badges = badgesFor(project);
@@ -86,8 +87,115 @@ function Grid({ items, ...rest }) {
   );
 }
 
+function CommunityPosts({ user, setModal, toast }) {
+  const [posts, setPosts] = useState(null);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [likes, setLikes] = useState({});
+
+  const load = () => {
+    api.get('/api/posts?limit=40')
+      .then((d) => setPosts(d.posts || []))
+      .catch((err) => toast(err.message, 'error'));
+  };
+  useEffect(load, []); // randomized server-side on every load
+
+  const publish = async (event) => {
+    event.preventDefault();
+    const body = draft.trim();
+    if (!body) return;
+    setBusy(true);
+    try {
+      const result = await api.post('/api/posts', { body });
+      setPosts((prev) => [result.post, ...(prev || [])]);
+      setDraft('');
+      toast('Posted to the community feed.', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setBusy(false); }
+  };
+
+  const toggleLike = async (post) => {
+    if (!user) { setModal('auth', true); return; }
+    try {
+      const result = await api.post(`/api/posts/${post.id}/like`, {});
+      setLikes((prev) => ({ ...prev, [post.id]: result }));
+      setPosts((prev) => (prev || []).map((p) => (p.id === post.id ? { ...p, likes: result.likes, liked: result.liked } : p)));
+    } catch (err) { toast(err.message, 'error'); }
+  };
+
+  return (
+    <section className="projects-posts" id="community-posts">
+      <div className="projects-grid-head">
+        <div><h2>Community <span>posts</span></h2><p>Fresh posts from Vidnimator creators — shuffled every visit, no friends needed.</p></div>
+        <button type="button" className="btn sm" onClick={load}><RefreshCw />Shuffle</button>
+      </div>
+
+      {user ? (
+        <form className="comment-composer" onSubmit={publish} style={{ marginBottom: 12 }}>
+          <Avatar author={user} size={34} />
+          <div className="grow">
+            <textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value.slice(0, 2000))} placeholder="Share a tip, a work in progress, or your latest render…" maxLength={2000} />
+            <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
+              <span className="tiny dim" style={{ marginRight: 'auto' }}>{draft.length}/2000</span>
+              <button type="submit" className="btn sm primary" disabled={busy || !draft.trim()}>{busy ? <Spinner small /> : <Send />}Post</button>
+            </div>
+          </div>
+        </form>
+      ) : (
+        <div className="settings-card row" style={{ gap: 10, marginBottom: 12 }}>
+          <User size={14} style={{ color: 'var(--cyan)' }} />
+          <span className="grow tiny" style={{ color: 'var(--ink-3)' }}>Sign in to post, like and earn your creator rank.</span>
+          <button type="button" className="btn sm primary" onClick={() => setModal('auth', true)}><LogIn />Sign in</button>
+        </div>
+      )}
+
+      {posts === null ? (
+        <div className="col" style={{ alignItems: 'center', padding: 28 }}><Spinner /></div>
+      ) : posts.length ? (
+        <div className="posts-grid">
+          {posts.map((post) => {
+            const likeState = likes[post.id];
+            const liked = likeState ? likeState.liked : post.liked;
+            const likeCount = likeState ? likeState.likes : post.likes;
+            return (
+              <article key={post.id} className="post-card community-post">
+                <div className="post-author">
+                  <a href={post.author?.username ? `#/u/${encodeURIComponent(post.author.username)}` : undefined}>
+                    <Avatar author={post.author} size={32} />
+                  </a>
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <div className="row" style={{ gap: 5, flexWrap: 'wrap' }}>
+                      <a className="post-author-name" href={post.author?.username ? `#/u/${encodeURIComponent(post.author.username)}` : undefined}>{post.author?.displayName}</a>
+                      <RankBadge rank={post.author?.rank} compact />
+                    </div>
+                    <div className="tiny dim">@{post.author?.username} · {timeAgo(post.createdAt)}</div>
+                  </div>
+                </div>
+                {post.title ? <h3>{post.title}</h3> : null}
+                <p>{post.body}</p>
+                {post.image ? <img className="post-image" src={post.image} alt="Post attachment" loading="lazy" /> : null}
+                <div className="post-actions">
+                  <button type="button" className={`btn sm ghost ${liked ? 'amber' : ''}`} onClick={() => toggleLike(post)}>
+                    <Heart size={11} fill={liked ? 'currentColor' : 'none'} />{likeCount}
+                  </button>
+                  {post.author?.username && user?.username !== post.author.username && user ? (
+                    <a className="btn sm ghost" href={`#/u/${encodeURIComponent(post.author.username)}`}><MessageSquare size={11} />Message</a>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <Empty title="No community posts yet">Be the first to share something with the feed.</Empty>
+      )}
+    </section>
+  );
+}
+
 export default function Projects() {
   const user = useStore((s) => s.user);
+  const unread = useUnreadMessages();
   const setModal = useStore((s) => s.setModal);
   const logout = useStore((s) => s.logout);
   const toast = useStore((s) => s.toast);
@@ -131,13 +239,9 @@ export default function Projects() {
     return list;
   }, [cards, kind, category, query, sort, likesState]);
 
-  const openProject = async (project) => {
-    try {
-      await openServerProject(project.id, { countView: true });
-      window.location.hash = '#/studio';
-    } catch (err) {
-      toast(err.message, 'error');
-    }
+  const openProject = (project) => {
+    // Cards open the detail preview first (description, likes, comments).
+    window.location.hash = `#/project/${encodeURIComponent(project.id)}`;
   };
 
   const likeProject = async (project) => {
@@ -179,7 +283,8 @@ export default function Projects() {
           <div className="start-nav-right">
             {user ? (
               <>
-                <span className="chip cyan"><User size={9} />{user.displayName || user.username}</span>
+                <a className="chip cyan" href={`#/u/${encodeURIComponent(user.username)}`} title="My profile"><Avatar author={user} size={16} />{user.displayName || user.username}</a>
+                <button type="button" className="btn ghost sm" onClick={() => setModal('messages', true)} title="Messages"><MessageSquare />Messages{unread ? <span className="unread-badge">{unread}</span> : null}</button>
                 {user.isAdmin ? <button type="button" className="chip amber" onClick={() => setModal('admin', true)}><ShieldCheck size={9} />Admin</button> : null}
                 <button type="button" className="btn ghost sm" onClick={logout}><LogOut />Sign out</button>
               </>
@@ -299,6 +404,8 @@ export default function Projects() {
                 </div>
               </section>
             ) : null}
+
+            <CommunityPosts user={user} setModal={setModal} toast={toast} />
 
             {data.homepage?.announcement ? <div style={{ marginTop: 18 }}><Alert kind="info">{data.homepage.announcement}</Alert></div> : null}
 

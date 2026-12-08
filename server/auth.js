@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { db, nowIso, audit, rowUser } from './db.js';
 
 const SCRYPT_N = 16384;
-const SESSION_TTL_MS = 1000 * 60 * 60 * 8;
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 const COOKIE = 'vidnimator_session';
 
 export function hashPassword(password) {

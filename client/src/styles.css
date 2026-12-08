@@ -1254,3 +1254,84 @@ button.chip { font-family: inherit; }
   textarea { height: auto; }
   .start-links a, .start-links button { padding: 10px 11px; }
 }
+
+/* --------------------------------------------------------------------------
+   Social layer: ranks, avatars, project detail, profiles, posts, messages
+   -------------------------------------------------------------------------- */
+.rank-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; padding: 2px 6px; border: 1px solid var(--line-strong); color: var(--ink-3); background: rgba(7, 11, 16, 0.85); white-space: nowrap; }
+.rank-badge svg { width: 9px; height: 9px; }
+.rank-badge.lvl-0 { color: var(--ink-4); }
+.rank-badge.lvl-1 { color: #9fd8e8; border-color: #24505e; }
+.rank-badge.lvl-2 { color: var(--cyan); border-color: var(--cyan-dim); }
+.rank-badge.lvl-3 { color: #6ee7b7; border-color: #14533c; }
+.rank-badge.lvl-4 { color: #f5a524; border-color: var(--amber-dim); }
+.rank-badge.lvl-5 { color: #fbbf24; border-color: #92400e; background: rgba(66, 39, 2, 0.35); }
+.rank-badge.lvl-6 { color: #ffe2a8; border-color: var(--amber); background: linear-gradient(90deg, rgba(245,165,36,0.22), rgba(34,211,238,0.16)); }
+.rank-badge.lvl-7 { color: #fff; border-color: var(--amber); background: linear-gradient(90deg, rgba(245,165,36,0.4), rgba(34,211,238,0.25)); text-shadow: 0 0 6px rgba(245,165,36,0.6); }
+.avatar-img { display: inline-grid; place-items: center; flex: none; border: 1px solid var(--line-strong); background-color: #0a141c; background-size: cover; background-position: center; color: var(--cyan); font-weight: 700; overflow: hidden; }
+.avatar-initial { background: radial-gradient(circle at 35% 30%, rgba(34, 211, 238, 0.22), rgba(6, 10, 14, 0.9) 72%); }
+.unread-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 5px; background: var(--amber); color: #1a0e00; font-size: 9px; font-weight: 800; font-family: var(--mono); }
+.unread-badge-dot { position: absolute; top: 1px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px; display: grid; place-items: center; background: var(--amber); color: #1a0e00; font-size: 8px; font-weight: 800; font-family: var(--mono); border: 1px solid #070b10; }
+
+.detail-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 26px; padding: 30px 0 26px; align-items: start; }
+.detail-preview { position: relative; border: 1px solid var(--line-strong); background: #05080c; box-shadow: var(--shadow), 0 0 50px rgba(34, 211, 238, 0.06); overflow: hidden; animation: riseIn 0.55s ease both; }
+.detail-preview img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+.detail-play { cursor: pointer; }
+.detail-info { animation: riseIn 0.55s 0.08s ease both; }
+.detail-title { font-size: clamp(26px, 3.4vw, 40px); line-height: 1.05; text-transform: uppercase; letter-spacing: 0.01em; margin: 4px 0 6px; }
+.detail-owner { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 11.5px; }
+.detail-owner:hover { color: var(--cyan); }
+.detail-owner b { color: var(--ink); font-weight: 600; }
+.detail-desc { color: var(--ink-2); font-size: 12.5px; line-height: 1.7; margin: 10px 0 12px; white-space: pre-line; }
+.detail-stats { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
+.detail-stats span { display: inline-flex; align-items: center; gap: 5px; }
+.detail-comments { margin: 8px 0 36px; animation: riseIn 0.55s 0.14s ease both; }
+.comment-composer { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); background: #080c11; padding: 11px; margin-bottom: 12px; }
+.comment-card { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); background: #080c11; padding: 11px; animation: riseIn 0.4s ease both; }
+.comment-body { font-size: 11.5px; color: var(--ink-2); line-height: 1.65; margin-top: 4px; white-space: pre-line; word-break: break-word; }
+
+.community-post .post-author { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.community-post .post-author-name { color: var(--ink); font-size: 11px; font-weight: 600; }
+.community-post .post-author-name:hover { color: var(--cyan); }
+.post-image { width: 100%; max-height: 260px; object-fit: cover; border: 1px solid var(--line); margin-top: 8px; display: block; }
+.post-actions { display: flex; align-items: center; gap: 6px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+
+.profile-head { display: flex; gap: 20px; align-items: flex-start; padding: 34px 0 20px; flex-wrap: wrap; animation: riseIn 0.55s ease both; }
+.profile-avatar-wrap { position: relative; flex: none; }
+.profile-avatar-btn { position: absolute; right: -6px; bottom: -6px; background: var(--bg-3); border-color: var(--cyan-dim); color: var(--cyan); }
+.profile-name { font-size: clamp(26px, 3.4vw, 38px); text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.05; }
+.profile-bio { color: var(--ink-2); font-size: 12.5px; line-height: 1.65; margin-top: 10px; max-width: 560px; }
+.profile-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-bottom: 30px; }
+.profile-stats div { border: 1px solid var(--line); background: linear-gradient(180deg, rgba(13,22,30,0.85), rgba(7,11,16,0.9)); padding: 12px 13px; position: relative; overflow: hidden; }
+.profile-stats div::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--cyan-dim); }
+.profile-stats b { display: block; font-family: var(--mono); font-size: 19px; color: var(--ink); font-weight: 500; }
+.profile-stats span { font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--ink-4); }
+
+.messages-modal .modal-body { padding: 0; }
+.messages-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 420px; max-height: 68vh; }
+.messages-list { border-right: 1px solid var(--line); background: #070b10; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.message-conv { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px; border: 1px solid transparent; background: transparent; cursor: pointer; font-family: inherit; text-align: left; }
+.message-conv:hover { background: #0c131a; }
+.message-conv.active { background: rgba(34, 211, 238, 0.07); border-color: var(--cyan-dim); }
+.messages-thread { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.messages-thread-head { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-bottom: 1px solid var(--line); flex: none; }
+.messages-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 5px; min-height: 180px; }
+.message-bubble-row { display: flex; justify-content: flex-start; }
+.message-bubble-row.mine { justify-content: flex-end; }
+.message-bubble { max-width: 78%; border: 1px solid var(--line-strong); background: #0a1016; padding: 7px 10px; }
+.message-bubble.mine { background: rgba(34, 211, 238, 0.13); border-color: var(--cyan-dim); }
+.message-bubble p { font-size: 11.5px; color: var(--ink); line-height: 1.55; white-space: pre-line; word-break: break-word; }
+.message-bubble .tiny { display: block; margin-top: 3px; text-align: right; }
+.messages-compose { display: flex; gap: 7px; padding: 10px 12px; border-top: 1px solid var(--line); flex: none; }
+.messages-compose input { flex: 1; }
+.messages-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 30px; }
+
+@media (max-width: 1024px) {
+  .detail-hero { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .messages-layout { grid-template-columns: 1fr; max-height: none; }
+  .messages-list { border-right: none; border-bottom: 1px solid var(--line); max-height: 190px; }
+  .messages-body { min-height: 220px; }
+  .profile-head { gap: 14px; }
+}
