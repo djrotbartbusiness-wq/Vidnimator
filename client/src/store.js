@@ -92,6 +92,7 @@ function blankScene(name = 'Untitled Motion') {
 }
 
 let toastTimer = null;
+let openingTimer = null;
 
 export const useStore = create((set, get) => ({
   // project
@@ -118,6 +119,8 @@ export const useStore = create((set, get) => ({
   previewQuality: 'high',
   keybindings: loadKeybindings(),
   advancedMode: (() => { try { return localStorage.getItem('vidnimator.mode') === 'advanced'; } catch { return false; } })(),
+  openingProject: false,
+  openingName: '',
   grid: true,
   axes: true,
   gizmo: 'translate',
@@ -821,6 +824,9 @@ export const useStore = create((set, get) => ({
   // -------------------------------------------------------------------------
   openProjectData(project, meta = {}) {
     const normalized = normalizeProject(project);
+    if (openingTimer) clearTimeout(openingTimer);
+    set({ openingProject: true, openingName: normalized.name || '' });
+    openingTimer = setTimeout(() => set({ openingProject: false, openingName: '' }), 1600);
     set({
       project: normalized,
       projectId: meta.id || null,
@@ -875,13 +881,22 @@ export const useStore = create((set, get) => ({
     set({ localProjects: listLocalProjects(), recent: listRecent() });
   },
   async openServerProject(id, { countView = false } = {}) {
+    set({ openingProject: true, openingName: '' });
+    if (openingTimer) clearTimeout(openingTimer);
+    openingTimer = setTimeout(() => set({ openingProject: false, openingName: '' }), 9000);
     if (countView) {
       try { await api.post(`/api/projects/${id}/view`, {}); } catch { /* non blocking */ }
     }
-    const { project } = await api.get(`/api/projects/${id}`);
-    if (!project?.data) throw new Error('This project has no scene data.');
-    get().openProjectData(project.data, { serverId: project.id, thumbnail: project.thumbnail, dirty: false });
-    return project;
+    try {
+      const { project } = await api.get(`/api/projects/${id}`);
+      if (!project?.data) throw new Error('This project has no scene data.');
+      get().openProjectData(project.data, { serverId: project.id, thumbnail: project.thumbnail, dirty: false });
+      return project;
+    } catch (error) {
+      if (openingTimer) clearTimeout(openingTimer);
+      set({ openingProject: false, openingName: '' });
+      throw error;
+    }
   },
   refreshLibrary() {
     set({ localProjects: listLocalProjects(), recent: listRecent(), assets: listAssets(), customTemplates: listCustomTemplates() });

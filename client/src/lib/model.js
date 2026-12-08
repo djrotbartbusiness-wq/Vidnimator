@@ -390,6 +390,12 @@ export const TEMPLATES = [
   { id: 'preset-neon-vortex', name: 'Neon Vortex Loop', category: 'Presets', kind: 'preset', thumb: '/thumbs/neon-vortex.svg' },
   { id: 'sample-story-intro', name: 'Vertical Story Intro', category: 'Social & Vertical', kind: 'sample', thumb: '/thumbs/story-intro.svg' },
   { id: 'sample-tiktok-loop', name: 'TikTok Loop Title', category: 'Social & Vertical', kind: 'sample', thumb: '/thumbs/tiktok-loop.svg' },
+  { id: 'action-rogue-protocol', name: 'Rogue Protocol — Action Title', category: 'Action Trailers', kind: 'demo', thumb: '/thumbs/rogue-protocol.svg' },
+  { id: 'action-deadline', name: 'Deadline — Action Trailer', category: 'Action Trailers', kind: 'sample', thumb: '/thumbs/deadline.svg' },
+  { id: 'esports-champions-clash', name: 'Champions Clash — Esports Opener', category: 'Gaming Intros', kind: 'demo', thumb: '/thumbs/champions-clash.svg' },
+  { id: 'esports-victory-royale', name: 'Victory Royale — Ranked Intro', category: 'Gaming Intros', kind: 'sample', thumb: '/thumbs/victory-royale.svg' },
+  { id: 'dj-warehouse-nights', name: 'Warehouse Nights — DJ Intro', category: 'DJ Intros', kind: 'demo', thumb: '/thumbs/warehouse-nights.svg' },
+  { id: 'dj-neon-frequency', name: 'Neon Frequency — DJ Title', category: 'DJ Intros', kind: 'sample', thumb: '/thumbs/neon-frequency.svg' },
 ];
 
 export const ASSET_TABS = [
@@ -577,6 +583,11 @@ export const CAMERA_PRESETS = [
   { id: 'pushin', label: 'Push In', icon: 'ArrowRight' },
   { id: 'pullout', label: 'Pull Out', icon: 'ArrowLeft' },
   { id: 'shake', label: 'Handheld Shake', icon: 'Smartphone' },
+  { id: 'whip', label: 'Whip Pan', icon: 'Zap' },
+  { id: 'crashzoom', label: 'Crash Zoom', icon: 'Zap' },
+  { id: 'speeddolly', label: 'Speed Dolly', icon: 'Plane' },
+  { id: 'orbitslam', label: 'Orbit Slam', icon: 'Orbit' },
+  { id: 'snapcombo', label: 'Snap Zoom + Pan', icon: 'Zap' },
 ];
 
 export function makeCameraPreset(id, camera, duration = 8) {
@@ -599,6 +610,43 @@ export function makeCameraPreset(id, camera, duration = 8) {
   } else if (id === 'shake') {
     cam.tracks['camera.position.x'] = [0, 0.4, 0.8, 1.2, 1.6, 2, 2.4, 2.8].map((t) => kf(t, (t % 0.8 === 0 ? 0.06 : -0.05), 'linear'));
     cam.audioMap = [...(cam.audioMap || []), { id: uid('am'), band: 'volume', prop: 'camera.position.y', mode: 'add', min: 0, max: 0.06, sensitivity: 1.4, smoothing: 0.25, attack: 0.01, release: 0.16, threshold: 0.12, curve: 1.2 }];
+  } else if (id === 'whip') {
+    // Blisteringly fast lateral sweep with a punch-in at the end.
+    const d = duration;
+    cam.tracks['camera.position.x'] = [kf(0, -6.5, 'easeOut'), kf(d * 0.22, 5.8, 'easeInOut'), kf(d * 0.3, 5.2), kf(d * 0.55, -4.6, 'easeOut'), kf(d * 0.72, 2.4), kf(d, 0.6)];
+    cam.tracks['camera.position.z'] = [kf(0, 11, 'easeOut'), kf(d * 0.22, 6.5), kf(d * 0.55, 8.5), kf(d * 0.85, 5.4), kf(d, 5)];
+    cam.tracks['camera.position.y'] = [kf(0, pos[1] + 0.7), kf(d * 0.22, pos[1] - 0.4), kf(d * 0.55, pos[1] + 0.5), kf(d, pos[1])];
+    cam.tracks['camera.target.x'] = [kf(0, 2.4, 'easeOut'), kf(d * 0.22, -2.2), kf(d * 0.55, 1.8), kf(d, target[0])];
+  } else if (id === 'crashzoom') {
+    const d = duration;
+    cam.tracks['camera.position.z'] = [kf(0, 17, 'easeOut'), kf(d * 0.28, 3.1), kf(d * 0.5, 4.2), kf(d * 0.8, 2.9), kf(d, 3.4)];
+    cam.tracks['camera.position.x'] = [kf(0, pos[0] - 1.2, 'easeOut'), kf(d * 0.28, pos[0] + 0.4), kf(d, pos[0])];
+    cam.tracks['camera.position.y'] = [kf(0, pos[1] + 1.4, 'easeOut'), kf(d * 0.28, pos[1] - 0.5), kf(d, pos[1])];
+    cam.tracks['camera.fov'] = [kf(0, 58, 'easeOut'), kf(d * 0.28, 38), kf(d * 0.6, 46), kf(d, 42)];
+  } else if (id === 'speeddolly') {
+    const d = duration;
+    cam.tracks['camera.position.z'] = [kf(0, 15, 'linear'), kf(d * 0.5, 8, 'linear'), kf(d, 2.6)];
+    cam.tracks['camera.position.x'] = [kf(0, -3.4, 'easeInOut'), kf(d * 0.35, 1.6), kf(d * 0.7, -1.8), kf(d, 0.6)];
+    cam.tracks['camera.position.y'] = [kf(0, pos[1] + 1.2, 'easeInOut'), kf(d * 0.5, pos[1] - 0.7), kf(d, pos[1] + 0.3)];
+    cam.tracks['camera.target.x'] = [kf(0, 1.6), kf(d * 0.5, -1.2), kf(d, target[0])];
+  } else if (id === 'orbitslam') {
+    const d = duration;
+    const r = Math.max(5, Math.hypot(pos[0] - target[0], pos[2] - target[2]) || 7);
+    cam.tracks['camera.position.x'] = [
+      kf(0, target[0] - r, 'easeOut'), kf(d * 0.3, target[0] + r * 0.2), kf(d * 0.55, target[0] + r), kf(d * 0.8, target[0] + r * 0.3), kf(d, target[0]),
+    ];
+    cam.tracks['camera.position.z'] = [
+      kf(0, target[2] + r * 0.4, 'easeOut'), kf(d * 0.3, target[2] + r), kf(d * 0.55, target[2] + r * 0.3), kf(d * 0.8, target[2] - r * 0.6), kf(d, r * 0.85),
+    ];
+    cam.tracks['camera.position.y'] = [kf(0, pos[1] + 1.8, 'easeOut'), kf(d * 0.3, pos[1] - 1), kf(d, pos[1])];
+  } else if (id === 'snapcombo') {
+    // Crash zoom → whip pan → settle: a full action-movie camera sentence.
+    const d = duration;
+    cam.tracks['camera.position.z'] = [kf(0, 16, 'easeOut'), kf(d * 0.26, 3.4), kf(d * 0.4, 7.5), kf(d * 0.62, 5.2), kf(d, 6.4)];
+    cam.tracks['camera.position.x'] = [kf(0, -2, 'easeOut'), kf(d * 0.26, 0.4), kf(d * 0.42, 6.2, 'easeOut'), kf(d * 0.62, -1.4), kf(d, 0.8)];
+    cam.tracks['camera.position.y'] = [kf(0, pos[1] + 1.6, 'easeOut'), kf(d * 0.26, pos[1] - 0.6), kf(d * 0.42, pos[1] + 0.9), kf(d, pos[1])];
+    cam.tracks['camera.target.x'] = [kf(0, 1.8, 'easeOut'), kf(d * 0.26, -0.6), kf(d * 0.42, -2.6), kf(d, target[0])];
+    cam.tracks['camera.fov'] = [kf(0, 55, 'easeOut'), kf(d * 0.26, 36), kf(d * 0.5, 50), kf(d, 42)];
   }
   return cam;
 }

@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 8;
+const SEED_VERSION = 9;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1537,6 +1537,328 @@ const OFFICIAL = [];
     tags: 'vertical,tiktok,1080x1920,loop',
     description: 'A seamless portrait loop: water-textured LOOP letters over a spinning neon ring with a fairy-dust trail. Made for short-form video.',
     thumbnail: '/thumbs/tiktok-loop.svg', views: 13570, likes: 271, featured: 0, weight: 83, data,
+  });
+}
+
+// 27. ROGUE PROTOCOL — ACTION TITLE --------------------------------------------
+{
+  const title = txt3d('ROGUE Title', 'ROGUE', {
+    id: 'txt_rogue', text: { size: 1.25, extrude: 0.34, bevel: 0.05, bevelSize: 0.024, letterSpacing: 0.1 },
+    transform: { position: [0, 2.7, 0] },
+    appearance: { color: '#ffffff', metalness: 0.9, roughness: 0.38, reflectivity: 1.2, emissive: '#1a0500', emissiveIntensity: 0.4, glow: 0.4 },
+    material: { preset: 'tex-metal', texture: { src: '/media/tex/metal.png', repeat: [2, 2] } },
+  });
+  T(title, 'transform.position.z', [kf(0, -3.5, 'easeOut'), kf(1.2, 0), kf(8, 0)]);
+  T(title, 'transform.scale.x', [kf(0, 2.2, 'easeOut'), kf(1.2, 1), kf(8, 1)]);
+  T(title, 'transform.scale.y', [kf(0, 2.2, 'easeOut'), kf(1.2, 1), kf(8, 1)]);
+  const sub = txt2d('Protocol Sub', 'PROTOCOL', {
+    text: { size: 0.42, weight: 800, letterSpacing: 0.55 },
+    appearance: { color: '#ffb27a', emissive: '#ff6a00', emissiveIntensity: 0.8, glow: 0.8 },
+    transform: { position: [0, 1.7, 0.2] },
+  });
+  T(sub, 'appearance.opacity', [kf(0, 0), kf(1.4, 0), kf(2.2, 1), kf(8, 1)]);
+  const debris = O('shape', 'Blasted Debris', {
+    shape: { kind: 'tetra' }, transform: { position: [-3.4, 3.8, 0.3], scale: [0.42, 0.42, 0.42] },
+    appearance: { color: '#ffffff', roughness: 0.9, emissive: '#ff5a1a', emissiveIntensity: 0.45 },
+    material: { preset: 'tex-rock', texture: { src: '/media/tex/rock.png', repeat: [1, 1] } },
+    physics: { enabled: true, gravity: 4.6, wind: [0.8, 0, 0], velocity: [2.4, 2.8, 0], bounce: 0.45, floorY: 0.35, damping: 0.03, spin: [160, 60, 120] },
+    fx: { tail: { enabled: true, type: 'asteroid', length: 1.2, count: 100, size: 0.065, spread: 0.09, color: '#ff8a3d', color2: '#ff4400', opacity: 0.95 } },
+  });
+  const embers = O('particles', 'Explosion Embers', {
+    particles: { preset: 'explosion', count: 1400, size: 0.045, speed: 2.2, spread: 9, color: '#ff8a3d', color2: '#ffe6b0', lifetime: 1.9, gravity: 0.25, opacity: 0.8, area: [11, 4.5, 3] },
+    transform: { position: [0, 1.8, -0.6] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#ffd0a0', 950, 'directional');
+  const cam = camera({ position: [-6, 2.6, 11], target: [1.5, 2.2, 0] });
+  T(cam, 'camera.position.x', [kf(0, -6, 'easeOut'), kf(1.6, 5.6), kf(3.4, -4.8, 'easeOut'), kf(5.4, 3.2), kf(8, 0.6)]);
+  T(cam, 'camera.position.z', [kf(0, 11, 'easeOut'), kf(1.6, 5.2), kf(3.4, 8.6), kf(5.4, 4.6), kf(8, 6.8)]);
+  T(cam, 'camera.position.y', [kf(0, 3.2, 'easeOut'), kf(1.6, 1.7), kf(3.4, 2.9), kf(8, 2.3)]);
+  T(cam, 'camera.target.x', [kf(0, 2.2, 'easeOut'), kf(1.6, -1.8), kf(3.4, 1.6), kf(8, 0)]);
+  T(cam, 'camera.fov', [kf(0, 58, 'easeOut'), kf(1.6, 38), kf(3.4, 52), kf(8, 42)]);
+  const data = project({
+    name: 'Rogue Protocol — Action Title', duration: 8,
+    background: { type: 'gradient', color: '#0d0503', color2: '#33100a' },
+    camera: cam,
+    objects: [title, sub, debris, embers, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.85, radius: 0.65, threshold: 0.6 }, glitch: { enabled: true, amount: 0.35 }, chromatic: { enabled: true, amount: 0.002 }, vignette: { enabled: true, amount: 0.6 } }),
+    meta: { category: 'Action Trailers', tags: ['action', 'trailer', 'whip-pan', 'glitch', 'asteroid-trail'] },
+  });
+  OFFICIAL.push({
+    id: 'action-rogue-protocol', title: 'Rogue Protocol — Action Title', kind: 'demo', category: 'Action Trailers',
+    tags: 'action,trailer,whip-pan,glitch,explosion',
+    description: 'A metal title slams in as the camera whips and crash-zooms through a physics debris burst. Pure trailer energy — swap the words and go.',
+    thumbnail: '/thumbs/rogue-protocol.svg', views: 19640, likes: 412, featured: 1, weight: 104, data,
+  });
+}
+
+// 28. DEADLINE — ACTION TRAILER --------------------------------------------------
+{
+  const title = txt3d('DEADLINE', 'DEADLINE', {
+    id: 'txt_deadline', text: { size: 1.05, extrude: 0.3, bevel: 0.05, bevelSize: 0.024, letterSpacing: 0.08 },
+    transform: { position: [0, 2.6, 0] },
+    appearance: { color: '#f8fafc', metalness: 0.85, roughness: 0.22, emissive: '#450a0a', emissiveIntensity: 0.5, glow: 0.5 },
+    material: { preset: 'tex-metal', texture: { src: '/media/tex/metal.png', repeat: [3, 1] } },
+  });
+  T(title, 'transform.scale.x', [kf(0, 0.2, 'easeOut'), kf(0.7, 1.35), kf(1.3, 1), kf(3.6, 1), kf(4.1, 1.5, 'easeOut'), kf(4.6, 1), kf(8, 1)]);
+  T(title, 'transform.scale.y', [kf(0, 0.2, 'easeOut'), kf(0.7, 1.35), kf(1.3, 1), kf(3.6, 1), kf(4.1, 1.5, 'easeOut'), kf(4.6, 1), kf(8, 1)]);
+  const sub = txt2d('Deadline Sub', 'NO TIME TO LOSE', {
+    text: { size: 0.3, weight: 800, letterSpacing: 0.3 },
+    appearance: { color: '#fecaca', emissive: '#ef4444', emissiveIntensity: 0.8, glow: 0.8 },
+    transform: { position: [0, 1.8, 0.3] },
+  });
+  T(sub, 'transform.position.x', [kf(0, -5, 'easeOut'), kf(1.6, 0), kf(5, 0), kf(5.8, 4.6, 'easeInOut'), kf(8, 4.6)]);
+  const streak = O('shape', 'Speed Streak', {
+    shape: { kind: 'capsule' }, transform: { position: [-4.4, 3.1, 0.2], rotation: [0, 0, Math.PI / 2], scale: [0.16, 2.4, 0.16] },
+    appearance: { color: '#051015', emissive: '#f87171', emissiveIntensity: 2.4, glow: 1.4 },
+    material: { preset: 'neon' },
+    fx: { tail: { enabled: true, type: 'asteroid', length: 1, count: 80, size: 0.05, spread: 0.07, color: '#f87171', color2: '#f5a524', opacity: 0.9 } },
+  });
+  T(streak, 'transform.position.x', [kf(0, -4.4, 'easeOut'), kf(2.2, 4.4), kf(4.4, -4.4, 'easeOut'), kf(6.6, 4.4), kf(8, 1.2)]);
+  const smoke = O('particles', 'Action Smoke', {
+    particles: { preset: 'smoke', count: 320, size: 0.3, speed: 0.4, spread: 8, color: '#8fa3b3', color2: '#141a20', lifetime: 5, gravity: -0.02, opacity: 0.38, area: [11, 4, 3] },
+    transform: { position: [0, 1.6, -0.7] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#ffe0d6', 900, 'directional');
+  const cam = camera({ position: [0, 2.4, 16], target: [0, 2.2, 0] });
+  T(cam, 'camera.position.z', [kf(0, 16, 'easeOut'), kf(1.4, 3.4), kf(2.6, 7.5), kf(4.2, 3), kf(6, 8), kf(8, 5.4)]);
+  T(cam, 'camera.position.x', [kf(0, -3, 'easeOut'), kf(1.4, 1.2), kf(4.2, -1.6), kf(8, 0.4)]);
+  T(cam, 'camera.fov', [kf(0, 62, 'easeOut'), kf(1.4, 36), kf(4.2, 40), kf(8, 44)]);
+  const data = project({
+    name: 'Deadline — Action Trailer', duration: 8,
+    background: { type: 'gradient', color: '#05080c', color2: '#14202b' },
+    camera: cam,
+    objects: [title, sub, streak, smoke, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.7, radius: 0.6, threshold: 0.62 }, glitch: { enabled: true, amount: 0.22 }, vignette: { enabled: true, amount: 0.6 } }),
+    meta: { category: 'Action Trailers', tags: ['action', 'trailer', 'crash-zoom', 'slam'] },
+  });
+  OFFICIAL.push({
+    id: 'action-deadline', title: 'Deadline — Action Trailer', kind: 'sample', category: 'Action Trailers',
+    tags: 'action,trailer,crash-zoom,slam,title',
+    description: 'Slam-zoom title hits with a streaking neon comet and whip-fast camera cuts. Built for game and movie trailers.',
+    thumbnail: '/thumbs/deadline.svg', views: 15180, likes: 304, featured: 0, weight: 91, data,
+  });
+}
+
+// 29. CHAMPIONS CLASH — ESPORTS --------------------------------------------------
+{
+  const left = txt3d('Team Volt', 'VOLT', {
+    id: 'txt_volt', text: { size: 0.95, extrude: 0.26, bevel: 0.04, bevelSize: 0.02, letterSpacing: 0.06 },
+    transform: { position: [-2.6, 2.5, 0.2] },
+    appearance: { color: '#051015', emissive: '#22d3ee', emissiveIntensity: 1.4, glow: 1.2 },
+    material: { preset: 'neon' },
+  });
+  T(left, 'transform.position.x', [kf(0, -7.5, 'easeOut'), kf(1.1, -2.6), kf(8, -2.6)]);
+  const right = txt3d('Team Nova', 'NOVA', {
+    id: 'txt_nova', text: { size: 0.95, extrude: 0.26, bevel: 0.04, bevelSize: 0.02, letterSpacing: 0.06 },
+    transform: { position: [2.6, 2.5, 0.2] },
+    appearance: { color: '#1b0530', emissive: '#ff5ce1', emissiveIntensity: 1.4, glow: 1.2 },
+    material: { preset: 'neon' },
+  });
+  T(right, 'transform.position.x', [kf(0, 7.5, 'easeOut'), kf(1.4, 2.6), kf(8, 2.6)]);
+  const trophy = O('shape', 'Champion Trophy', {
+    shape: { kind: 'torusKnot' }, transform: { position: [0, 2.6, 0.8], scale: [0.55, 0.55, 0.55] },
+    appearance: { color: '#f7c96b', metalness: 1, roughness: 0.18, emissive: '#4a2d00', emissiveIntensity: 0.35, glow: 0.5 },
+    material: { preset: 'gold' },
+    fx: { tail: { enabled: true, type: 'fairy', length: 1.2, count: 90, size: 0.05, spread: 0.1, color: '#f5c95c', color2: '#facc15', opacity: 0.95 } },
+  });
+  T(trophy, 'transform.rotation.y', [kf(0, 0), kf(8, 6.28)]);
+  T(trophy, 'transform.position.y', [kf(0, 2), kf(1.6, 3.1, 'easeOut'), kf(8, 2.7)]);
+  const vs = txt2d('VS Label', 'VS', {
+    text: { size: 0.5, weight: 800, letterSpacing: 0.1 },
+    appearance: { color: '#ffffff', emissive: '#facc15', emissiveIntensity: 0.9, glow: 1 },
+    transform: { position: [0, 1.55, 0.6] },
+  });
+  T(vs, 'transform.scale.x', [kf(0, 0, 'easeOut'), kf(1.8, 0, 'hold'), kf(2.3, 1.5, 'easeOut'), kf(2.8, 1), kf(8, 1)]);
+  T(vs, 'transform.scale.y', [kf(0, 0, 'easeOut'), kf(1.8, 0, 'hold'), kf(2.3, 1.5, 'easeOut'), kf(2.8, 1), kf(8, 1)]);
+  const sparks = O('particles', 'Arena Sparks', {
+    particles: { preset: 'sparks', count: 900, size: 0.03, speed: 0.9, spread: 8, color: '#facc15', color2: '#22d3ee', lifetime: 2.4, gravity: 0.1, opacity: 0.7, area: [11, 4.5, 3] },
+    transform: { position: [0, 1.9, -0.5] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#fff3c4', 950, 'directional');
+  const cam = camera({ position: [-7, 3, 10], target: [0, 2.2, 0] });
+  T(cam, 'camera.position.x', [kf(0, -7, 'easeOut'), kf(1.8, 0, 'easeInOut'), kf(3.4, 6.4, 'easeOut'), kf(5.2, -3.6), kf(8, 0.8)]);
+  T(cam, 'camera.position.z', [kf(0, 10, 'easeOut'), kf(1.8, 5.4), kf(3.4, 8.8), kf(5.2, 5), kf(8, 7.2)]);
+  T(cam, 'camera.fov', [kf(0, 55, 'easeOut'), kf(1.8, 40), kf(3.4, 50), kf(8, 42)]);
+  const data = project({
+    name: 'Champions Clash — Esports Opener', duration: 8,
+    background: { type: 'gradient', color: '#0a0d02', color2: '#26300a' },
+    camera: cam,
+    objects: [left, right, trophy, vs, sparks, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.8, radius: 0.65, threshold: 0.6 }, neon: { enabled: true, amount: 0.45 }, vignette: { enabled: true, amount: 0.55 } }),
+    meta: { category: 'Gaming Intros', tags: ['esports', 'versus', 'clash', 'snap-zoom'] },
+  });
+  OFFICIAL.push({
+    id: 'esports-champions-clash', title: 'Champions Clash — Esports Opener', kind: 'demo', category: 'Gaming Intros',
+    tags: 'esports,versus,clash,trophy,snap-zoom',
+    description: 'Two neon teams slam into frame around a spinning gold trophy while the camera snaps between angles. Swap the team names and go live.',
+    thumbnail: '/thumbs/champions-clash.svg', views: 20830, likes: 447, featured: 1, weight: 108, data,
+  });
+}
+
+// 30. VICTORY ROYALE — RANKED INTRO ----------------------------------------------
+{
+  const title = txt3d('VICTORY', 'VICTORY', {
+    id: 'txt_victory', text: { size: 1.05, extrude: 0.3, bevel: 0.05, bevelSize: 0.024, letterSpacing: 0.1 },
+    transform: { position: [0, 2.7, 0] },
+    appearance: { color: '#1b0530', metalness: 0.4, roughness: 0.3, emissive: '#7c3aed', emissiveIntensity: 0.9, glow: 1.1, shader: 'plasma' },
+    material: { preset: 'plasma' },
+  });
+  T(title, 'transform.scale.x', [kf(0, 0.3, 'easeOut'), kf(1.1, 1.6), kf(1.7, 1), kf(8, 1.05)]);
+  T(title, 'transform.scale.y', [kf(0, 0.3, 'easeOut'), kf(1.1, 1.6), kf(1.7, 1), kf(8, 1.05)]);
+  T(title, 'transform.rotation.y', [kf(0, -0.7, 'easeOut'), kf(1.7, 0), kf(8, 0.25)]);
+  const crown = O('shape', 'Champion Crown Orb', {
+    shape: { kind: 'torus' }, transform: { position: [0, 3.9, 0.4], rotation: [0.5, 0, 0], scale: [0.7, 0.7, 0.7] },
+    appearance: { color: '#f7c96b', metalness: 1, roughness: 0.18, emissive: '#4a2d00', emissiveIntensity: 0.4, glow: 0.6 },
+    material: { preset: 'gold' },
+    fx: { tail: { enabled: true, type: 'fairy', length: 1.6, count: 110, size: 0.05, spread: 0.18, color: '#f0abfc', color2: '#f5c95c', opacity: 0.95 } },
+  });
+  T(crown, 'transform.position.x', [kf(0, -3.2, 'easeOut'), kf(3, 0), kf(6, 3.2), kf(8, 0.6)]);
+  T(crown, 'transform.rotation.z', [kf(0, 0), kf(8, 6.28)]);
+  const confetti = O('particles', 'Victory Confetti', {
+    particles: { preset: 'confetti', count: 1300, size: 0.055, speed: 1.8, spread: 9, color: '#ff5ce1', color2: '#22d3ee', lifetime: 3.6, gravity: 0.4, opacity: 0.85, area: [11, 4.5, 3] },
+    transform: { position: [0, 3.8, -0.4] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#f5d0fe', 900, 'directional');
+  const cam = camera({ position: [0, 2.6, 15], target: [0, 2.4, 0] });
+  T(cam, 'camera.position.z', [kf(0, 15, 'easeOut'), kf(1.4, 4.2), kf(3, 8.5), kf(8, 6.2)]);
+  T(cam, 'camera.position.x', [kf(0, -4, 'easeOut'), kf(1.4, 2.2), kf(3.6, -4.6, 'easeOut'), kf(8, 0.8)]);
+  T(cam, 'camera.fov', [kf(0, 60, 'easeOut'), kf(1.4, 38), kf(4, 48), kf(8, 42)]);
+  const data = project({
+    name: 'Victory Royale — Ranked Intro', duration: 8,
+    background: { type: 'gradient', color: '#160a24', color2: '#3b1155' },
+    camera: cam,
+    objects: [title, crown, confetti, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.85, radius: 0.65, threshold: 0.6 }, neon: { enabled: true, amount: 0.4 }, vignette: { enabled: true, amount: 0.5 } }),
+    meta: { category: 'Gaming Intros', tags: ['esports', 'victory', 'plasma', 'confetti'] },
+  });
+  OFFICIAL.push({
+    id: 'esports-victory-royale', title: 'Victory Royale — Ranked Intro', kind: 'sample', category: 'Gaming Intros',
+    tags: 'esports,victory,plasma,confetti,ranked',
+    description: 'A plasma-shader VICTORY slam with a orbiting gold crown and confetti cannons. Crash-zoom camera included — trim it to your match length.',
+    thumbnail: '/thumbs/victory-royale.svg', views: 18220, likes: 386, featured: 0, weight: 97, data,
+  });
+}
+
+// 31. WAREHOUSE NIGHTS — DJ INTRO -----------------------------------------------
+{
+  const stack = (name, x) => {
+    const g = O('group', name, { transform: { position: [x, 0.4, -0.4] } });
+    const cab = O('shape', `${name} Cabinet`, {
+      parentId: g.id, shape: { kind: 'cube' },
+      transform: { position: [0, 1.05, 0], scale: [1.2, 2.1, 0.85] },
+      appearance: { color: '#0b0f14', metalness: 0.55, roughness: 0.5, emissive: '#06121a', emissiveIntensity: 0.4 },
+    });
+    const ringTop = O('shape', `${name} Ring Top`, {
+      parentId: g.id, shape: { kind: 'cylinder' },
+      transform: { position: [0, 1.45, 0.45], rotation: [Math.PI / 2, 0, 0], scale: [0.48, 0.3, 0.48] },
+      appearance: { color: '#05080b', metalness: 0.3, roughness: 0.5, emissive: '#22d3ee', emissiveIntensity: 1.2, glow: 0.8 },
+      material: { preset: 'neon' },
+    });
+    M(ringTop, 'bass', 'appearance.glow', { max: 1.6, min: 0.2 });
+    M(ringTop, 'bass', 'transform.scale.x', { max: 0.14, min: 0, mode: 'add' });
+    M(ringTop, 'bass', 'transform.scale.y', { max: 0.14, min: 0, mode: 'add' });
+    const ringLow = O('shape', `${name} Woofer`, {
+      parentId: g.id, shape: { kind: 'cylinder' },
+      transform: { position: [0, 0.55, 0.45], rotation: [Math.PI / 2, 0, 0], scale: [0.62, 0.3, 0.62] },
+      appearance: { color: '#05080b', metalness: 0.3, roughness: 0.5, emissive: '#0a3a44', emissiveIntensity: 0.8, glow: 0.6 },
+      material: { preset: 'neon' },
+    });
+    M(ringLow, 'bass', 'appearance.glow', { max: 1.4, min: 0.2 });
+    return [g, cab, ringTop, ringLow];
+  };
+  const [gL, cabL, ringTL, ringLL] = stack('Warehouse Stack L', -3.3);
+  const [gR, cabR, ringTR, ringLR] = stack('Warehouse Stack R', 3.3);
+  const title = txt3d('WAREHOUSE', 'WAREHOUSE', {
+    id: 'txt_warehouse', text: { size: 0.95, extrude: 0.26, bevel: 0.04, bevelSize: 0.02, letterSpacing: 0.08 },
+    transform: { position: [0, 3.3, 0.6] },
+    appearance: { color: '#ffffff', metalness: 0.9, roughness: 0.38, reflectivity: 1.1, emissive: '#000000', emissiveIntensity: 0, glow: 0.3 },
+    material: { preset: 'tex-metal', texture: { src: '/media/tex/metal.png', repeat: [2, 1] } },
+  });
+  T(title, 'transform.position.y', [kf(0, 4.4, 'easeOut'), kf(1.4, 3.3), kf(8, 3.35)]);
+  const sub = txt2d('Nights Sub', 'NIGHTS — LIVE SET', {
+    text: { size: 0.3, weight: 700, letterSpacing: 0.34 },
+    appearance: { color: '#a5f3fc', emissive: '#22d3ee', emissiveIntensity: 0.7, glow: 0.8 },
+    transform: { position: [0, 2.55, 0.8] },
+  });
+  M(sub, 'treble', 'appearance.glow', { max: 1, min: 0.1 });
+  const dust = O('particles', 'Warehouse Dust', {
+    particles: { preset: 'dust', count: 700, size: 0.024, speed: 0.22, spread: 9, color: '#bfe9ff', color2: '#22d3ee', lifetime: 6, gravity: -0.01, opacity: 0.5, area: [12, 4.5, 4] },
+    transform: { position: [0, 2, -0.6] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#bfe9ff', 900, 'directional');
+  const cam = camera({ position: [-6.5, 2.4, 9], target: [0.8, 2.2, 0] });
+  T(cam, 'camera.position.x', [kf(0, -6.5, 'easeOut'), kf(2.4, 0, 'easeInOut'), kf(4.6, 6.2, 'easeOut'), kf(8, 0.4)]);
+  T(cam, 'camera.position.z', [kf(0, 9, 'easeOut'), kf(2.4, 5.6), kf(4.6, 9.4), kf(8, 6.4)]);
+  T(cam, 'camera.target.x', [kf(0, 2.2, 'easeOut'), kf(2.4, -1.6), kf(8, 0)]);
+  const data = project({
+    name: 'Warehouse Nights — DJ Intro', duration: 8,
+    background: { type: 'gradient', color: '#05080c', color2: '#0c1a22' },
+    camera: cam,
+    audio: { name: 'Pulse Demo (120 BPM)', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    objects: [gL, cabL, ringTL, ringLL, gR, cabR, ringTR, ringLR, title, sub, dust, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.7, radius: 0.6, threshold: 0.62 }, vignette: { enabled: true, amount: 0.55 }, chromatic: { enabled: true, amount: 0.001 } }),
+    meta: { category: 'DJ Intros', tags: ['dj', 'warehouse', 'speaker', 'audio-reactive', 'whip-pan'] },
+  });
+  OFFICIAL.push({
+    id: 'dj-warehouse-nights', title: 'Warehouse Nights — DJ Intro', kind: 'demo', category: 'DJ Intros',
+    tags: 'dj,warehouse,speakers,audio-reactive,whip-pan',
+    description: 'Twin speaker stacks pump to the bass while the camera whips between them under a brushed-metal WAREHOUSE title. Ships with demo audio.',
+    thumbnail: '/thumbs/warehouse-nights.svg', views: 20110, likes: 428, featured: 1, weight: 106, data,
+  });
+}
+
+// 32. NEON FREQUENCY — DJ TITLE ---------------------------------------------------
+{
+  const title = txt3d('NEON FREQUENCY', 'NEON FREQUENCY', {
+    id: 'txt_freq', text: { size: 0.72, extrude: 0.22, bevel: 0.04, bevelSize: 0.02, letterSpacing: 0.08 },
+    transform: { position: [0, 3.2, 0] },
+    appearance: { color: '#051015', emissive: '#ff5ce1', emissiveIntensity: 2.2, glow: 1.4 },
+    material: { preset: 'neon' },
+  });
+  T(title, 'transform.position.y', [kf(0, 4.6, 'easeOut'), kf(1.5, 3.2), kf(8, 3.25)]);
+  M(title, 'treble', 'appearance.glow', { max: 1.2, min: 0.3 });
+  const bands = ['subBass', 'bass', 'lowMid', 'mid', 'highMid', 'treble'];
+  const bars = [];
+  for (let i = 0; i < 12; i++) {
+    const x = -3.3 + i * 0.6;
+    const band = bands[i % bands.length];
+    const bar = O('shape', `EQ Bar ${i + 1}`, {
+      shape: { kind: 'cube' },
+      transform: { position: [x, 1.1, 0.2], scale: [0.3, 1, 0.3] },
+      appearance: { color: '#051015', emissive: i % 2 ? '#22d3ee' : '#ff5ce1', emissiveIntensity: 1.8, glow: 1.1 },
+      material: { preset: 'neon' },
+    });
+    M(bar, band, 'transform.scale.y', { max: 1.5, min: 0.12, mode: 'set' });
+    M(bar, band, 'appearance.glow', { max: 1.4, min: 0.3 });
+    bars.push(bar);
+  }
+  const orb = O('shape', 'Frequency Orb', {
+    shape: { kind: 'sphere' }, transform: { position: [0, 1.9, 0.9], scale: [0.5, 0.5, 0.5] },
+    appearance: { color: '#1b0530', metalness: 0.4, roughness: 0.3, emissive: '#7c3aed', emissiveIntensity: 0.9, glow: 1, shader: 'plasma' },
+    material: { preset: 'plasma' },
+    fx: { tail: { enabled: true, type: 'magic', length: 1.2, count: 90, size: 0.05, spread: 0.14, color: '#ff5ce1', color2: '#22d3ee', opacity: 0.9 } },
+  });
+  T(orb, 'transform.position.x', [kf(0, -3.4, 'easeOut'), kf(4, 3.4), kf(8, -1.2)]);
+  T(orb, 'transform.position.y', [kf(0, 1.7), kf(2.6, 2.5), kf(5.4, 1.6), kf(8, 2.2)]);
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#ffd7f8', 850, 'directional');
+  const cam = camera({ position: [-5.5, 2.5, 9.5], target: [0.5, 2.1, 0] });
+  T(cam, 'camera.position.x', [kf(0, -5.5, 'easeOut'), kf(2.6, 0.8), kf(5.2, 5.4, 'easeOut'), kf(8, -0.6)]);
+  T(cam, 'camera.position.z', [kf(0, 9.5, 'easeOut'), kf(2.6, 5.8), kf(5.2, 9), kf(8, 6.6)]);
+  T(cam, 'camera.target.x', [kf(0, 1.8, 'easeOut'), kf(2.6, -1.4), kf(8, 0)]);
+  const data = project({
+    name: 'Neon Frequency — DJ Title', duration: 8,
+    background: { type: 'gradient', color: '#0d0218', color2: '#2a0a45' },
+    camera: cam,
+    audio: { name: 'Pulse Demo (120 BPM)', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    objects: [title, ...bars, orb, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.85, radius: 0.65, threshold: 0.58 }, neon: { enabled: true, amount: 0.55 }, vignette: { enabled: true, amount: 0.55 } }),
+    meta: { category: 'DJ Intros', tags: ['dj', 'neon', 'equalizer', 'audio-reactive', 'plasma'] },
+  });
+  OFFICIAL.push({
+    id: 'dj-neon-frequency', title: 'Neon Frequency — DJ Title', kind: 'sample', category: 'DJ Intros',
+    tags: 'dj,neon,equalizer,audio-reactive,plasma',
+    description: 'A twelve-bar neon equalizer dances to your track under a glowing FREQUENCY title while a plasma orb carves a magic trail across frame.',
+    thumbnail: '/thumbs/neon-frequency.svg', views: 15930, likes: 331, featured: 0, weight: 94, data,
   });
 }
 

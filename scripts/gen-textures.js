@@ -198,4 +198,11 @@ function thumbPortrait(name, bg1, bg2, accent, title, sub) {
 thumbPortrait('story-intro.svg', '#160a24', '#3b1155', '#f0abfc', 'STORY', 'VERTICAL INTRO');
 thumbPortrait('tiktok-loop.svg', '#0a0d10', '#0f2a33', '#22d3ee', 'LOOP', 'VERTICAL TITLE');
 
+thumb('rogue-protocol.svg', '#0d0503', '#33100a', '#ff6a00', 'ROGUE', 'PROTOCOL');
+thumb('deadline.svg', '#05080c', '#14202b', '#f87171', 'DEADLINE', 'ACTION TRAILER');
+thumb('champions-clash.svg', '#0a0d02', '#26300a', '#facc15', 'CHAMPIONS', 'CLASH ARENA');
+thumb('victory-royale.svg', '#160a24', '#3b1155', '#f0abfc', 'VICTORY', 'ROYALE RANKED');
+thumb('warehouse-nights.svg', '#05080c', '#0c1a22', '#22d3ee', 'WAREHOUSE', 'NIGHTS DJ');
+thumb('neon-frequency.svg', '#0d0218', '#2a0a45', '#ff5ce1', 'NEON', 'FREQUENCY');
+
 console.log('Texture generation complete.');

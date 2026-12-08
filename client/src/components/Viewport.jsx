@@ -254,6 +254,29 @@ export default function Viewport() {
     runtime.setSize(rect.width, rect.height);
   }, [previewQuality, rect]);
 
+  // Clear the template-loading overlay as soon as the scene is built and
+  // no async assets (fonts/textures/models) are still pending.
+  const openingProject = useStore((s) => s.openingProject);
+  useEffect(() => {
+    if (!openingProject) return undefined;
+    let stableChecks = 0;
+    const id = setInterval(() => {
+      const runtime = runtimeRef.current;
+      if (!runtime || !ready) { stableChecks = 0; return; }
+      const pending = [...runtime.nodes.values()].some((n) => n.pending);
+      if (!pending) {
+        stableChecks += 1;
+        if (stableChecks >= 2) {
+          clearInterval(id);
+          setUI({ openingProject: false, openingName: '' });
+        }
+      } else {
+        stableChecks = 0;
+      }
+    }, 280);
+    return () => clearInterval(id);
+  }, [openingProject, ready, setUI]);
+
   // React to programmatic focus requests (F shortcut / inspector button).
   useEffect(() => {
     const handler = () => {

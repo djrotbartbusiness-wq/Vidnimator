@@ -62,6 +62,22 @@ export default function App() {
   const booted = useStore((s) => s.booted);
   const dirty = useStore((s) => s.dirty);
   const setUI = useStore((s) => s.setUI);
+  const openingProject = useStore((s) => s.openingProject);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const firstRoute = useRef(true);
+
+  // Brief branded loading screen + busy cursor on every page transition.
+  useEffect(() => {
+    if (firstRoute.current) { firstRoute.current = false; return undefined; }
+    setRouteLoading(true);
+    const timer = setTimeout(() => setRouteLoading(false), 750);
+    return () => clearTimeout(timer);
+  }, [route]);
+
+  useEffect(() => {
+    document.body.classList.toggle('is-loading', Boolean(routeLoading || openingProject));
+    return () => document.body.classList.remove('is-loading');
+  }, [routeLoading, openingProject]);
 
   useEffect(() => {
     bootstrap().finally(() => setUI({ booted: true }));
@@ -101,6 +117,18 @@ export default function App() {
       <div className="route-layer" key={isStudio ? 'studio' : isProjects ? 'projects' : 'start'}>
         {isStudio ? <Studio /> : isProjects ? <Projects /> : <StartPage />}
       </div>
+      {routeLoading ? (
+        <div className="route-loading" aria-live="polite">
+          <div className="route-loading-card">
+            <span className="loader-ring" />
+            <span className="route-loading-title">VID<b>NIMATOR</b></span>
+            <span className="route-loading-sub">
+              {isStudio ? 'Opening the studio…' : isProjects ? 'Loading PROJECTS…' : 'Loading start page…'}
+            </span>
+            <span className="route-loading-bar"><i /></span>
+          </div>
+        </div>
+      ) : null}
       <Modals />
       <Toast />
     </div>

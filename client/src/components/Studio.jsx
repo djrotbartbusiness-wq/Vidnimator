@@ -16,6 +16,8 @@ function isTyping(target) {
 }
 
 export default function Studio() {
+  const openingProject = useStore((s) => s.openingProject);
+  const openingName = useStore((s) => s.openingName);
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -159,6 +161,16 @@ export default function Studio() {
           <Inspector />
         </div>
       </div>
+      {openingProject ? (
+        <div className="project-loading" aria-live="polite">
+          <div className="route-loading-card">
+            <span className="loader-ring" />
+            <span className="route-loading-title">{openingName ? `Opening ${openingName}` : 'Opening template'}</span>
+            <span className="route-loading-sub">Loading scene, fonts, textures and effects…</span>
+            <span className="route-loading-bar"><i /></span>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
