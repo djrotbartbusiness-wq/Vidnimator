@@ -227,7 +227,7 @@ const FINAL_SHADER = {
       float fd = length((uv - uFlarePos) * vec2(aspect, 1.0));
       col.rgb += uFlareColor * uFlare * smoothstep(0.55, 0.0, fd) * 0.55;
       float g = fract(sin(dot(uv * uResolution + uTime, vec2(12.9898, 78.233))) * 43758.5453);
-      col.rgb += (g - 0.5) * uGrain;
+      col.rgb += (g - 0.5) * uGrain * 0.55;
       // Neon pop: saturation crush + posterize
       if (uNeon > 0.003) {
         float nlum = dot(col.rgb, vec3(0.299, 0.587, 0.114));
@@ -289,7 +289,7 @@ export class SceneRuntime {
     renderer.setSize(this.width, this.height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.localClippingEnabled = true;
@@ -457,9 +457,11 @@ export class SceneRuntime {
   applyEffects(project) {
     const fx = project.effects || {};
     if (this.bloom) {
-      this.bloom.strength = Number(fx.bloom?.strength ?? 0.6);
-      this.bloom.radius = Number(fx.bloom?.radius ?? 0.6);
-      this.bloom.threshold = Number(fx.bloom?.threshold ?? 0.72);
+      // Globally tamed: legacy projects carry hot bloom values, so scale
+      // strength down and never let the threshold drop into mid-tones.
+      this.bloom.strength = Math.min(1.15, Number(fx.bloom?.strength ?? 0.32) * 0.7) * (fx.bloom?.enabled ? 1 : 0);
+      this.bloom.radius = Math.min(0.8, Number(fx.bloom?.radius ?? 0.5));
+      this.bloom.threshold = Math.max(0.68, Number(fx.bloom?.threshold ?? 0.82));
     }
     if (this.bokeh) {
       this.bokeh.uniforms.focus.value = Number(project.camera?.dof?.focus) || 10;
@@ -559,6 +561,9 @@ export class SceneRuntime {
       weight: obj.text?.weight,
       align: obj.text?.align,
       src: obj.image?.src,
+      imageFit: obj.image?.fit,
+      imageCrop: obj.image?.crop ? JSON.stringify(obj.image.crop) : null,
+      glare: obj.fx?.glare?.enabled ? obj.fx.glare.type || 'halo' : null,
       video: obj.video?.src,
       model: obj.model?.src,
       shape: obj.shape?.kind,
@@ -602,6 +607,7 @@ export class SceneRuntime {
       console.warn('[runtime] build failed', obj.type, error);
     }
     try { this.buildTail(obj, node); } catch (error) { console.warn('[runtime] tail build failed', error); }
+    try { this.buildGlare(obj, node); } catch (error) { console.warn('[runtime] glare build failed', error); }
     return node;
   }
 
@@ -622,7 +628,7 @@ export class SceneRuntime {
       roughness: Math.max(0.01, Math.min(1, a.roughness ?? 0.32)),
       emissive: new THREE.Color(a.emissive || '#000000'),
       emissiveIntensity: Math.max(0, a.emissiveIntensity ?? 1),
-      envMapIntensity: Math.max(0, Number(a.reflectivity ?? 0.7) * 1.4),
+      envMapIntensity: Math.min(1.25, Math.max(0, Number(a.reflectivity ?? 0.6) * 0.8)),
     });
     if (a.shader && ['iridescent', 'lava', 'plasma'].includes(a.shader)) {
       this.applyPremiumShader(mat, a.shader);
@@ -944,12 +950,31 @@ export class SceneRuntime {
     node.root.add(mesh);
     const src = obj.image?.src;
     if (src) {
-      getTexture(src).then((texture) => {
-        if (!texture || this.destroyed) return;
+      getTexture(src).then((baseTexture) => {
+        if (!baseTexture || this.destroyed) return;
+        const texture = cloneTexture(baseTexture) || baseTexture;
         mat.map = texture;
         mat.needsUpdate = true;
         const aspect = (texture.image?.width || 16) / (texture.image?.height || 9);
         mesh.userData.aspect = aspect;
+        mesh.userData.fit = obj.image?.fit || 'contain';
+        // Fit modes + crop via UV repeat/offset on a private texture copy.
+        const frameAR = Math.max(0.05, (Number(obj.transform?.scale?.[0]) || 1) / Math.max(0.001, Number(obj.transform?.scale?.[1]) || 1));
+        let repX = 1; let repY = 1; let offX = 0; let offY = 0;
+        if (mesh.userData.fit === 'cover') {
+          if (aspect > frameAR) { repX = frameAR / aspect; offX = (1 - repX) / 2; }
+          else { repY = aspect / frameAR; offY = (1 - repY) / 2; }
+        }
+        const crop = obj.image?.crop || {};
+        const cw = Math.max(0.01, Math.min(1, Number(crop.w ?? 1)));
+        const ch = Math.max(0.01, Math.min(1, Number(crop.h ?? 1)));
+        const cx = Math.max(0, Math.min(1, Number(crop.x ?? 0)));
+        const cy = Math.max(0, Math.min(1, Number(crop.y ?? 0)));
+        texture.wrapS = THREE.ClampToEdgeWrapping;
+        texture.wrapT = THREE.ClampToEdgeWrapping;
+        texture.repeat.set(repX * cw, repY * ch);
+        texture.offset.set(offX + cx * repX, offY + (1 - cy - ch) * repY);
+        texture.needsUpdate = true;
         this.rebuildFlag = true;
       });
     }
@@ -1004,7 +1029,7 @@ export class SceneRuntime {
               const copy = m.clone();
               if (copy.metalness !== undefined) copy.metalness = Math.max(0, Math.min(1, obj.appearance?.metalness ?? copy.metalness));
               if (copy.roughness !== undefined) copy.roughness = Math.max(0.02, Math.min(1, obj.appearance?.roughness ?? copy.roughness));
-              copy.envMapIntensity = 1.2;
+              copy.envMapIntensity = 0.85;
               if (obj.appearance?.emissive && copy.emissive) {
                 copy.emissive = new THREE.Color(obj.appearance.emissive);
                 copy.emissiveIntensity = Number(obj.appearance.emissiveIntensity) || 0.2;
@@ -1142,6 +1167,54 @@ export class SceneRuntime {
     colAttr.needsUpdate = true;
     alphaAttr.needsUpdate = true;
     scaleAttr.needsUpdate = true;
+  }
+
+  // Per-element glare: an additive halo sprite riding on the element.
+  glareTexture() {
+    if (this._glareTex) return this._glareTex;
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.22, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.16)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    // horizontal streak for a lens-flare feel
+    const streak = ctx.createLinearGradient(0, size / 2 - 2, 0, size / 2 + 2);
+    streak.addColorStop(0, 'rgba(255,255,255,0)');
+    streak.addColorStop(0.5, 'rgba(255,255,255,0.5)');
+    streak.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = streak;
+    ctx.fillRect(0, size / 2 - 2, size, 4);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._glareTex = tex;
+    return tex;
+  }
+
+  buildGlare(obj, node) {
+    const glare = obj.fx?.glare;
+    if (!glare?.enabled) return;
+    const material = new THREE.SpriteMaterial({
+      map: this.glareTexture(),
+      color: new THREE.Color(glare.color || '#ffffff'),
+      transparent: true,
+      opacity: Math.max(0, Math.min(1, Number(glare.intensity ?? 0.65))),
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+    });
+    const sprite = new THREE.Sprite(material);
+    const size = Math.max(0.05, Number(glare.size) || 2.4);
+    sprite.scale.set(size, size, 1);
+    sprite.position.set(Number(glare.offset?.[0]) || 0, Number(glare.offset?.[1]) || 0, 0);
+    sprite.renderOrder = 9;
+    node.root.add(sprite);
+    node.glare = sprite;
   }
 
   buildParticles(obj, node) {
@@ -1327,9 +1400,14 @@ export class SceneRuntime {
       );
       node.root.visible = obj.visible !== false;
       if (node.obj.type === 'image' && node.meshes[0]) {
-        const aspect = node.meshes[0].userData.aspect || 16 / 9;
-        if (aspect >= 1) node.meshes[0].scale.set(1 / aspect, 1, 1);
-        else node.meshes[0].scale.set(1, aspect, 1);
+        const fit = node.meshes[0].userData.fit || obj.image?.fit || 'contain';
+        if (fit === 'contain') {
+          const aspect = node.meshes[0].userData.aspect || 16 / 9;
+          if (aspect >= 1) node.meshes[0].scale.set(1 / aspect, 1, 1);
+          else node.meshes[0].scale.set(1, aspect, 1);
+        } else {
+          node.meshes[0].scale.set(1, 1, 1);
+        }
       }
       if (node.obj.type === 'video' && node.meshes[0]) {
         const aspect = node.meshes[0].userData.aspect || 16 / 9;
@@ -1359,7 +1437,7 @@ export class SceneRuntime {
         }
         if (material.metalness !== undefined) material.metalness = Math.max(0, Math.min(1, state.metalness));
         if (material.roughness !== undefined) material.roughness = Math.max(0.01, Math.min(1, state.roughness));
-        if (material.envMapIntensity !== undefined) material.envMapIntensity = Math.max(0, Number(obj.appearance?.reflectivity ?? 0.6) * 1.5);
+        if (material.envMapIntensity !== undefined) material.envMapIntensity = Math.min(1.25, Math.max(0, Number(obj.appearance?.reflectivity ?? 0.6) * 0.8));
         if (material.opacity !== undefined) {
           material.opacity = node.obj.type === 'particles' ? material.opacity : Math.max(0, Math.min(1, state.opacity));
           material.transparent = material.opacity < 1 || node.obj.appearance?.blendMode === 'additive';
@@ -1425,6 +1503,18 @@ export class SceneRuntime {
         }
       }
       if (node.tailPoints) this.updateTail(node, obj, time, analysis);
+      if (node.glare) {
+        const glare = obj.fx?.glare || {};
+        const mat = node.glare.material;
+        if (mat) {
+          mat.opacity = Math.max(0, Math.min(1, Number(glare.intensity ?? 0.65)));
+          if (glare.color) mat.color.set(glare.color);
+        }
+        const gs = Math.max(0.05, Number(glare.size) || 2.4);
+        node.glare.scale.set(gs, gs, 1);
+        node.glare.position.set(Number(glare.offset?.[0]) || 0, Number(glare.offset?.[1]) || 0, 0);
+        node.glare.visible = obj.visible !== false;
+      }
       if (node.obj.type === 'particles' && node.materials[0]?.uniforms) {
         const u = node.materials[0].uniforms;
         u.uTime.value = time;

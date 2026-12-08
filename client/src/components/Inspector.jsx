@@ -10,7 +10,7 @@ import {
   MATERIALS, SHAPES, PARTICLE_PRESETS, TRACK_GROUPS, FONT_OPTIONS_3D, FONT_OPTIONS_2D,
   MATERIALS as MATS, CAMERA_PRESETS, ANIMATION_PRESETS, TYPE_LABELS, deg2rad, rad2deg,
   DEFAULT_EFFECTS, applyMaterial, FILTER_PRESETS, filterPresetPatch,
-  DEFAULT_PHYSICS, DEFAULT_TAIL, TAIL_PRESETS,
+  DEFAULT_PHYSICS, DEFAULT_TAIL, TAIL_PRESETS, DEFAULT_GLARE, BACKGROUND_IMAGES,
 } from '../lib/model.js';
 import { ColorField, Empty, Field, NumberInput, Section, Select, Slider, Toggle, Vec3 } from './ui.jsx';
 
@@ -205,6 +205,9 @@ function AppearancePanel({ obj, id }) {
       <Row label="Roughness" objectId={id} path="appearance.roughness">
         <Slider value={obj.appearance.roughness ?? 0} min={0} max={1} step={0.01} onChange={(v) => setObjectProp(id, 'appearance.roughness', v)} />
       </Row>
+      <Row label="Reflections" objectId={id} path="appearance.reflectivity" hint="env light on textures">
+        <Slider value={obj.appearance.reflectivity ?? 0.6} min={0} max={2} step={0.02} onChange={(v) => setObjectProp(id, 'appearance.reflectivity', v)} />
+      </Row>
       <div className="insp-grid2">
         <Select label="Blend" value={obj.appearance.blendMode || 'normal'} onChange={(v) => setObjectProp(id, 'appearance.blendMode', v)} options={['normal', 'additive', 'multiply']} />
         <Select label="Faces" value={obj.appearance.side || 'front'} onChange={(v) => setObjectProp(id, 'appearance.side', v)} options={[{ value: 'front', label: 'Front' }, { value: 'back', label: 'Back' }, { value: 'double', label: 'Double' }]} />
@@ -301,6 +304,8 @@ function TextPanel({ obj, id }) {
 
 function ImagePanel({ obj, id }) {
   const setObjectProp = useStore((s) => s.setObjectProp);
+  const crop = obj.image.crop || { x: 0, y: 0, w: 1, h: 1 };
+  const setCrop = (patch) => setObjectProp(id, 'image.crop', { ...crop, ...patch });
   return (
     <Section title="Image">
       <TextureSlot target={id} label="Image" />
@@ -310,7 +315,14 @@ function ImagePanel({ obj, id }) {
           <Slider value={obj.image.opacity ?? 1} min={0} max={1} step={0.01} onChange={(v) => setObjectProp(id, 'image.opacity', v)} />
         </Row>
       </div>
-      <div className="tiny dim">Replace preserves every transform and appearance keyframe on this layer.</div>
+      <Row label="Crop X"><Slider value={crop.x ?? 0} min={0} max={0.9} step={0.01} onChange={(v) => setCrop({ x: v })} /></Row>
+      <Row label="Crop Y"><Slider value={crop.y ?? 0} min={0} max={0.9} step={0.01} onChange={(v) => setCrop({ y: v })} /></Row>
+      <Row label="Crop width"><Slider value={crop.w ?? 1} min={0.05} max={1} step={0.01} onChange={(v) => setCrop({ w: v })} /></Row>
+      <Row label="Crop height"><Slider value={crop.h ?? 1} min={0.05} max={1} step={0.01} onChange={(v) => setCrop({ h: v })} /></Row>
+      {(crop.x > 0 || crop.y > 0 || crop.w < 1 || crop.h < 1) ? (
+        <button type="button" className="btn sm ghost" onClick={() => setCrop({ x: 0, y: 0, w: 1, h: 1 })}>Reset crop</button>
+      ) : null}
+      <div className="tiny dim">Replace, fit and crop preserve every transform and appearance keyframe on this layer.</div>
     </Section>
   );
 }
@@ -511,6 +523,27 @@ function PhysicsPanel({ obj, id }) {
   );
 }
 
+function GlarePanel({ obj, id }) {
+  const setObjectProp = useStore((s) => s.setObjectProp);
+  const glare = { ...DEFAULT_GLARE, enabled: false, ...(obj.fx?.glare || {}), offset: obj.fx?.glare?.offset || DEFAULT_GLARE.offset };
+  const set = (field, value, history = false) => setObjectProp(id, `fx.glare.${field}`, value, history ? { history: true, label: 'Element glare' } : {});
+  return (
+    <Section title="Element Glare" defaultOpen actions={<Sparkles size={10} />}>
+      <Toggle label="Glare halo" checked={!!glare.enabled} onChange={(v) => set('enabled', v, true)} hint="lens-style shine on this element" />
+      {glare.enabled ? (
+        <>
+          <Row label="Intensity"><Slider value={glare.intensity} min={0} max={1.5} step={0.01} onChange={(v) => set('intensity', v)} /></Row>
+          <Row label="Size"><Slider value={glare.size} min={0.2} max={8} step={0.05} onChange={(v) => set('size', v)} /></Row>
+          <ColorField label="Glare color" value={glare.color} onChange={(v) => set('color', v)} />
+          <Row label="Offset X"><Slider value={glare.offset[0]} min={-3} max={3} step={0.05} onChange={(v) => set('offset', [v, glare.offset[1]])} /></Row>
+          <Row label="Offset Y"><Slider value={glare.offset[1]} min={-3} max={3} step={0.05} onChange={(v) => set('offset', [glare.offset[0], v])} /></Row>
+          <div className="tiny dim">A soft additive halo + streak that rides on this layer. Distinct from scene-wide Bloom in the FX tab.</div>
+        </>
+      ) : null}
+    </Section>
+  );
+}
+
 const TAIL_ICONS = { fairy: Sparkles, magic: Wand2, smoke: CloudFog, asteroid: Rocket };
 
 function TailPanel({ obj, id }) {
@@ -690,7 +723,23 @@ function ScenePanel() {
         {bg.type === 'image' ? (
           <>
             <BackgroundImage onUpload={(url) => setBg({ image: url }, 'Background image')} />
-            <div className="tiny dim">Pick an image in the Backgrounds tab for a built-in backdrop, or replace it here.</div>
+            <span className="label" style={{ marginTop: 6 }}>Built-in backdrops</span>
+            <div className="media-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))' }}>
+              {[...BACKGROUND_IMAGES, { id: 'tex-water', label: 'Water', src: '/media/tex/water.png' }, { id: 'tex-land', label: 'Land', src: '/media/tex/land.png' }, { id: 'tex-rock', label: 'Rock', src: '/media/tex/rock.png' }, { id: 'tex-marble', label: 'Marble', src: '/media/tex/marble.png' }].map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="template-card"
+                  title={preset.label}
+                  style={bg.image === preset.src ? { borderColor: 'var(--cyan)' } : undefined}
+                  onClick={() => setBg({ image: preset.src }, 'Background image')}
+                >
+                  <img src={preset.src} alt={preset.label} style={{ aspectRatio: '16/10' }} />
+                  <span className="tc-body" style={{ display: 'block' }}><b>{preset.label}</b></span>
+                </button>
+              ))}
+            </div>
+            <div className="tiny dim">Or upload your own image above — it becomes the full-frame background.</div>
           </>
         ) : null}
       </Section>
@@ -859,12 +908,13 @@ export default function Inspector() {
               <TransformPanel obj={obj} id={obj.id} />
               {(obj.type === 'text3d' || obj.type === 'text2d') ? <TextPanel obj={obj} id={obj.id} /> : null}
               {obj.type === 'image' ? <ImagePanel obj={obj} id={obj.id} /> : null}
-              {advanced && obj.type === 'video' ? <VideoPanel obj={obj} id={obj.id} /> : null}
+              {obj.type === 'video' ? <VideoPanel obj={obj} id={obj.id} /> : null}
               {advanced && obj.type === 'shape' ? <ShapePanel obj={obj} id={obj.id} /> : null}
               {advanced && obj.type === 'model' ? <ModelPanel obj={obj} id={obj.id} /> : null}
               {advanced && obj.type === 'particles' ? <ParticlesPanel obj={obj} id={obj.id} /> : null}
               {advanced && obj.type === 'light' ? <LightPanel obj={obj} id={obj.id} /> : null}
               <AppearancePanel obj={obj} id={obj.id} />
+              {(obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image' || obj.type === 'video') ? <GlarePanel obj={obj} id={obj.id} /> : null}
               {(obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image') ? <MaterialPanel obj={obj} id={obj.id} /> : null}
               {advanced && obj.type !== 'particles' && obj.type !== 'light' ? <PhysicsPanel obj={obj} id={obj.id} /> : null}
               {advanced && (obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image' || obj.type === 'video') ? <TailPanel obj={obj} id={obj.id} /> : null}
