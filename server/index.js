@@ -15,7 +15,7 @@ import {
 } from './auth.js';
 import { seedDatabase } from './seed.js';
 import { verifyAdminCredential, syncAdminUser, setAdminPassword, isAdminUsername, adminFileInfo } from './adminStore.js';
-import { aiStatus, generateScene, runCommand } from './ai.js';
+import { aiStatus, generateScene, generateElement, runCommand } from './ai.js';
 import {
   createJob, getJob, listJobs, writeFrame, writeFramesZip, writeAudio, finishJob, cancelJob,
   downloadPath, downloadName, ffmpegInfo,
@@ -837,6 +837,14 @@ app.post('/api/ai/scene', async (req, res) => {
   const prompt = String(req.body?.prompt || '').trim();
   if (prompt.length < 4) return res.status(400).json({ error: 'Describe the scene you want to build (at least 4 characters).' });
   const result = await generateScene(prompt.slice(0, 1500));
+  res.json({ result });
+});
+
+app.post('/api/ai/element', async (req, res) => {
+  if (!rateLimit(`ai-element:${clientIp(req)}`, 60, 60 * 60 * 1000)) return res.status(429).json({ error: 'AI rate limit reached.' });
+  const prompt = String(req.body?.prompt || '').trim();
+  if (prompt.length < 3) return res.status(400).json({ error: 'Describe the element you want (at least 3 characters).' });
+  const result = await generateElement(prompt.slice(0, 800));
   res.json({ result });
 });
 

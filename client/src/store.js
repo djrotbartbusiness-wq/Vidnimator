@@ -419,6 +419,20 @@ export const useStore = create((set, get) => ({
     persistAiElements(next);
     set({ aiElements: next });
   },
+  importElementToAssets(entry) {
+    if (!entry) return null;
+    const asset = persistAsset({
+      name: entry.name,
+      url: `ai-element://${entry.id}`,
+      type: 'element',
+      mime: 'application/x-vidnimator-element',
+      size: JSON.stringify(entry.objects || []).length,
+      prompt: entry.prompt || '',
+      objects: entry.objects || [],
+    });
+    set({ assets: listAssets() });
+    return asset;
+  },
   insertAiElement(id) {
     const entry = get().aiElements.find((e) => e.id === id);
     if (!entry?.objects?.length) return null;

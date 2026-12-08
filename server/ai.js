@@ -307,6 +307,110 @@ function localCommand(command, context) {
   };
 }
 
+const ELEMENT_PRESET_IDS = [
+  'speakers', 'disco-ball', 'dj-deck', 'fire', 'tree', 'ball', 'asteroid', 'rocket',
+  'crown', 'camera-prop', 'guitar', 'car', 'fish', 'shark', 'bird',
+  'lower-banner', 'speech-bubble', 'sun', 'cloud', 'heart', 'star',
+];
+
+const ELEMENT_KEYWORDS = {
+  fish: ['fish', 'goldfish', 'koi', 'salmon', 'aquarium', 'angelfish'],
+  shark: ['shark', 'jaws', 'predator'],
+  bird: ['bird', 'eagle', 'owl', 'pigeon', 'seagull'],
+  asteroid: ['asteroid', 'meteor', 'comet'],
+  'disco-ball': ['disco', 'mirror ball'],
+  speakers: ['speaker', 'subwoofer', 'sound system'],
+  'dj-deck': ['dj deck', 'turntable', 'vinyl', 'mixer'],
+  fire: ['fire', 'flame', 'inferno', 'bonfire'],
+  tree: ['tree', 'forest', 'plant'],
+  rocket: ['rocket', 'spaceship', 'launch'],
+  crown: ['crown', 'royal', 'king', 'queen'],
+  'camera-prop': ['camera', 'film camera', 'camcorder'],
+  guitar: ['guitar'],
+  car: ['car', 'vehicle', 'sports car'],
+  sun: ['sun', 'sunny'],
+  cloud: ['cloud', 'sky'],
+  heart: ['heart', 'love'],
+  star: ['star'],
+  ball: ['ball', 'beach ball'],
+};
+
+function singularWord(w) {
+  if (w.length > 3 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+  if (w.length > 3 && w.endsWith('s')) return w.slice(0, -1);
+  return w;
+}
+
+export function localElementPlan(prompt) {
+  const text = String(prompt || '').toLowerCase();
+  const tokens = new Set(text.replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map(singularWord));
+  let presetId = null;
+  let bestScore = 0;
+  for (const [id, keywords] of Object.entries(ELEMENT_KEYWORDS)) {
+    let score = 0;
+    for (const kw of keywords) {
+      if (kw.includes(' ') && text.includes(kw)) score += 24;
+      else if (tokens.has(singularWord(kw))) score += 10 + kw.length;
+    }
+    if (score > bestScore) { bestScore = score; presetId = id; }
+  }
+  const accent = /neon|cyber/.test(text) ? '#22d3ee'
+    : /fire|lava|dragon/.test(text) ? '#ff6a00'
+      : /gold|royal/.test(text) ? '#f5a524'
+        : /ice|frost|water|ocean/.test(text) ? '#38bdf8'
+          : /toxic|acid|slime/.test(text) ? '#84cc16'
+            : /sunset/.test(text) ? '#fb923c'
+              : /pink|rose/.test(text) ? '#ff5ce1'
+                : '#22d3ee';
+  return {
+    kind: 'element',
+    source: 'local',
+    presetId,
+    name: String(prompt || 'AI Element').trim().slice(0, 48),
+    accent,
+    tail: /trail|comet/.test(text) ? 'asteroid' : /smoke/.test(text) ? 'smoke' : /magic|sparkle|fairy/.test(text) ? 'magic' : /fire/.test(text) ? 'asteroid' : null,
+    glare: /glow|neon|bright|shine|shiny|magic/.test(text),
+    shake: /shake|angry|rumble|earthquake/.test(text),
+    shiny: /shiny|chrome|mirror|glossy|metal/.test(text),
+    scale: 1,
+  };
+}
+
+const ELEMENT_SYSTEM = `You are the element planner for Vidnimator, a 3D motion-graphics studio.
+The user describes ONE element to insert into a scene (e.g. "a fish", "glowing asteroid with fire trail").
+Return ONE JSON object and nothing else:
+{"kind":"element","presetId":"<one of the ids below>","name":"short element name","accent":"#hex","tail":"fairy|magic|smoke|asteroid|null","glare":true,"shake":false,"shiny":false,"scale":1}
+Preset ids: ${ELEMENT_PRESET_IDS.join(', ')}
+Rules: presetId MUST be one of those ids and MUST match what the user asked for (a fish request must be "fish", never speakers). If nothing matches, pick the closest visual cousin (e.g. shark for a big fish). accent is a hex color fitting the prompt. tail is a trail type or null. scale between 0.7 and 1.5. No markdown, no commentary.`;
+
+function sanitizeElementPlan(plan, prompt) {
+  const fallback = localElementPlan(prompt);
+  const presetId = ELEMENT_PRESET_IDS.includes(plan?.presetId) ? plan.presetId : fallback.presetId;
+  return {
+    kind: 'element',
+    source: 'ai',
+    presetId,
+    name: String(plan?.name || fallback.name || 'AI Element').slice(0, 48),
+    accent: /^#[0-9a-f]{6}$/i.test(plan?.accent || '') ? plan.accent : fallback.accent,
+    tail: ['fairy', 'magic', 'smoke', 'asteroid'].includes(plan?.tail) ? plan.tail : fallback.tail,
+    glare: Boolean(plan?.glare ?? fallback.glare),
+    shake: Boolean(plan?.shake ?? fallback.shake),
+    shiny: Boolean(plan?.shiny ?? fallback.shiny),
+    scale: Math.min(1.6, Math.max(0.6, Number(plan?.scale) || fallback.scale || 1)),
+  };
+}
+
+export async function generateElement(prompt) {
+  const fallback = localElementPlan(prompt);
+  if (!aiStatus().configured) return fallback;
+  try {
+    const result = await callAI(ELEMENT_SYSTEM, `Prompt: ${String(prompt).slice(0, 800)}`);
+    return sanitizeElementPlan(result, prompt);
+  } catch (error) {
+    return { ...fallback, source: 'local-fallback', note: `AI provider unavailable (${error.message}). Used the built-in element planner.` };
+  }
+}
+
 export async function runCommand(command, context = {}) {
   const fallback = localCommand(command, context);
   if (!aiStatus().configured) return fallback;

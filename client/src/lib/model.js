@@ -609,6 +609,49 @@ export const STOCK_PRESETS = [
       return [g, body, cabin, ...wheels, stripe];
     },
   },
+  {
+    id: 'fish', label: 'Fish', category: 'Nature & FX', icon: 'fish', keywords: ['fish', 'goldfish', 'koi', 'salmon', 'aquarium', 'angelfish'],
+    build() {
+      const g = stockGroup('Fish');
+      const body = stockShape('Fish Body', g.id, 'sphere', { position: [0, 2, 0.3], scale: [1.5, 0.82, 0.34] }, { color: '#fb923c', metalness: 0.35, roughness: 0.3, emissive: '#7c2d12', emissiveIntensity: 0.25, glow: 0.25 });
+      const tail = stockShape('Fish Tail', g.id, 'cone', { position: [-1.15, 2, 0.3], rotation: [0, 0, Math.PI / 2], scale: [0.62, 0.8, 0.16] }, { color: '#f97316', metalness: 0.3, roughness: 0.35 });
+      const fin = stockShape('Fish Fin', g.id, 'cone', { position: [0.05, 2.62, 0.3], scale: [0.4, 0.55, 0.14] }, { color: '#fdba74', roughness: 0.4 });
+      const stripe = stockShape('Fish Stripe', g.id, 'torus', { position: [0.25, 2, 0.32], rotation: [0, Math.PI / 2, 0], scale: [0.78, 0.78, 0.3] }, { color: '#ffffff', roughness: 0.4 });
+      const eye = stockShape('Fish Eye', g.id, 'sphere', { position: [0.62, 2.18, 0.58], scale: [0.17, 0.17, 0.12] }, { color: '#0b0f14', roughness: 0.25 });
+      g.tracks['transform.position.x'] = [{ t: 0, v: -0.4, ease: 'easeInOut' }, { t: 2.5, v: 0.4 }, { t: 5, v: -0.4 }, { t: 7.5, v: 0.4 }, { t: 10, v: -0.4 }];
+      body.tracks['transform.rotation.y'] = [{ t: 0, v: 0, ease: 'easeInOut' }, { t: 1.25, v: 0.22 }, { t: 2.5, v: 0 }, { t: 3.75, v: -0.22 }, { t: 5, v: 0 }, { t: 6.25, v: 0.22 }, { t: 7.5, v: 0 }, { t: 8.75, v: -0.22 }, { t: 10, v: 0 }];
+      return [g, body, tail, fin, stripe, eye];
+    },
+  },
+  {
+    id: 'shark', label: 'Shark', category: 'Nature & FX', icon: 'shark', keywords: ['shark', 'jaws', 'predator'],
+    build() {
+      const g = stockGroup('Shark');
+      const body = applyMaterial(stockShape('Shark Body', g.id, 'capsule', { position: [0, 2, 0.3], rotation: [0, 0, Math.PI / 2], scale: [0.75, 1.7, 0.6] }, { color: '#5b7a94', metalness: 0.3, roughness: 0.45 }), 'tex-water');
+      const nose = stockShape('Shark Nose', g.id, 'cone', { position: [1.45, 2, 0.3], rotation: [0, 0, -Math.PI / 2], scale: [0.62, 0.9, 0.5] }, { color: '#7d9db5', roughness: 0.45 });
+      const tail = stockShape('Shark Tail', g.id, 'cone', { position: [-1.5, 2, 0.3], rotation: [0, 0, Math.PI / 2], scale: [0.65, 1.05, 0.18] }, { color: '#48657e', roughness: 0.5 });
+      const fin = stockShape('Shark Fin', g.id, 'cone', { position: [-0.1, 2.95, 0.3], scale: [0.4, 0.85, 0.16] }, { color: '#48657e', roughness: 0.5 });
+      const eye = stockShape('Shark Eye', g.id, 'sphere', { position: [1.05, 2.18, 0.62], scale: [0.13, 0.13, 0.1] }, { color: '#0b0f14', roughness: 0.3 });
+      const belly = stockShape('Shark Belly', g.id, 'sphere', { position: [0.15, 1.78, 0.55], scale: [1.35, 0.5, 0.3] }, { color: '#e8f2f8', roughness: 0.5 });
+      g.tracks['transform.position.x'] = [{ t: 0, v: -0.5, ease: 'linear' }, { t: 5, v: 0.5, ease: 'linear' }, { t: 10, v: -0.5, ease: 'linear' }];
+      return [g, body, nose, tail, fin, eye, belly];
+    },
+  },
+  {
+    id: 'bird', label: 'Bird', category: 'Nature & FX', icon: 'bird', keywords: ['bird', 'eagle', 'owl', 'pigeon', 'seagull'],
+    build() {
+      const g = stockGroup('Bird');
+      const body = stockShape('Bird Body', g.id, 'sphere', { position: [0, 2, 0.3], scale: [1.05, 0.85, 0.7] }, { color: '#38bdf8', roughness: 0.55 });
+      const head = stockShape('Bird Head', g.id, 'sphere', { position: [0.72, 2.5, 0.35], scale: [0.5, 0.5, 0.5] }, { color: '#7dd3fc', roughness: 0.55 });
+      const beak = stockShape('Bird Beak', g.id, 'cone', { position: [1.25, 2.45, 0.35], rotation: [0, 0, -Math.PI / 2], scale: [0.22, 0.5, 0.22] }, { color: '#f5a524', roughness: 0.45 });
+      const wingL = stockShape('Bird Wing L', g.id, 'cone', { position: [-0.15, 2.35, 0.75], rotation: [0.9, 0, 0.4], scale: [0.55, 1.1, 0.14] }, { color: '#0284c7', roughness: 0.6 });
+      const wingR = stockShape('Bird Wing R', g.id, 'cone', { position: [-0.15, 2.35, -0.15], rotation: [-0.9, 0, 0.4], scale: [0.55, 1.1, 0.14] }, { color: '#0284c7', roughness: 0.6 });
+      const tail = stockShape('Bird Tail', g.id, 'cube', { position: [-0.95, 1.95, 0.3], rotation: [0, 0, 0.25], scale: [0.7, 0.12, 0.55] }, { color: '#0369a1', roughness: 0.6 });
+      const eye = stockShape('Bird Eye', g.id, 'sphere', { position: [0.92, 2.58, 0.68], scale: [0.11, 0.11, 0.08] }, { color: '#0b0f14', roughness: 0.3 });
+      body.tracks['transform.position.y'] = [{ t: 0, v: 2, ease: 'easeInOut' }, { t: 1.25, v: 2.18 }, { t: 2.5, v: 2 }, { t: 3.75, v: 2.18 }, { t: 5, v: 2 }, { t: 6.25, v: 2.18 }, { t: 7.5, v: 2 }, { t: 8.75, v: 2.18 }, { t: 10, v: 2 }];
+      return [g, body, head, beak, wingL, wingR, tail, eye];
+    },
+  },
   // --- 2D models (flat, front-facing) ---
   {
     id: 'lower-banner', label: 'Lower Third Banner', category: '2D Models', icon: 'banner', keywords: ['lower third', 'banner', 'name plate', 'caption'],
@@ -697,50 +740,122 @@ function hashString(text) {
   return Math.abs(h);
 }
 
-// Keyword-driven AI element builder used by the in-studio element
-// generator: matches a stock preset, then restyles it from the prompt.
-export function buildAiElement(prompt) {
+function singularizeWord(w) {
+  if (w.length > 3 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+  if (w.length > 3 && w.endsWith('s')) return w.slice(0, -1);
+  return w;
+}
+function normalizeWords(text) {
+  return String(text || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map(singularizeWord);
+}
+
+// Exact-ish preset matching: phrases first, then tokens. Returns null when
+// nothing matches (callers fall back to a generic creature, never speakers).
+export function matchStockPreset(prompt) {
   const text = String(prompt || '').toLowerCase();
-  let seed = hashString(text || 'element');
-  const rand = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 0xffffffff; };
+  const words = normalizeWords(text);
+  const tokenSet = new Set(words);
+  const haystack = ` ${words.join(' ')} `;
   let best = null;
-  let bestScore = -1;
+  let bestScore = 0;
   for (const preset of STOCK_PRESETS) {
     let score = 0;
-    for (const kw of preset.keywords || []) if (text.includes(kw)) score += kw.length;
-    if (preset.label.toLowerCase().split(' ').some((w) => w.length > 3 && text.includes(w))) score += 4;
+    for (const kw of preset.keywords || []) {
+      const kwWords = normalizeWords(kw);
+      if (kwWords.length > 1 && haystack.includes(` ${kwWords.join(' ')} `)) score += 24 + kw.length;
+      else if (kwWords.length === 1 && tokenSet.has(kwWords[0])) score += 10 + kw.length;
+    }
+    if (preset.label.toLowerCase().split(' ').some((w) => w.length > 3 && tokenSet.has(singularizeWord(w)))) score += 6;
     if (score > bestScore) { bestScore = score; best = preset; }
   }
-  const objects = (best || STOCK_PRESETS[6]).build();
+  return best;
+}
+
+function genericCreature(name, accent) {
+  const g = stockGroup(name || 'AI Creature');
+  const body = stockShape('Creature Body', g.id, 'sphere', { position: [0, 2, 0.3], scale: [1.05, 0.95, 0.8] }, { color: accent, emissive: accent, emissiveIntensity: 0.45, glow: 0.5, metalness: 0.2, roughness: 0.45 });
+  const belly = stockShape('Creature Belly', g.id, 'sphere', { position: [0.15, 1.82, 0.62], scale: [0.62, 0.55, 0.4] }, { color: '#f8fafc', roughness: 0.6 });
+  const eyeL = stockShape('Creature Eye L', g.id, 'sphere', { position: [0.38, 2.32, 0.98], scale: [0.14, 0.14, 0.1] }, { color: '#0b0f14', roughness: 0.25 });
+  const eyeR = stockShape('Creature Eye R', g.id, 'sphere', { position: [0.78, 2.32, 0.88], scale: [0.14, 0.14, 0.1] }, { color: '#0b0f14', roughness: 0.25 });
+  const tail = stockShape('Creature Tail', g.id, 'cone', { position: [-1.05, 2.05, 0.3], rotation: [0, 0, Math.PI / 2], scale: [0.4, 0.85, 0.3] }, { color: accent, emissive: accent, emissiveIntensity: 0.35, glow: 0.4 });
+  const earL = stockShape('Creature Ear L', g.id, 'cone', { position: [0.28, 2.95, 0.35], rotation: [0, 0, -0.25], scale: [0.26, 0.5, 0.2] }, { color: accent, roughness: 0.5 });
+  const earR = stockShape('Creature Ear R', g.id, 'cone', { position: [0.82, 2.95, 0.3], rotation: [0, 0, 0.25], scale: [0.26, 0.5, 0.2] }, { color: accent, roughness: 0.5 });
+  body.tracks['transform.rotation.y'] = [{ t: 0, v: 0, ease: 'easeInOut' }, { t: 2.5, v: 0.18 }, { t: 5, v: 0 }, { t: 7.5, v: -0.18 }, { t: 10, v: 0 }];
+  g.tracks['transform.position.y'] = [{ t: 0, v: 0, ease: 'easeInOut' }, { t: 1.25, v: 0.14 }, { t: 2.5, v: 0 }, { t: 3.75, v: 0.14 }, { t: 5, v: 0 }, { t: 6.25, v: 0.14 }, { t: 7.5, v: 0 }, { t: 8.75, v: 0.14 }, { t: 10, v: 0 }];
+  return [g, body, belly, eyeL, eyeR, tail, earL, earR];
+}
+
+function accentForPrompt(text, seed) {
   const accentPool = ['#22d3ee', '#ff5ce1', '#f5a524', '#34d399', '#f87171', '#a78bfa'];
-  const accent = /neon|cyber/.test(text) ? '#22d3ee' : /fire|lava|dragon/.test(text) ? '#ff6a00' : /gold|royal/.test(text) ? '#f5a524' : /ice|frost|water|ocean/.test(text) ? '#38bdf8' : /toxic|acid|slime/.test(text) ? '#84cc16' : /sunset/.test(text) ? '#fb923c' : accentPool[seed % accentPool.length];
+  if (/neon|cyber/.test(text)) return '#22d3ee';
+  if (/fire|lava|dragon/.test(text)) return '#ff6a00';
+  if (/gold|royal/.test(text)) return '#f5a524';
+  if (/ice|frost|water|ocean/.test(text)) return '#38bdf8';
+  if (/toxic|acid|slime/.test(text)) return '#84cc16';
+  if (/sunset/.test(text)) return '#fb923c';
+  if (/pink|rose/.test(text)) return '#ff5ce1';
+  return accentPool[seed % accentPool.length];
+}
+
+// Builds element objects from an AI spec (server/OpenAI or local planner)
+// or, when the spec has no preset, from a generic creature.
+export function buildAiElementFromSpec(spec, prompt = '') {
+  const sourceText = String(prompt || spec?.name || '').toLowerCase();
+  const seed = hashString(sourceText || 'element');
+  const preset = STOCK_PRESETS.find((p) => p.id === spec?.presetId) || matchStockPreset(sourceText);
+  const accent = /^#[0-9a-f]{6}$/i.test(spec?.accent || '') ? spec.accent : accentForPrompt(sourceText, seed);
+  const objects = preset ? preset.build() : genericCreature(null, accent);
   const main = objects.find((o) => o.type === 'shape') || objects.find((o) => o.type !== 'group');
+  const explicitAccent = /neon|cyber|fire|lava|dragon|gold|royal|ice|frost|water|ocean|toxic|acid|slime|sunset|pink|rose/.test(sourceText)
+    || spec?.source === 'ai';
   if (main) {
-    main.appearance = { ...main.appearance, color: accent, emissive: accent, emissiveIntensity: Math.max(0.35, Number(main.appearance?.emissiveIntensity) || 0.5) };
-    if (/shiny|chrome|mirror|glossy/.test(text)) {
-      main.appearance.metalness = 1;
-      main.appearance.roughness = 0.12;
-      main.appearance.reflectivity = 1.4;
+    if (explicitAccent) {
+      main.appearance = { ...main.appearance, color: accent, emissive: accent, emissiveIntensity: Math.max(0.35, Number(main.appearance?.emissiveIntensity) || 0.5) };
     }
-    if (/glow|neon|bright|shine|magic/.test(text)) {
+    if (spec?.shiny ?? /shiny|chrome|mirror|glossy/.test(sourceText)) {
+      main.appearance = { ...main.appearance, metalness: 1, roughness: 0.12, reflectivity: 1.4 };
+    }
+    const wantGlare = spec?.glare ?? /glow|neon|bright|shine|magic/.test(sourceText);
+    if (wantGlare) {
       main.fx = main.fx || {};
       main.fx.glare = { enabled: true, intensity: 0.4, size: 2.4, color: accent, offset: [0, 0] };
     }
-    if (/trail|smoke|fire|magic|comet/.test(text)) {
+    const tailType = spec?.tail || (/smoke/.test(sourceText) ? 'smoke' : /fire|comet|trail/.test(sourceText) ? 'asteroid' : /magic/.test(sourceText) ? 'magic' : null);
+    if (tailType) {
       main.fx = main.fx || {};
-      main.fx.tail = { enabled: true, type: /smoke/.test(text) ? 'smoke' : /fire|comet/.test(text) ? 'asteroid' : 'magic', length: 1.4, count: 90, size: 0.07, spread: 0.12, color: accent, color2: '#f5c95c', opacity: 0.9 };
+      main.fx.tail = { enabled: true, type: tailType, length: 1.4, count: 90, size: 0.07, spread: 0.12, color: accent, color2: '#f5c95c', opacity: 0.9 };
     }
-    if (/shake|angry|rumble|earthquake/.test(text)) {
+    if (spec?.shake ?? /shake|angry|rumble|earthquake/.test(sourceText)) {
       main.fx = main.fx || {};
       main.fx.shake = { enabled: true, intensity: 0.14, frequency: 11, rotation: 3, decay: 0 };
     }
-    const scaleMul = 0.85 + rand() * 0.45;
-    main.transform.scale = (main.transform.scale || [1, 1, 1]).map((v) => Number(v) * scaleMul);
+    const scaleMul = Math.min(1.6, Math.max(0.6, Number(spec?.scale) || 1));
+    if (scaleMul !== 1) {
+      main.transform.scale = (main.transform.scale || [1, 1, 1]).map((v) => Number(v) * scaleMul);
+    }
   }
-  const pretty = String(prompt || best?.label || 'AI Element').trim().replace(/\s+/g, ' ').slice(0, 42);
-  const name = pretty ? `${pretty.replace(/^./, (c) => c.toUpperCase())} AI` : `${best?.label || 'AI Element'} AI`;
+  const pretty = String(spec?.name || prompt || preset?.label || 'AI Element').trim().replace(/\s+/g, ' ').slice(0, 42);
+  const name = pretty ? `${pretty.replace(/^./, (c) => c.toUpperCase())} AI` : `${preset?.label || 'AI Element'} AI`;
   objects[0].name = name;
-  return { name, objects, matched: best?.label || null };
+  return { name, objects, matched: preset?.label || null, spec: { ...(spec || {}), presetId: preset?.id || null, accent } };
+}
+
+// Local planner fallback (same matching the server uses when no
+// OpenAI-compatible provider is configured).
+export function buildAiElement(prompt) {
+  const text = String(prompt || '').toLowerCase();
+  const preset = matchStockPreset(text);
+  const spec = {
+    presetId: preset?.id || null,
+    accent: accentForPrompt(text, hashString(text || 'element')),
+    tail: /smoke/.test(text) ? 'smoke' : /fire|comet|trail/.test(text) ? 'asteroid' : /magic/.test(text) ? 'magic' : null,
+    glare: /glow|neon|bright|shine|magic/.test(text),
+    shake: /shake|angry|rumble|earthquake/.test(text),
+    shiny: /shiny|chrome|mirror|glossy/.test(text),
+    scale: 1,
+    name: String(prompt || '').trim(),
+  };
+  return buildAiElementFromSpec(spec, prompt);
 }
 
 export const TRACK_GROUPS = [

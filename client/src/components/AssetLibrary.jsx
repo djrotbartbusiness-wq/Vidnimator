@@ -9,8 +9,9 @@ import { useStore } from '../store.js';
 import {
   ASSET_TABS, MATERIALS, SHAPES, PARTICLE_PRESETS, EFFECTS, GRADIENT_PRESETS,
   BACKGROUND_IMAGES, BUILTIN_MEDIA, BUILTIN_AUDIO, ANIMATION_PRESETS, CAMERA_PRESETS,
-  createTextObject, STOCK_PRESETS, buildAiElement,
+  createTextObject, STOCK_PRESETS, buildAiElement, buildAiElementFromSpec,
 } from '../lib/model.js';
+import { api } from '../lib/api.js';
 import { Alert, Empty, Section, Spinner } from './ui.jsx';
 
 const TAB_ICON = {
@@ -54,6 +55,8 @@ export default function AssetLibrary() {
   const addObjectsData = useStore((s) => s.addObjectsData);
   const aiElements = useStore((s) => s.aiElements);
   const saveAiElement = useStore((s) => s.saveAiElement);
+  const importElementToAssets = useStore((s) => s.importElementToAssets);
+  const [aiBusy, setAiBusy] = useState(false);
   const deleteAiElement = useStore((s) => s.deleteAiElement);
   const insertAiElement = useStore((s) => s.insertAiElement);
   const [aiPrompt, setAiPrompt] = useState('');
@@ -136,16 +139,29 @@ export default function AssetLibrary() {
     toast(`${preset.label} added to timeline.`, 'success');
   };
 
-  const generateAiElement = (event) => {
+  const generateAiElement = async (event) => {
     event?.preventDefault();
     const prompt = aiPrompt.trim();
     if (!user) { setModal('auth', true); return; }
     if (prompt.length < 3) { toast('Describe the element you want, e.g. “glowing asteroid with fire trail”.', 'warn'); return; }
-    const generated = buildAiElement(prompt);
-    saveAiElement({ name: generated.name, prompt, objects: generated.objects });
+    setAiBusy(true);
+    let generated;
+    try {
+      // Same server AI pipeline as the scene/project generator (OpenAI when
+      // configured, built-in element planner otherwise).
+      const data = await api.post('/api/ai/element', { prompt });
+      const spec = data.result || data.element || null;
+      generated = spec ? buildAiElementFromSpec(spec, prompt) : buildAiElement(prompt);
+    } catch {
+      generated = buildAiElement(prompt);
+    } finally {
+      setAiBusy(false);
+    }
+    const saved = saveAiElement({ name: generated.name, prompt, objects: generated.objects });
+    importElementToAssets(saved);
     addObjectsData(generated.objects, { label: `AI element: ${generated.name}` });
     setAiPrompt('');
-    toast(`${generated.name} generated, inserted and saved to your elements.`, 'success');
+    toast(`${generated.name} generated, added to your timeline and saved to Assets (3D Objects).`, 'success');
   };
 
   const myAiElements = (aiElements || []).filter((e) => !user || e.userId === user.id || e.username === user.username);
@@ -161,6 +177,7 @@ export default function AssetLibrary() {
   const videoAssets = (assets || []).filter((a) => a.type === 'video' && filtered(a.name));
   const audioAssets = (assets || []).filter((a) => a.type === 'audio' && filtered(a.name));
   const modelAssets = (assets || []).filter((a) => a.type === 'model' && filtered(a.name));
+  const elementAssets = (assets || []).filter((a) => a.type === 'element' && filtered(a.name));
 
   // Simple workspace (guests always; signed-in users by default): stock
   // elements, text, images, audio, backgrounds and materials/textures.
@@ -221,8 +238,8 @@ export default function AssetLibrary() {
               {user ? (
                 <form className="col" style={{ gap: 6 }} onSubmit={generateAiElement}>
                   <input value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value.slice(0, 120))} placeholder="e.g. glowing asteroid with fire trail" maxLength={120} />
-                  <button type="submit" className="btn sm primary block"><Bot />Generate &amp; add element</button>
-                  <div className="tiny dim">Generated elements are inserted into your timeline and saved below as your own assets.</div>
+                  <button type="submit" className="btn sm primary block" disabled={aiBusy}>{aiBusy ? <Spinner small /> : <Bot />}{aiBusy ? 'Generating with AI…' : 'Generate & add element'}</button>
+                  <div className="tiny dim">Generated elements are inserted into your timeline and auto-imported into your Assets (3D Objects) and saved below.</div>
                 </form>
               ) : (
                 <div className="col" style={{ gap: 6 }}>
@@ -320,6 +337,26 @@ export default function AssetLibrary() {
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="asset-section">
+              <div className="asset-section-title"><span>AI elements</span><span className="tiny dim">auto-imported</span></div>
+              {elementAssets.length ? (
+                <div className="col" style={{ gap: 5 }}>
+                  {elementAssets.map((a) => {
+                    const entryId = String(a.url || '').replace('ai-element://', '');
+                    return (
+                      <div key={a.id} className="project-list-item" style={{ marginBottom: 0 }}>
+                        <Bot size={13} style={{ color: 'var(--cyan)', flex: 'none' }} />
+                        <div className="info"><b>{a.name}</b><span>{a.prompt || 'AI generated element'}</span></div>
+                        <button type="button" className="btn sm primary" onClick={() => { insertAiElement(entryId); toast(`${a.name} added.`, 'success'); }}>Add</button>
+                        <button type="button" className="iconbtn sm danger" title="Delete asset" onClick={() => { removeUploadedAsset(a.id); deleteAiElement(entryId); }}><Trash2 /></button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="tiny dim">Elements you generate with AI in the Stock tab appear here automatically as your own assets.</div>
+              )}
             </div>
             <div className="asset-section">
               <div className="asset-section-title"><span>Lights</span></div>
