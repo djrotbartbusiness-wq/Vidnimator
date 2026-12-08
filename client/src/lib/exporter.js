@@ -235,9 +235,11 @@ export async function exportVideo({
     runtime.setCaptureSize(width, height, container === 'png-transparent');
     await runtime.prepare(project);
     checkCancel();
-    // Give asynchronous text / texture builds a frame to settle.
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    // Give asynchronous text / texture builds frames to settle, then
+    // re-assert capture size (prepare() may have re-synced at a preview size).
+    await new Promise((resolve) => setTimeout(resolve, 350));
     runtime.setCaptureSize(width, height, container === 'png-transparent');
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     // Pipelined fast path: frames are captured sequentially on the GPU but
     // uploaded to the server in ZIP chunks (STORE, no recompression) with

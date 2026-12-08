@@ -80,13 +80,6 @@ export default function ExportModal() {
   const [watermark, setWatermark] = useState(true);
   const [tipIndex, setTipIndex] = useState(0);
   const quality = exportMode === 'hq' ? 'maximum' : 'standard';
-
-  useEffect(() => {
-    if (!busy) return undefined;
-    setTipIndex(Math.floor(Math.random() * EXPORT_TIPS.length));
-    const id = setInterval(() => setTipIndex((i) => (i + 1) % EXPORT_TIPS.length), 4200);
-    return () => clearInterval(id);
-  }, [busy]);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(project.duration);
   const [includeAudio, setIncludeAudio] = useState(true);
@@ -98,6 +91,14 @@ export default function ExportModal() {
   const [done, setDone] = useState(null);
   const [error, setError] = useState(null);
   const cancelRef = useRef(false);
+
+  // Rotate creator tips while an export is running.
+  useEffect(() => {
+    if (!busy) return undefined;
+    setTipIndex(Math.floor(Math.random() * EXPORT_TIPS.length));
+    const id = setInterval(() => setTipIndex((i) => (i + 1) % EXPORT_TIPS.length), 4200);
+    return () => clearInterval(id);
+  }, [busy]);
 
   const outW = res === 'custom' ? width : Number(String(res).split('x')[0]) || project.width;
   const outH = res === 'custom' ? height : Number(String(res).split('x')[1]) || project.height;

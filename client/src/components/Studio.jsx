@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.js';
 import { audioPlayback, sfxPlayback } from '../lib/audio.js';
 import { eventMatchesBinding } from '../lib/keybindings.js';
@@ -15,9 +15,80 @@ function isTyping(target) {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
+function loadPanelWidths() {
+  try {
+    const left = Number(localStorage.getItem('vidnimator.panelLeft'));
+    const right = Number(localStorage.getItem('vidnimator.panelRight'));
+    return {
+      left: Number.isFinite(left) && left >= 240 && left <= 640 ? left : 320,
+      right: Number.isFinite(right) && right >= 240 && right <= 640 ? right : 304,
+    };
+  } catch { return { left: 320, right: 304 }; }
+}
+
 export default function Studio() {
   const openingProject = useStore((s) => s.openingProject);
   const openingName = useStore((s) => s.openingName);
+  const [panelW, setPanelW] = useState(loadPanelWidths);
+  const draggingRef = useRef(null);
+  const bodyRef = useRef(null);
+  const [dragSide, setDragSide] = useState(null);
+
+  const startResize = (side) => (event) => {
+    event.preventDefault();
+    const body = bodyRef.current;
+    if (!body) return;
+    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* ignore */ }
+    const rect = body.getBoundingClientRect();
+    draggingRef.current = { side, startX: event.clientX, startLeft: panelW.left, startRight: panelW.right, rect };
+    setDragSide(side);
+    document.body.classList.add('panel-resizing');
+  };
+
+  useEffect(() => {
+    if (!dragSide) return undefined;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const onMove = (event) => {
+      const drag = draggingRef.current;
+      if (!drag) return;
+      const dx = event.clientX - drag.startX;
+      const total = drag.rect.width;
+      if (drag.side === 'left') {
+        const maxLeft = Math.max(240, total - drag.startRight - 420);
+        setPanelW((w) => ({ ...w, left: clamp(drag.startLeft + dx, 240, Math.min(640, maxLeft)) }));
+      } else {
+        const maxRight = Math.max(240, total - drag.startLeft - 420);
+        setPanelW((w) => ({ ...w, right: clamp(drag.startRight - dx, 240, Math.min(640, maxRight)) }));
+      }
+    };
+    const onUp = () => {
+      draggingRef.current = null;
+      setDragSide(null);
+      document.body.classList.remove('panel-resizing');
+      setPanelW((w) => {
+        try {
+          localStorage.setItem('vidnimator.panelLeft', String(Math.round(w.left)));
+          localStorage.setItem('vidnimator.panelRight', String(Math.round(w.right)));
+        } catch { /* ignore */ }
+        return w;
+      });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      document.body.classList.remove('panel-resizing');
+    };
+  }, [dragSide]);
+
+  const resetPanels = () => {
+    setPanelW({ left: 320, right: 304 });
+    try {
+      localStorage.removeItem('vidnimator.panelLeft');
+      localStorage.removeItem('vidnimator.panelRight');
+    } catch { /* ignore */ }
+  };
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -144,19 +215,52 @@ export default function Studio() {
   }, []);
 
   return (
-    <div className="studio">
+    <div
+      className="studio"
+      style={{ '--left-w': `${Math.round(panelW.left)}px`, '--right-w': `${Math.round(panelW.right)}px` }}
+    >
       <TopBar />
-      <div className="studio-body">
+      <div className="studio-body" ref={bodyRef}>
         <div className="panel" style={{ borderRight: '1px solid var(--line)' }}>
           <div style={{ display: 'grid', gridTemplateRows: 'minmax(0, 1fr) 228px', height: '100%', minHeight: 0 }}>
             <AssetLibrary />
             <Layers />
           </div>
         </div>
+        <div
+          className={`panel-resizer ${dragSide === 'left' ? 'dragging' : ''}`}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize left panel"
+          title="Drag to resize · double-click to reset panels"
+          tabIndex={0}
+          onPointerDown={startResize('left')}
+          onDoubleClick={resetPanels}
+          onKeyDown={(e) => {
+            const step = e.shiftKey ? 24 : 6;
+            if (e.key === 'ArrowLeft') { e.preventDefault(); setPanelW((w) => ({ ...w, left: Math.max(240, w.left - step) })); }
+            if (e.key === 'ArrowRight') { e.preventDefault(); setPanelW((w) => ({ ...w, left: Math.min(640, w.left + step) })); }
+          }}
+        />
         <div className="studio-main">
           <Viewport />
           <Timeline />
         </div>
+        <div
+          className={`panel-resizer ${dragSide === 'right' ? 'dragging' : ''}`}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize right panel"
+          title="Drag to resize · double-click to reset panels"
+          tabIndex={0}
+          onPointerDown={startResize('right')}
+          onDoubleClick={resetPanels}
+          onKeyDown={(e) => {
+            const step = e.shiftKey ? 24 : 6;
+            if (e.key === 'ArrowLeft') { e.preventDefault(); setPanelW((w) => ({ ...w, right: Math.min(640, w.right + step) })); }
+            if (e.key === 'ArrowRight') { e.preventDefault(); setPanelW((w) => ({ ...w, right: Math.max(240, w.right - step) })); }
+          }}
+        />
         <div className="panel inspector-panel">
           <Inspector />
         </div>

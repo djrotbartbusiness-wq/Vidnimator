@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, X } from 'lucide-react';
 
 export function Field({ label, children, hint, className = '' }) {
@@ -145,7 +146,9 @@ export function Modal({ title, subtitle, icon: Icon, onClose, children, footer =
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, hideClose]);
-  return (
+  // Portal to <body> so fixed centering is relative to the viewport even
+  // inside animated/transformed page containers.
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && onClose && !hideClose) onClose(); }}>
       <div className={`modal ${size} ${className}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
@@ -159,7 +162,8 @@ export function Modal({ title, subtitle, icon: Icon, onClose, children, footer =
         <div className="modal-body">{children}</div>
         {footer ? <div className="modal-foot">{footer}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

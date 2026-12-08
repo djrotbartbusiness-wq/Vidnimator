@@ -2,7 +2,7 @@
 
 **Developed by RTBRT.** A premium 2D/3D animation and motion-graphics web app:
 real Three.js scenes, a frame-accurate keyframe timeline, audio-reactive
-animation, an AI scene assistant, and true FFmpeg video export..
+animation, an AI scene assistant, and true FFmpeg video export.
 
 ## Pages
 
