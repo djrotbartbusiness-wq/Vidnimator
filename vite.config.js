@@ -5,7 +5,7 @@ export default defineConfig({
   root: 'client',
   publicDir: 'public',
   build: {
-    outDir: '../public',
+    outDir: '../dist',
     emptyOutDir: true,
     target: 'es2022',
     chunkSizeWarningLimit: 2200,

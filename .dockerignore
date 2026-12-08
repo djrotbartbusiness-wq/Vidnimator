@@ -1,0 +1,8 @@
+.git
+node_modules
+dist
+public
+data
+*.log
+server.out
+server.err

@@ -16,7 +16,7 @@ animation, an AI scene assistant, and true FFmpeg video export.
 
 ```bash
 npm install
-npm run build      # production client into ./public
+npm run build      # production client into ./dist
 npm run server     # API + static site on http://localhost:5174
 ```
 
@@ -91,6 +91,29 @@ npm run server     # in one terminal
 npm run smoke      # in another — home feed, admin JSON, publish→approve, real exports
 ```
 
+## Deployment (Docker / Wasmer)
+
+Vidnimator is a **full-stack** app: the Express server hosts the API
+(SQLite, auth, FFmpeg export) and serves the built client from `dist/`.
+A static-only deploy will load the shell but every `/api/*` call will fail,
+so deploy it as a server/container, not as a static site.
+
+The included `Dockerfile` builds the client and runs the server:
+
+```bash
+docker build -t vidnimator .
+docker run -p 8080:8080 -v vidnimator-data:/app/data vidnimator
+# http://localhost:8080  (admin / admin2001 on first run)
+```
+
+- On **Wasmer (Git deploy)**, point it at the repo's `Dockerfile`
+  (container/server deployment). `npm run build` writes to `dist/`, which
+  is what Wasmer's Vite detection expects, and the container serves the
+  app on `$PORT` (8080 in the image).
+- Mount a writable volume at `/app/data` so `vidnimator.db`,
+  `admin.json` and uploaded media survive redeploys.
+- Works the same on Fly.io, Render, Railway or any Docker host.
+
 ## Environment variables
 
 | Variable | Default | Purpose |
@@ -109,7 +132,7 @@ server/       Express API, SQLite (node:sqlite), auth, admin JSON store,
               seed library, FFmpeg export pipeline
 scripts/      gen-assets.js, gen-sfx.js, smoke.js
 data/         vidnimator.db, admin.json, media/, exports/   (created at runtime)
-public/       production build output (npm run build)
+dist/         production build output (npm run build)
 ```
 
 ## Notes

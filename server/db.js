@@ -8,7 +8,12 @@ export const ROOT = path.resolve(__dirname, '..');
 export const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 export const MEDIA_DIR = path.join(DATA_DIR, 'media');
 export const EXPORT_DIR = path.join(DATA_DIR, 'exports');
-export const PUBLIC_DIR = path.join(ROOT, 'public');
+// Production client build output (Vite writes to ../dist). Fall back to the
+// legacy ./public folder when an older build is present.
+const DIST_DIR = path.join(ROOT, 'dist');
+export const PUBLIC_DIR = fs.existsSync(path.join(DIST_DIR, 'index.html'))
+  ? DIST_DIR
+  : path.join(ROOT, 'public');
 export const CLIENT_PUBLIC = path.join(ROOT, 'client', 'public');
 
 for (const dir of [DATA_DIR, MEDIA_DIR, EXPORT_DIR]) fs.mkdirSync(dir, { recursive: true });
