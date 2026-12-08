@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { ProjectDetailModal } from './ProjectDetail.jsx';
 import {
   Aperture, AudioLines, Boxes, CaseSensitive, ChevronRight, CircleDot, Clapperboard,
   Download, Film, FolderOpen, Image as ImageIcon, Layers3, LayoutTemplate, Lightbulb,
@@ -44,6 +45,7 @@ export default function AssetLibrary() {
   const applyAnimationPreset = useStore((s) => s.applyAnimationPreset);
   const applyCameraPreset = useStore((s) => s.applyCameraPreset);
   const openTemplate = useStore((s) => s.openTemplate);
+  const [detailId, setDetailId] = useState(null);
   const user = useStore((s) => s.user);
   const advancedMode = useStore((s) => s.advancedMode);
   const advanced = Boolean(user && advancedMode);
@@ -208,7 +210,7 @@ export default function AssetLibrary() {
               <div className="template-list" style={{ display: 'grid', gap: 6 }}>
                 {templatesLoading ? <div className="row" style={{ gap: 8 }}><Spinner small />Loading library…</div> : null}
                 {filteredTemplates.map((t) => (
-                  <div key={t.id} className="template-card" style={{ cursor: 'pointer' }} onClick={() => openTemplate(t.id)}>
+                  <div key={t.id} className="template-card" style={{ cursor: 'pointer' }} onClick={() => setDetailId(t.id)} title="Preview details first">
                     <img src={t.thumb || t.thumbnail || '/thumbs/bass-pulse.svg'} alt="" style={{ width: 54, height: 34, objectFit: 'cover', borderRadius: 2 }} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="nowrap" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.name}</div>
@@ -486,6 +488,13 @@ export default function AssetLibrary() {
           </>
         ) : null}
       </div>
+      {detailId ? (
+        <ProjectDetailModal
+          id={detailId}
+          onClose={() => setDetailId(null)}
+          onOpenStudio={() => { setDetailId(null); openTemplate(detailId); }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -578,6 +578,9 @@ export class SceneRuntime {
       outlineColor: obj.text?.outlineColor,
       preset: obj.material?.preset,
       shader: obj.appearance?.shader,
+      glowMode: obj.appearance?.glowMode && obj.appearance.glowMode !== 'all' ? obj.appearance.glowMode : null,
+      glowDir: obj.appearance?.glowDir ? JSON.stringify(obj.appearance.glowDir) : null,
+      glowSharp: obj.appearance?.glowSharp,
       tail: obj.fx?.tail?.enabled ? {
         type: obj.fx.tail.type, count: obj.fx.tail.count,
       } : null,
@@ -632,6 +635,8 @@ export class SceneRuntime {
     });
     if (a.shader && ['iridescent', 'lava', 'plasma'].includes(a.shader)) {
       this.applyPremiumShader(mat, a.shader);
+    } else if (a.glowMode && a.glowMode !== 'all') {
+      this.applyGlowShader(mat, a.glowMode);
     }
     return mat;
   }
@@ -668,6 +673,39 @@ export class SceneRuntime {
       );
     };
     mat.customProgramCacheKey = () => `premium-${kind}-v1`;
+    mat.needsUpdate = true;
+  }
+
+  // Directional glow: emissive weighted by how much each face points
+  // toward the camera (facing) or along a chosen world direction.
+  applyGlowShader(mat, mode) {
+    mat.userData.glowUniforms = {
+      uGlowMode: { value: mode === 'directional' ? 2 : 1 },
+      uGlowDirView: { value: new THREE.Vector3(0, 1, 0) },
+      uGlowColor: { value: new THREE.Color('#22d3ee') },
+      uGlowStrength: { value: 0 },
+      uGlowSharp: { value: 2.5 },
+    };
+    const uniforms = mat.userData.glowUniforms;
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.fragmentShader = 'uniform float uGlowMode;\nuniform vec3 uGlowDirView;\nuniform vec3 uGlowColor;\nuniform float uGlowStrength;\nuniform float uGlowSharp;\n'
+        + shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          {
+            vec3 gNormal = normalize(normal);
+            float gAlign = 1.0;
+            if (uGlowMode > 1.5) {
+              gAlign = pow(clamp(dot(gNormal, normalize(uGlowDirView)), 0.0, 1.0), uGlowSharp);
+            } else if (uGlowMode > 0.5) {
+              gAlign = pow(clamp(dot(gNormal, normalize(vViewPosition)), 0.0, 1.0), uGlowSharp);
+            }
+            totalEmissiveRadiance += uGlowColor * uGlowStrength * gAlign;
+          }`,
+        );
+    };
+    mat.customProgramCacheKey = () => 'glowdir-v1';
     mat.needsUpdate = true;
   }
 
@@ -1474,15 +1512,36 @@ export class SceneRuntime {
       for (const material of node.materials || []) {
         if (material.isShaderMaterial) continue;
         if (material.color && node.obj.type !== 'text2d') material.color.set(obj.appearance?.color || '#dce8f2');
-        if (material.emissive) {
+        if (material.userData?.glowUniforms) {
+          const gu = material.userData.glowUniforms;
+          const glowAmt = Number(state.glow) || 0;
+          const emissive = obj.appearance?.emissive || '#000000';
+          const glowColor = emissive !== '#000000' && emissive !== '#000' ? emissive : (obj.appearance?.color || '#22d3ee');
+          gu.uGlowStrength.value = glowAmt * 0.3;
+          gu.uGlowSharp.value = Number(obj.appearance?.glowSharp ?? 2.5);
+          gu.uGlowMode.value = obj.appearance?.glowMode === 'directional' ? 2 : 1;
+          gu.uGlowColor.value.set(glowColor);
+          if (gu.uGlowMode.value === 2) {
+            const dir = obj.appearance?.glowDir || [0, 1, 0.4];
+            if (!this._tmpV3) this._tmpV3 = new THREE.Vector3();
+            this._tmpV3.set(Number(dir[0]) || 0, Number(dir[1]) || 0, Number(dir[2]) || 0);
+            if (this._tmpV3.lengthSq() < 1e-6) this._tmpV3.set(0, 1, 0);
+            this._tmpV3.normalize().transformDirection(this.camera.matrixWorldInverse);
+            gu.uGlowDirView.value.copy(this._tmpV3);
+          }
+          if (material.emissive) {
+            material.emissive.set(emissive);
+            material.emissiveIntensity = Math.max(0, Number(state.emissiveIntensity) || 1);
+          }
+        } else if (material.emissive) {
           const glow = Number(state.glow) || 0;
           const emissive = obj.appearance?.emissive || '#000000';
           if (glow > 0 && (emissive === '#000000' || emissive === '#000')) {
             material.emissive.set(obj.appearance?.color || '#22d3ee');
-            material.emissiveIntensity = Math.max(Number(state.emissiveIntensity) || 1, glow * 0.45);
+            material.emissiveIntensity = Math.max(Number(state.emissiveIntensity) || 1, glow * 0.3);
           } else {
             material.emissive.set(emissive);
-            material.emissiveIntensity = Math.max(0, Number(state.emissiveIntensity) || 1) + glow * 0.18;
+            material.emissiveIntensity = Math.max(0, Number(state.emissiveIntensity) || 1) + glow * 0.12;
           }
         }
         if (material.metalness !== undefined) material.metalness = Math.max(0, Math.min(1, state.metalness));

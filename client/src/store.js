@@ -115,7 +115,7 @@ export const useStore = create((set, get) => ({
   speed: 1,
 
   // ui
-  viewMode: 'camera',
+  viewMode: 'preview',
   previewQuality: 'high',
   keybindings: loadKeybindings(),
   advancedMode: (() => { try { return localStorage.getItem('vidnimator.mode') === 'advanced'; } catch { return false; } })(),

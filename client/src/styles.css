@@ -1274,6 +1274,8 @@ button.chip { font-family: inherit; }
 .unread-badge-dot { position: absolute; top: 1px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px; display: grid; place-items: center; background: var(--amber); color: #1a0e00; font-size: 8px; font-weight: 800; font-family: var(--mono); border: 1px solid #070b10; }
 
 .detail-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 26px; padding: 30px 0 26px; align-items: start; }
+.project-detail-modal .detail-hero { grid-template-columns: 1fr; padding-top: 4px; gap: 16px; }
+.project-detail-modal .modal-body { max-height: 76vh; }
 .detail-preview { position: relative; border: 1px solid var(--line-strong); background: #05080c; box-shadow: var(--shadow), 0 0 50px rgba(34, 211, 238, 0.06); overflow: hidden; animation: riseIn 0.55s ease both; }
 .detail-preview img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
 .detail-play { cursor: pointer; }

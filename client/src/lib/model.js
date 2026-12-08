@@ -56,7 +56,7 @@ export const DEFAULT_CAMERA = {
 };
 
 export const DEFAULT_EFFECTS = {
-  bloom: { enabled: true, strength: 0.22, radius: 0.45, threshold: 0.85 },
+  bloom: { enabled: true, strength: 0.18, radius: 0.45, threshold: 0.85 },
   chromatic: { enabled: false, amount: 0.0015 },
   vignette: { enabled: true, amount: 0.45 },
   grain: { enabled: false, amount: 0.03 },
@@ -111,6 +111,7 @@ export function objectDefaults(type = 'shape') {
     appearance: {
       opacity: 1, color: '#e9f5fb', emissive: '#000000', emissiveIntensity: 1,
       metalness: 0.35, roughness: 0.32, reflectivity: 0.6, glow: 0,
+      glowMode: 'all', glowDir: [0, 1, 0.4], glowSharp: 2.5,
       shadow: true, blendMode: 'normal', side: 'front', unlit: false,
     },
     text: {
@@ -154,7 +155,7 @@ export function objectDefaults(type = 'shape') {
         spread: 0.12, color: '#f5c95c', color2: '#22d3ee', opacity: 0.9,
       },
       glare: {
-        enabled: false, intensity: 0.45, size: 2.4, color: '#ffffff', offset: [0, 0],
+        enabled: false, intensity: 0.35, size: 2.4, color: '#ffffff', offset: [0, 0],
       },
       shake: {
         enabled: false, intensity: 0.12, frequency: 9, rotation: 2.5, decay: 0,
@@ -167,7 +168,7 @@ export function objectDefaults(type = 'shape') {
 export const DEFAULT_PHYSICS = {
   gravity: 4.5, wind: [0, 0, 0], velocity: [0, 0, 0], bounce: 0.55, floorY: 0, damping: 0.08, spin: [0, 0, 0],
 };
-export const DEFAULT_GLARE = { intensity: 0.45, size: 2.4, color: '#ffffff', offset: [0, 0] };
+export const DEFAULT_GLARE = { intensity: 0.35, size: 2.4, color: '#ffffff', offset: [0, 0] };
 export const DEFAULT_SHAKE = { intensity: 0.12, frequency: 9, rotation: 2.5, decay: 0 };
 export const DEFAULT_TAIL = {
   type: 'fairy', length: 1.2, count: 90, size: 0.06, spread: 0.12, color: '#f5c95c', color2: '#22d3ee', opacity: 0.9,

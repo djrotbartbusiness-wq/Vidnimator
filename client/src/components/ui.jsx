@@ -39,11 +39,15 @@ export function NumberInput({ value, onChange, step = 1, min, max, className = '
   );
 }
 
-export function Slider({ value, onChange, min = 0, max = 1, step = 0.01, label, showNumber = true }) {
+export function Slider({ value, onChange, min = 0, max = 1, step = 0.01, label, showNumber = true, percent = false }) {
+  const num = Number(value) || 0;
+  const span = Math.max(1e-9, (Number(max) || 1) - (Number(min) || 0));
+  const display = percent ? Math.round(((num - (Number(min) || 0)) / span) * 100) : num;
+  const fromPercent = (v) => (Number(min) || 0) + (Number(v) / 100) * span;
   return (
     <div className="slider-row">
-      <input type="range" min={min} max={max} step={step} value={Number(value) || 0} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} />
-      {showNumber ? <NumberInput value={Number(value) || 0} step={step} min={min} max={max} onChange={onChange} /> : null}
+      <input type="range" min={min} max={max} step={step} value={num} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} />
+      {showNumber ? <NumberInput value={display} step={percent ? 1 : step} min={percent ? 0 : min} max={percent ? 100 : max} onChange={percent ? fromPercent : onChange} /> : null}
     </div>
   );
 }

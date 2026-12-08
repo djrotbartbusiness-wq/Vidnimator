@@ -7,6 +7,7 @@ import { useStore } from '../store.js';
 import { api } from '../lib/api.js';
 import { Alert, Empty, Spinner } from './ui.jsx';
 import { Avatar, RankBadge, useUnreadMessages } from './RankBadge.jsx';
+import { ProjectDetailModal } from './ProjectDetail.jsx';
 
 const KIND_LABEL = { demo: 'Demo', sample: 'Sample', preset: 'Preset', community: 'Community' };
 const FALLBACK = '/thumbs/bass-pulse.svg';
@@ -239,9 +240,10 @@ export default function Projects() {
     return list;
   }, [cards, kind, category, query, sort, likesState]);
 
+  const [detailId, setDetailId] = useState(null);
   const openProject = (project) => {
-    // Cards open the detail preview first (description, likes, comments).
-    window.location.hash = `#/project/${encodeURIComponent(project.id)}`;
+    // Cards pop up the detail preview first (description, likes, comments).
+    setDetailId(project.id);
   };
 
   const likeProject = async (project) => {
@@ -406,6 +408,20 @@ export default function Projects() {
             ) : null}
 
             <CommunityPosts user={user} setModal={setModal} toast={toast} />
+
+            {detailId ? (
+              <ProjectDetailModal
+                id={detailId}
+                onClose={() => setDetailId(null)}
+                onOpenStudio={async (project) => {
+                  setDetailId(null);
+                  try {
+                    await openServerProject(project.id, { countView: true });
+                    window.location.hash = '#/studio';
+                  } catch (err) { toast(err.message, 'error'); }
+                }}
+              />
+            ) : null}
 
             {data.homepage?.announcement ? <div style={{ marginTop: 18 }}><Alert kind="info">{data.homepage.announcement}</Alert></div> : null}
 

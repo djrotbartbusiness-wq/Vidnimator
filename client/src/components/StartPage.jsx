@@ -8,6 +8,7 @@ import { useStore } from '../store.js';
 import { api } from '../lib/api.js';
 import { Alert, Spinner } from './ui.jsx';
 import { Avatar, useUnreadMessages } from './RankBadge.jsx';
+import { ProjectDetailModal } from './ProjectDetail.jsx';
 
 const FEATURES = [
   { icon: Type, title: 'Real 3D typography', text: 'Extruded, bevelled and outlined text built with Three.js geometry. Gold, chrome, glass, neon, liquid and hologram materials with editable depth.', tag: '3D' },
@@ -84,13 +85,10 @@ export default function StartPage() {
   const goProjects = () => { window.location.hash = '#/projects'; };
   const goStudio = () => { newProject(); window.location.hash = '#/studio'; };
 
-  const openProject = async (project) => {
-    try {
-      await openServerProject(project.id, { countView: true });
-      window.location.hash = '#/studio';
-    } catch (err) {
-      toast(err.message, 'error');
-    }
+  const [detailId, setDetailId] = useState(null);
+  const openProject = (project) => {
+    // Every project first pops up its detail preview (description, likes, comments).
+    setDetailId(project.id);
   };
 
   return (
@@ -102,6 +100,19 @@ export default function StartPage() {
       </div>
 
       <div className="start-inner">
+        {detailId ? (
+          <ProjectDetailModal
+            id={detailId}
+            onClose={() => setDetailId(null)}
+            onOpenStudio={async (project) => {
+              setDetailId(null);
+              try {
+                await openServerProject(project.id, { countView: true });
+                window.location.hash = '#/studio';
+              } catch (err) { toast(err.message, 'error'); }
+            }}
+          />
+        ) : null}
         <nav className="start-nav">
           <a className="start-brand" href="#/">
             <span className="start-mark"><Zap size={13} /></span>

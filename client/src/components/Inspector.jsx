@@ -188,25 +188,47 @@ function AppearancePanel({ obj, id }) {
   const setObjectProp = useStore((s) => s.setObjectProp);
   return (
     <Section title="Appearance">
-      <Row label="Opacity" objectId={id} path="appearance.opacity">
-        <Slider value={obj.appearance.opacity ?? 1} min={0} max={1} step={0.01} onChange={(v) => setObjectProp(id, 'appearance.opacity', v)} />
+      <Row label="Opacity %" objectId={id} path="appearance.opacity">
+        <Slider percent value={obj.appearance.opacity ?? 1} min={0} max={1} step={0.01} onChange={(v) => setObjectProp(id, 'appearance.opacity', v)} />
       </Row>
       <ColorField label="Base color" value={obj.appearance.color} onChange={(v) => setObjectProp(id, 'appearance.color', v)} />
       <ColorField label="Emissive" value={obj.appearance.emissive} onChange={(v) => setObjectProp(id, 'appearance.emissive', v)} />
       <Row label="Emission" objectId={id} path="appearance.emissiveIntensity">
         <Slider value={obj.appearance.emissiveIntensity ?? 0} min={0} max={5} step={0.05} onChange={(v) => setObjectProp(id, 'appearance.emissiveIntensity', v)} />
       </Row>
-      <Row label="Glow" objectId={id} path="appearance.glow">
-        <Slider value={obj.appearance.glow ?? 0} min={0} max={3} step={0.02} onChange={(v) => setObjectProp(id, 'appearance.glow', v)} />
+      <Row label="Glow %" objectId={id} path="appearance.glow" hint="of maximum">
+        <Slider percent value={obj.appearance.glow ?? 0} min={0} max={3} step={0.02} onChange={(v) => setObjectProp(id, 'appearance.glow', v)} />
       </Row>
-      <Row label="Metalness" objectId={id} path="appearance.metalness">
-        <Slider value={obj.appearance.metalness ?? 0} min={0} max={1} step={0.01} onChange={(v) => setObjectProp(id, 'appearance.metalness', v)} />
+      <Select
+        label="Glow direction"
+        value={obj.appearance.glowMode || 'all'}
+        onChange={(v) => setObjectProp(id, 'appearance.glowMode', v, { history: true, label: 'Glow direction' })}
+        options={[
+          { value: 'all', label: 'Everywhere (whole element)' },
+          { value: 'facing', label: 'Facing camera' },
+          { value: 'directional', label: 'Custom direction' },
+        ]}
+      />
+      {(obj.appearance.glowMode || 'all') === 'directional' ? (
+        <Row label="Glow direction vector" hint="world direction">
+          <Vec3 value={obj.appearance.glowDir || [0, 1, 0.4]} step={0.1} onChange={(v) => setObjectProp(id, 'appearance.glowDir', v)} />
+        </Row>
+      ) : null}
+      {(obj.appearance.glowMode || 'all') !== 'all' ? (
+        <Row label="Glow falloff" hint="higher = tighter beam">
+          <Slider value={obj.appearance.glowSharp ?? 2.5} min={1} max={8} step={0.1} onChange={(v) => setObjectProp(id, 'appearance.glowSharp', v)} />
+        </Row>
+      ) : (
+        <div className="tiny dim">Everywhere glows the whole surface. Facing camera or a custom direction glows only the faces pointing that way.</div>
+      )}
+      <Row label="Metalness %" objectId={id} path="appearance.metalness">
+        <Slider percent value={obj.appearance.metalness ?? 0} min={0} max={1} step={0.01} onChange={(v) => setObjectProp(id, 'appearance.metalness', v)} />
       </Row>
-      <Row label="Roughness" objectId={id} path="appearance.roughness">
-        <Slider value={obj.appearance.roughness ?? 0} min={0} max={1} step={0.01} onChange={(v) => setObjectProp(id, 'appearance.roughness', v)} />
+      <Row label="Roughness %" objectId={id} path="appearance.roughness">
+        <Slider percent value={obj.appearance.roughness ?? 0} min={0} max={1} step={0.01} onChange={(v) => setObjectProp(id, 'appearance.roughness', v)} />
       </Row>
-      <Row label="Reflections" objectId={id} path="appearance.reflectivity" hint="env light on textures">
-        <Slider value={obj.appearance.reflectivity ?? 0.6} min={0} max={2} step={0.02} onChange={(v) => setObjectProp(id, 'appearance.reflectivity', v)} />
+      <Row label="Reflections %" objectId={id} path="appearance.reflectivity" hint="env light on textures">
+        <Slider percent value={obj.appearance.reflectivity ?? 0.6} min={0} max={2} step={0.02} onChange={(v) => setObjectProp(id, 'appearance.reflectivity', v)} />
       </Row>
       <div className="insp-grid2">
         <Select label="Blend" value={obj.appearance.blendMode || 'normal'} onChange={(v) => setObjectProp(id, 'appearance.blendMode', v)} options={['normal', 'additive', 'multiply']} />
@@ -839,8 +861,8 @@ function EffectsPanel() {
           <Section key={field} title={field === 'dof' ? 'Depth of Field' : field === 'motionBlur' ? 'Motion Blur' : field === 'lensFlare' ? 'Lens Flare' : field[0].toUpperCase() + field.slice(1)} defaultOpen={!!current.enabled} actions={<Aperture size={10} />}>
             <Toggle label="Enabled" checked={!!current.enabled} onChange={(v) => (v ? applyEffect(field) : set(field, { enabled: false }, true))} />
             {controls.map(([key, label, min, max, step]) => (
-              <Row key={key} label={label}>
-                <Slider value={current[key]} min={min} max={max} step={step} onChange={(v) => set(field, { [key]: v })} />
+              <Row key={key} label={max <= 1 ? `${label} %` : label}>
+                <Slider percent={max <= 1} value={current[key]} min={min} max={max} step={step} onChange={(v) => set(field, { [key]: v })} />
               </Row>
             ))}
             {field === 'lensFlare' ? (
