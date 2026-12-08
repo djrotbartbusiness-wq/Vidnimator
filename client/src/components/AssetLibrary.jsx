@@ -185,7 +185,7 @@ export default function AssetLibrary() {
           />
           {assetSearch ? <button type="button" className="iconbtn sm" onClick={() => setUI({ assetSearch: '' })}><X /></button> : null}
         </div>
-        <div className="tabs" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: 4 }}>
+        <div className="tabs asset-tabs" style={{ flexWrap: 'wrap', rowGap: 4, paddingBottom: 4 }}>
           {visibleTabs.map((tab) => {
             const Icon = TAB_ICON[tab.id] || Layers3;
             return (

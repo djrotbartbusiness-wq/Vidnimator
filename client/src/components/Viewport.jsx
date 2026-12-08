@@ -352,6 +352,9 @@ export default function Viewport() {
           style={{
             width: rect.width || 320,
             height: rect.height || 180,
+            maxWidth: '100%',
+            maxHeight: '100%',
+            flex: 'none',
             position: 'relative',
             background: '#03060a',
             boxShadow: '0 30px 90px rgba(0,0,0,0.55), 0 0 0 1px rgba(120, 160, 180, 0.16)',
