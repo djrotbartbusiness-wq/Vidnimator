@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  CloudUpload, Download, FolderOpen, Home, Lock, MessageSquare, Redo2, Save, Settings, Sparkles, Undo2, Upload, Wand2, Zap,
+  CloudUpload, Download, FilePlus2, FolderOpen, Home, LayoutTemplate, Lock, MessageSquare, Redo2, Save, Settings, Undo2, Upload, Wand2, Zap,
 } from 'lucide-react';
 import { useStore } from '../store.js';
 import { NumberInput, Select } from './ui.jsx';
@@ -56,8 +56,9 @@ export default function TopBar() {
       </div>
 
       <div className="row" style={{ gap: 3 }}>
-        <button type="button" className="btn icon" title="New project" onClick={() => { if (!dirty || window.confirm('Discard unsaved changes and start a new project?')) newProject(); }}><Home size={13} /></button>
-        <button type="button" className="btn icon" title="New blank scene" onClick={() => { if (!dirty || window.confirm('Discard unsaved changes and start a new project?')) newProject(); }}><Sparkles size={13} /></button>
+        <button type="button" className="btn icon" title="Home — start page" onClick={() => { window.location.hash = '#/'; }}><Home size={13} /></button>
+        <button type="button" className="btn icon" title="New project (Ctrl+N)" onClick={() => { if (!dirty || window.confirm('Discard unsaved changes and start a new project?')) newProject(); }}><FilePlus2 size={13} /></button>
+        <button type="button" className="btn sm" title="Templates — browse the PROJECTS library" onClick={() => { window.location.hash = '#/projects'; }}><LayoutTemplate />Templates</button>
         <button type="button" className="btn sm" title="Open project (Ctrl+O)" onClick={() => setModal('open', true)}><FolderOpen />Open</button>
         <button type="button" className="btn sm" title="Save locally (Ctrl+S)" onClick={() => saveProject()}><Save />Save</button>
         <button type="button" className="btn icon" title="Undo (Ctrl+Z)" disabled={!undoStack.length} onClick={undo}><Undo2 size={13} /></button>

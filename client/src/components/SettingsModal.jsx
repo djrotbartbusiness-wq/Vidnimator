@@ -201,7 +201,7 @@ export default function SettingsModal() {
           </div>
           <div className="row">
             <button type="button" className="btn" onClick={() => { saveAsTemplate(template.name || project.name, template.category); }}><Camera />Save current scene to Templates</button>
-            <span className="tiny dim">Templates appear in the Templates asset tab for future projects.</span>
+            <span className="tiny dim">Saved templates are listed on the PROJECTS page (Templates button in the top bar).</span>
           </div>
         </div>
       ) : null}

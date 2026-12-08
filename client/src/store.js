@@ -94,6 +94,18 @@ function blankScene(name = 'Untitled Motion') {
 let toastTimer = null;
 let openingTimer = null;
 
+const AI_ELEMENTS_KEY = 'vidnimator.aiElements.v1';
+function loadAiElements() {
+  try {
+    const raw = localStorage.getItem(AI_ELEMENTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
+}
+function persistAiElements(list) {
+  try { localStorage.setItem(AI_ELEMENTS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+}
+
 export const useStore = create((set, get) => ({
   // project
   project: blankScene('Untitled Motion'),
@@ -126,7 +138,7 @@ export const useStore = create((set, get) => ({
   gizmo: 'translate',
   autoKey: false,
   leftTab: 'assets',
-  assetTab: 'templates',
+  assetTab: 'stock',
   assetSearch: '',
   inspectorTab: 'object',
   timelineZoom: 1,
@@ -146,6 +158,7 @@ export const useStore = create((set, get) => ({
   recent: [],
   assets: [],
   customTemplates: [],
+  aiElements: loadAiElements(),
   analysis: null,
   analysisLoading: false,
   analysisError: null,
@@ -184,15 +197,18 @@ export const useStore = create((set, get) => ({
   async login(username, password) {
     const data = await api.post('/api/auth/login', { username, password });
     set({ user: data.user });
+    try { localStorage.setItem('vidnimator.userHint', JSON.stringify({ username: data.user.username, displayName: data.user.displayName })); } catch { /* ignore */ }
     return data.user;
   },
   async register(username, password, displayName) {
     const data = await api.post('/api/auth/register', { username, password, displayName });
     set({ user: data.user });
+    try { localStorage.setItem('vidnimator.userHint', JSON.stringify({ username: data.user.username, displayName: data.user.displayName })); } catch { /* ignore */ }
     return data.user;
   },
   async logout() {
     await api.post('/api/auth/logout', {});
+    try { localStorage.removeItem('vidnimator.userHint'); } catch { /* ignore */ }
     set({ user: null, adminDashboard: false });
     get().toast('Signed out.', 'info');
   },
@@ -315,9 +331,25 @@ export const useStore = create((set, get) => ({
     const obj = next.objects.find((o) => o.id === id);
     if (!obj) return;
     setPath(obj, path, value);
-    if (useAutoKey && isAnimatable(obj.type, path)) {
+    // Instant accuracy: when this path is already animated, the track (not
+    // the base value) drives the render at the playhead — so also write the
+    // value into the key at the current time, otherwise slider edits appear
+    // to do nothing until something rebuilds the layer.
+    const upsertAtPlayhead = (trackPath, trackValue) => {
+      if (typeof trackValue !== 'number' || !Number.isFinite(trackValue)) return;
+      const track = obj.tracks?.[trackPath];
+      if (Array.isArray(track) && track.length) {
+        obj.tracks[trackPath] = upsertKeyframe(track, time, trackValue, 'easeInOut');
+      }
+    };
+    if (useAutoKey && isAnimatable(obj.type, path) && typeof value === 'number') {
       obj.tracks = obj.tracks || {};
       obj.tracks[path] = upsertKeyframe(obj.tracks[path], time, Number(value), 'easeInOut');
+    } else {
+      upsertAtPlayhead(path, value);
+      if (Array.isArray(value) && path.startsWith('transform.')) {
+        value.forEach((axisValue, i) => upsertAtPlayhead(`${path}.${'xyz'[i]}`, Number(axisValue)));
+      }
     }
     set({ project: next, dirty: true });
   },
@@ -352,6 +384,51 @@ export const useStore = create((set, get) => ({
     const next = cloneProject(get().project);
     next.objects.push(object);
     set({ project: next, dirty: true, ...(select ? { selectedId: object.id, selectedIds: [object.id] } : {}) });
+  },
+  addObjectsData(objects, { selectId = null, history = true, label = 'Add element' } = {}) {
+    if (!Array.isArray(objects) || !objects.length) return null;
+    if (history) get().pushHistory(label);
+    const next = cloneProject(get().project);
+    const copies = clone(objects);
+    for (const obj of copies) {
+      obj.name = get().uniqueName(next, obj.name || 'Element');
+      next.objects.push(obj);
+    }
+    const targetId = selectId || copies[0].id;
+    set({ project: next, dirty: true, selectedId: targetId, selectedIds: [targetId] });
+    return copies[0];
+  },
+  saveAiElement(entry) {
+    const user = get().user;
+    const saved = {
+      id: `ai_${Date.now().toString(36)}${Math.random().toString(16).slice(2, 6)}`,
+      userId: user?.id || null,
+      username: user?.username || null,
+      name: entry.name || 'AI Element',
+      prompt: entry.prompt || '',
+      createdAt: new Date().toISOString(),
+      objects: clone(entry.objects || []),
+    };
+    const next = [saved, ...get().aiElements].slice(0, 60);
+    persistAiElements(next);
+    set({ aiElements: next });
+    return saved;
+  },
+  deleteAiElement(id) {
+    const next = get().aiElements.filter((e) => e.id !== id);
+    persistAiElements(next);
+    set({ aiElements: next });
+  },
+  insertAiElement(id) {
+    const entry = get().aiElements.find((e) => e.id === id);
+    if (!entry?.objects?.length) return null;
+    const copies = clone(entry.objects);
+    const idMap = new Map(copies.map((o) => [o.id, uid(o.type || 'obj')]));
+    for (const obj of copies) {
+      obj.id = idMap.get(obj.id);
+      if (obj.parentId) obj.parentId = idMap.get(obj.parentId) || null;
+    }
+    return get().addObjectsData(copies, { label: `Add ${entry.name}` });
   },
   deleteSelected() {
     const { selectedIds, selectedId } = get();
@@ -1119,7 +1196,7 @@ export const useStore = create((set, get) => ({
     }
 
     get().openProjectData(project, { dirty: true });
-    get().set({ analysis: null });
+    set({ analysis: null });
     if (project.audio) get().refreshAnalysis();
     get().setModal('ai', false);
     get().toast(`AI scene generated${plan.source?.startsWith('local') ? ' with the built-in planner' : ' with ' + (get().ai?.model || 'AI')}.`, 'success');

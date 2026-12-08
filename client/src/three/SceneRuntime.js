@@ -547,43 +547,40 @@ export class SceneRuntime {
   // Node creation
   // -------------------------------------------------------------------------
   signature(obj) {
+    // Only build/program-affecting fields belong here. Live fields (color,
+    // emissive, metalness, roughness, reflectivity, glow amount, glow
+    // direction/falloff, opacity) are applied every frame in sync() so
+    // slider edits show instantly without rebuilding geometry.
+    const a = obj.appearance || {};
+    const t = obj.material?.texture || {};
+    const textSig = obj.text ? { ...obj.text } : null;
+    if (textSig) {
+      delete textSig.reveal; delete textSig.splitProgress;
+      if (obj.type === 'text2d') delete textSig.size; // 2D size is applied live via mesh scale
+    }
     return JSON.stringify({
       type: obj.type,
-      content: obj.text?.content,
-      font: obj.text?.font,
-      extrude: obj.text?.extrude,
-      bevel: obj.text?.bevel,
-      bevelSize: obj.text?.bevelSize,
-      letterSpacing: obj.text?.letterSpacing,
-      splitMode: obj.text?.splitMode,
-      outline: obj.text?.outline,
-      gradient: obj.text?.gradient,
-      weight: obj.text?.weight,
-      align: obj.text?.align,
-      src: obj.image?.src,
-      imageFit: obj.image?.fit,
-      imageCrop: obj.image?.crop ? JSON.stringify(obj.image.crop) : null,
-      glare: obj.fx?.glare?.enabled ? obj.fx.glare.type || 'halo' : null,
-      video: obj.video?.src,
-      model: obj.model?.src,
-      shape: obj.shape?.kind,
-      wireframe: obj.shape?.wireframe,
-      preset: obj.particles?.preset,
-      count: obj.particles?.count,
-      area: obj.particles?.area,
-      blend: obj.particles?.blend,
-      texture: obj.material?.texture?.src,
-      normal: obj.material?.texture?.normalMap,
-      bump: obj.material?.texture?.bumpMap,
-      outlineColor: obj.text?.outlineColor,
-      preset: obj.material?.preset,
-      shader: obj.appearance?.shader,
-      glowMode: obj.appearance?.glowMode && obj.appearance.glowMode !== 'all' ? obj.appearance.glowMode : null,
-      glowDir: obj.appearance?.glowDir ? JSON.stringify(obj.appearance.glowDir) : null,
-      glowSharp: obj.appearance?.glowSharp,
-      tail: obj.fx?.tail?.enabled ? {
-        type: obj.fx.tail.type, count: obj.fx.tail.count,
-      } : null,
+      text: textSig,
+      text2dGlow: obj.type === 'text2d' ? { glow: a.glow, emissive: a.emissive, color: a.color } : null,
+      image: obj.image || null,
+      video: obj.video ? { src: obj.video.src, loop: obj.video.loop, muted: obj.video.muted } : null,
+      shape: obj.shape || null,
+      model: obj.model?.src || null,
+      particles: obj.particles || null,
+      light: obj.light || null,
+      materialPreset: obj.material?.preset || null,
+      texture: {
+        src: t.src || null, normalMap: t.normalMap || null, bumpMap: t.bumpMap || null,
+        repeat: t.repeat || null, offset: t.offset || null, rotation: t.rotation || 0,
+        wrapS: t.wrapS || null, wrapT: t.wrapT || null, filtering: t.filtering || null, bumpScale: t.bumpScale ?? null,
+      },
+      buildAppearance: {
+        blendMode: a.blendMode || 'normal', side: a.side || 'front', unlit: Boolean(a.unlit),
+        shader: a.shader || null,
+        glowMode: a.glowMode && a.glowMode !== 'all' ? a.glowMode : null,
+      },
+      tail: obj.fx?.tail?.enabled ? { type: obj.fx.tail.type, count: obj.fx.tail.count } : null,
+      glare: obj.fx?.glare?.enabled ? 'halo' : null,
     });
   }
 
@@ -624,7 +621,8 @@ export class SceneRuntime {
       depthWrite: a.blendMode === 'additive' ? false : true,
       blending: a.blendMode === 'additive' ? THREE.AdditiveBlending : THREE.NormalBlending,
     };
-    if (unlit || a.unlit) return new THREE.MeshBasicMaterial(common);
+    const wantsGlowShader = a.glowMode && a.glowMode !== 'all';
+    if ((unlit || a.unlit) && !wantsGlowShader) return new THREE.MeshBasicMaterial(common);
     const mat = new THREE.MeshStandardMaterial({
       ...common,
       metalness: Math.max(0, Math.min(1, a.metalness ?? 0.35)),
@@ -798,10 +796,9 @@ export class SceneRuntime {
         mesh.receiveShadow = true;
         if (Number(text.reveal) < 0.999) {
           const w = geometry.userData.width || size * content.length * 0.6;
-          mesh.material = mat.clone();
-          mat.dispose();
-          mesh.material.clippingPlanes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), -w / 2 + w * Math.max(0, Math.min(1, Number(text.reveal))))];
-          node.materials[0] = mesh.material;
+          // Reuse the same material (cloning would drop shader injections).
+          mat.clippingPlanes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), -w / 2 + w * Math.max(0, Math.min(1, Number(text.reveal))))];
+          mat.needsUpdate = true;
         }
         node.width = geometry.userData.width;
         this.addOutline(mesh, geometry, obj);
@@ -856,7 +853,8 @@ export class SceneRuntime {
     let width = 0;
     for (const ch of chars) width += ctx.measureText(ch).width + letterSpacing;
     width = Math.max(fontPx, width - letterSpacing);
-    const padding = Math.round(fontPx * 0.32);
+    const glowAmt = Math.max(0, Number(obj.appearance?.glow) || 0);
+    const padding = Math.round(fontPx * 0.32) + Math.round(glowAmt * fontPx * 0.16);
     canvas.width = Math.ceil(width + padding * 2);
     canvas.height = Math.ceil(fontPx * 1.6);
     const c2 = canvas.getContext('2d');
@@ -877,6 +875,15 @@ export class SceneRuntime {
       c2.strokeText(content, padding, canvas.height / 2);
     }
     c2.fillStyle = fillStyle;
+    if (glowAmt > 0.01) {
+      const glowColor = obj.appearance?.emissive && obj.appearance.emissive !== '#000000'
+        ? obj.appearance.emissive
+        : (obj.appearance?.color || '#ffffff');
+      c2.shadowColor = glowColor;
+      c2.shadowBlur = glowAmt * fontPx * 0.22;
+      c2.shadowOffsetX = 0;
+      c2.shadowOffsetY = 0;
+    }
     if (letterSpacing > 0.5) {
       let x = padding;
       for (const ch of chars) {
@@ -1478,6 +1485,9 @@ export class SceneRuntime {
         (desiredParent || this.scene).add(node.root);
         node.parentId = obj.parentId || 'ROOT';
       }
+      // Always track the latest object data so live settings (appearance,
+      // fx, text) read current values instead of the build-time snapshot.
+      node.obj = obj;
       const state = computeObjectState(obj, time, analysis);
       node.root.position.set(state.position[0], state.position[1], state.position[2]);
       node.root.rotation.set(deg(state.rotation[0]), deg(state.rotation[1]), deg(state.rotation[2]));
@@ -1511,7 +1521,27 @@ export class SceneRuntime {
       // Appearance
       for (const material of node.materials || []) {
         if (material.isShaderMaterial) continue;
-        if (material.color && node.obj.type !== 'text2d') material.color.set(obj.appearance?.color || '#dce8f2');
+        const glowNow = Number(state.glow) || 0;
+        if (material.color) {
+          if (node.obj.type === 'text2d') {
+            material.color.set(obj.appearance?.color || '#ffffff').multiplyScalar(1 + Math.min(2, glowNow) * 0.35);
+          } else {
+            material.color.set(obj.appearance?.color || '#dce8f2');
+            if (material.isMeshBasicMaterial) material.color.multiplyScalar(1 + glowNow * 0.3);
+          }
+        }
+        // Blend mode + side update live without a rebuild.
+        const desiredBlending = obj.appearance?.blendMode === 'additive' ? THREE.AdditiveBlending : THREE.NormalBlending;
+        if (material.blending !== desiredBlending) {
+          material.blending = desiredBlending;
+          material.depthWrite = desiredBlending !== THREE.AdditiveBlending;
+          material.needsUpdate = true;
+        }
+        const desiredSide = obj.appearance?.side === 'double' ? THREE.DoubleSide : obj.appearance?.side === 'back' ? THREE.BackSide : THREE.FrontSide;
+        if (material.side !== desiredSide) {
+          material.side = desiredSide;
+          material.needsUpdate = true;
+        }
         if (material.userData?.glowUniforms) {
           const gu = material.userData.glowUniforms;
           const glowAmt = Number(state.glow) || 0;

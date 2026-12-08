@@ -356,6 +356,12 @@ export const BUILTIN_MEDIA = [
   { id: 'grid', name: 'Cyber Grid', src: '/media/grid-bg.svg', type: 'image' },
   { id: 'city', name: 'Night City', src: '/media/city-bg.svg', type: 'image' },
   { id: 'metal', name: 'Brushed Metal Map', src: '/media/brushed-metal.svg', type: 'image' },
+  { id: 'tex-water', name: 'Water Texture', src: '/media/tex/water.png', type: 'image' },
+  { id: 'tex-land', name: 'Land Texture', src: '/media/tex/land.png', type: 'image' },
+  { id: 'tex-rock', name: 'Rock Texture', src: '/media/tex/rock.png', type: 'image' },
+  { id: 'tex-marble', name: 'Marble Texture', src: '/media/tex/marble.png', type: 'image' },
+  { id: 'tex-lava', name: 'Lava Texture', src: '/media/tex/lava.png', type: 'image' },
+  { id: 'tex-metal', name: 'Metal Texture', src: '/media/tex/metal.png', type: 'image' },
 ];
 
 export const BUILTIN_AUDIO = [
@@ -408,7 +414,7 @@ export const TEMPLATES = [
 ];
 
 export const ASSET_TABS = [
-  { id: 'templates', label: 'Templates' },
+  { id: 'stock', label: 'Stock' },
   { id: 'text', label: 'Text' },
   { id: 'shapes', label: 'Shapes' },
   { id: 'objects', label: '3D Objects' },
@@ -421,6 +427,320 @@ export const ASSET_TABS = [
   { id: 'particles', label: 'Particles' },
   { id: 'presets', label: 'Presets' },
 ];
+
+// ---------------------------------------------------------------------------
+// Stock elements & 2D models: ready-made, fully editable object groups.
+// Builders return fresh objects (new ids) on every call.
+// ---------------------------------------------------------------------------
+function stockGroup(name) {
+  return createObject('group', { name, transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] } });
+}
+function stockShape(name, parentId, kind, transform, appearance = {}, extra = {}) {
+  const obj = createObject('shape', { name, parentId, shape: { kind, ...(extra.shape || {}) }, transform, appearance, ...(extra.fx ? { fx: extra.fx } : {}) });
+  return extra.material ? applyMaterial(obj, extra.material) : obj;
+}
+function stockText(name, parentId, content, transform, appearance = {}, text = {}) {
+  const obj = createTextObject('text2d', { name, content, transform, appearance, text });
+  obj.parentId = parentId;
+  return obj;
+}
+function stockParticles(preset, parentId, position, overrides = {}) {
+  const obj = createParticleSystem(preset, { position, particles: overrides });
+  obj.parentId = parentId;
+  return obj;
+}
+function stockLight(type, parentId, position, color, intensity) {
+  const obj = createLight(type, { name: `${type} light`, color, intensity, position });
+  obj.parentId = parentId;
+  return obj;
+}
+
+export const STOCK_PRESETS = [
+  {
+    id: 'speakers', label: 'DJ Speakers', category: 'DJ & Party', icon: 'speaker', keywords: ['speaker', 'dj', 'subwoofer', 'sound'],
+    build() {
+      const g = stockGroup('DJ Speakers');
+      const cab = stockShape('Speaker Cabinet', g.id, 'cube', { position: [0, 1.05, 0], scale: [1.2, 2.1, 0.9] }, { color: '#0b0f14', metalness: 0.5, roughness: 0.5 });
+      const woofer = stockShape('Woofer', g.id, 'cylinder', { position: [0, 0.75, 0.48], rotation: [Math.PI / 2, 0, 0], scale: [0.62, 0.3, 0.62] }, { color: '#05080b', emissive: '#22d3ee', emissiveIntensity: 0.8, glow: 0.5 });
+      const tweeter = stockShape('Tweeter', g.id, 'cylinder', { position: [0, 1.62, 0.48], rotation: [Math.PI / 2, 0, 0], scale: [0.4, 0.24, 0.4] }, { color: '#05080b', emissive: '#f5a524', emissiveIntensity: 0.8, glow: 0.5 });
+      const ring = stockShape('Neon Ring', g.id, 'torus', { position: [0, 0.75, 0.55], scale: [0.72, 0.72, 0.4] }, { color: '#051015', emissive: '#22d3ee', emissiveIntensity: 1.6, glow: 0.8 }, { material: 'neon' });
+      return [g, cab, woofer, tweeter, ring];
+    },
+  },
+  {
+    id: 'disco-ball', label: 'Disco Ball', category: 'DJ & Party', icon: 'sparkles', keywords: ['disco', 'ball', 'mirror', 'party'],
+    build() {
+      const g = stockGroup('Disco Ball');
+      const ball = applyMaterial(stockShape('Mirror Ball', g.id, 'sphere', { position: [0, 2.1, 0], scale: [1.35, 1.35, 1.35] }, { color: '#d9ecff', metalness: 1, roughness: 0.08, reflectivity: 1.6 }), 'chrome');
+      const cap = stockShape('Ball Cap', g.id, 'cylinder', { position: [0, 3.05, 0], scale: [0.3, 0.5, 0.3] }, { color: '#9faab4', metalness: 1, roughness: 0.3 });
+      const sparkles = stockParticles('sparks', g.id, [0, 2.1, 0], { count: 500, size: 0.03 });
+      const light = stockLight('point', g.id, [0, 2.1, 1.4], '#cfe8ff', 70);
+      ball.tracks['transform.rotation.y'] = [{ t: 0, v: 0, ease: 'linear' }, { t: 10, v: Math.PI * 2, ease: 'linear' }];
+      return [g, ball, cap, sparkles, light];
+    },
+  },
+  {
+    id: 'dj-deck', label: 'DJ Deck', category: 'DJ & Party', icon: 'disc', keywords: ['dj', 'deck', 'turntable', 'mixer', 'vinyl'],
+    build() {
+      const g = stockGroup('DJ Deck');
+      const body = stockShape('Deck Body', g.id, 'cube', { position: [0, 0.95, 0], scale: [2.7, 0.32, 1.25] }, { color: '#10161d', metalness: 0.7, roughness: 0.35 });
+      const platterL = stockShape('Left Platter', g.id, 'cylinder', { position: [-0.72, 1.16, 0], scale: [0.58, 0.09, 0.58] }, { color: '#05080b', emissive: '#22d3ee', emissiveIntensity: 0.5, glow: 0.4 });
+      const platterR = stockShape('Right Platter', g.id, 'cylinder', { position: [0.72, 1.16, 0], scale: [0.58, 0.09, 0.58] }, { color: '#05080b', emissive: '#ff5ce1', emissiveIntensity: 0.5, glow: 0.4 });
+      const mixer = stockShape('Mixer', g.id, 'cube', { position: [0, 1.14, 0], scale: [0.42, 0.07, 0.9] }, { color: '#1c2632', metalness: 0.8, roughness: 0.3 });
+      const fader = stockShape('Crossfader', g.id, 'cube', { position: [0, 1.2, 0.25], scale: [0.3, 0.05, 0.08] }, { color: '#f7c96b', emissive: '#f5a524', emissiveIntensity: 0.8, glow: 0.5 });
+      platterL.tracks['transform.rotation.y'] = [{ t: 0, v: 0, ease: 'linear' }, { t: 6, v: Math.PI * 4, ease: 'linear' }];
+      platterR.tracks['transform.rotation.y'] = [{ t: 0, v: 0, ease: 'linear' }, { t: 6, v: -Math.PI * 4, ease: 'linear' }];
+      return [g, body, platterL, platterR, mixer, fader];
+    },
+  },
+  {
+    id: 'fire', label: 'Fire Element', category: 'Nature & FX', icon: 'flame', keywords: ['fire', 'flame', 'burn', 'inferno'],
+    build() {
+      const g = stockGroup('Fire Element');
+      const outer = applyMaterial(stockShape('Flame Outer', g.id, 'cone', { position: [0, 1.5, 0], scale: [1, 1.8, 1] }, { color: '#ffffff', metalness: 0.05, roughness: 0.5, emissive: '#ff4400', emissiveIntensity: 0.9, glow: 0.8, shader: 'lava' }), 'lava-shader');
+      const inner = stockShape('Flame Inner', g.id, 'cone', { position: [0, 1.35, 0.15], scale: [0.55, 1.15, 0.55] }, { color: '#fff3c4', emissive: '#ffc24a', emissiveIntensity: 1.6, glow: 0.9 });
+      const embers = stockParticles('fire', g.id, [0, 1.2, 0], { count: 700 });
+      const light = stockLight('point', g.id, [0, 1.8, 1.1], '#ff8a3d', 110);
+      outer.fx.shake = { enabled: true, intensity: 0.05, frequency: 7, rotation: 1.6, decay: 0 };
+      return [g, outer, inner, embers, light];
+    },
+  },
+  {
+    id: 'tree', label: 'Tree', category: 'Nature & FX', icon: 'tree', keywords: ['tree', 'nature', 'plant', 'forest'],
+    build() {
+      const g = stockGroup('Tree');
+      const trunk = stockShape('Trunk', g.id, 'cylinder', { position: [0, 0.85, 0], scale: [0.26, 1.7, 0.26] }, { color: '#5a3d24', metalness: 0, roughness: 0.95 });
+      const canopy = applyMaterial(stockShape('Canopy', g.id, 'icosa', { position: [0, 2.35, 0], scale: [1.35, 1.35, 1.35] }, { color: '#ffffff', roughness: 0.9 }), 'tex-land');
+      const canopy2 = stockShape('Canopy Top', g.id, 'sphere', { position: [0.55, 2.9, 0.15], scale: [0.8, 0.8, 0.8] }, { color: '#3f7a34', roughness: 0.9 });
+      const apples = [];
+      [[0.7, 2.5, 0.5], [-0.6, 2.2, 0.45], [0.1, 3.1, 0.55]].forEach(([x, y, z], i) => {
+        apples.push(stockShape(`Apple ${i + 1}`, g.id, 'sphere', { position: [x, y, z], scale: [0.14, 0.14, 0.14] }, { color: '#e11d48', metalness: 0.2, roughness: 0.35, emissive: '#7f1d1d', emissiveIntensity: 0.3 }));
+      });
+      return [g, trunk, canopy, canopy2, ...apples];
+    },
+  },
+  {
+    id: 'ball', label: 'Party Ball', category: 'DJ & Party', icon: 'ball', keywords: ['ball', 'beach', 'party ball'],
+    build() {
+      const g = stockGroup('Party Ball');
+      const ball = stockShape('Ball', g.id, 'sphere', { position: [0, 1.25, 0], scale: [1.3, 1.3, 1.3] }, { color: '#ff4f9a', metalness: 0.15, roughness: 0.3, emissive: '#3a0018', emissiveIntensity: 0.15 }, { material: 'plastic' });
+      const stripe = stockShape('Ball Stripe', g.id, 'torus', { position: [0, 1.25, 0], rotation: [Math.PI / 2.4, 0, 0.4], scale: [1.32, 1.32, 0.5] }, { color: '#ffffff', metalness: 0.1, roughness: 0.35 });
+      ball.tracks['transform.rotation.y'] = [{ t: 0, v: 0, ease: 'linear' }, { t: 8, v: Math.PI * 2, ease: 'linear' }];
+      return [g, ball, stripe];
+    },
+  },
+  {
+    id: 'asteroid', label: 'Asteroid', category: 'Nature & FX', icon: 'asteroid', keywords: ['asteroid', 'meteor', 'rock', 'space'],
+    build() {
+      const g = stockGroup('Asteroid');
+      const rock = applyMaterial(stockShape('Asteroid Rock', g.id, 'icosa', { position: [0, 2.1, 0], scale: [1.15, 1.15, 1.15] }, { color: '#ffffff', roughness: 0.95 }, { fx: { tail: { enabled: true, type: 'asteroid', length: 1.5, count: 110, size: 0.07, spread: 0.1, color: '#ffb347', color2: '#8f8c87', opacity: 0.95 } } }), 'tex-rock');
+      rock.tracks['transform.rotation.y'] = [{ t: 0, v: 0, ease: 'linear' }, { t: 10, v: Math.PI * 2, ease: 'linear' }];
+      rock.tracks['transform.rotation.z'] = [{ t: 0, v: 0, ease: 'linear' }, { t: 10, v: -Math.PI, ease: 'linear' }];
+      const embers = stockParticles('sparks', g.id, [0, 2.1, 0], { count: 400, color: '#ffb347', color2: '#ff6a00' });
+      return [g, rock, embers];
+    },
+  },
+  {
+    id: 'rocket', label: 'Rocket', category: 'Objects', icon: 'rocket', keywords: ['rocket', 'ship', 'space', 'launch'],
+    build() {
+      const g = stockGroup('Rocket');
+      const body = stockShape('Rocket Body', g.id, 'capsule', { position: [0, 2, 0], scale: [0.85, 1.5, 0.85] }, { color: '#e8f2f8', metalness: 0.6, roughness: 0.28, reflectivity: 1.1 });
+      const nose = stockShape('Rocket Nose', g.id, 'cone', { position: [0, 3.45, 0], scale: [0.85, 1.1, 0.85] }, { color: '#e11d48', metalness: 0.4, roughness: 0.4 });
+      const window_ = stockShape('Rocket Window', g.id, 'sphere', { position: [0, 2.45, 0.52], scale: [0.32, 0.32, 0.2] }, { color: '#051015', emissive: '#22d3ee', emissiveIntensity: 1.2, glow: 0.7 }, { material: 'neon' });
+      const flame = stockShape('Rocket Flame', g.id, 'cone', { position: [0, 0.85, 0], rotation: [Math.PI, 0, 0], scale: [0.55, 1.1, 0.55] }, { color: '#1b0704', emissive: '#ff6a00', emissiveIntensity: 2, glow: 1 });
+      const finL = stockShape('Fin Left', g.id, 'cube', { position: [-0.62, 1.15, 0], rotation: [0, 0, 0.5], scale: [0.14, 0.9, 0.5] }, { color: '#e11d48', metalness: 0.4, roughness: 0.45 });
+      const finR = stockShape('Fin Right', g.id, 'cube', { position: [0.62, 1.15, 0], rotation: [0, 0, -0.5], scale: [0.14, 0.9, 0.5] }, { color: '#e11d48', metalness: 0.4, roughness: 0.45 });
+      const smoke = stockParticles('smoke', g.id, [0, 0.6, 0], { count: 260 });
+      body.fx.tail = { enabled: true, type: 'smoke', length: 1.4, count: 70, size: 0.14, spread: 0.14, color: '#cbd5e1', color2: '#475569', opacity: 0.7 };
+      return [g, body, nose, window_, flame, finL, finR, smoke];
+    },
+  },
+  {
+    id: 'crown', label: 'Gold Crown', category: 'Objects', icon: 'crown', keywords: ['crown', 'king', 'queen', 'royal', 'gold'],
+    build() {
+      const g = stockGroup('Gold Crown');
+      const band = applyMaterial(stockShape('Crown Band', g.id, 'cylinder', { position: [0, 1.7, 0], scale: [1.05, 0.45, 1.05] }, { color: '#f7c96b', metalness: 1, roughness: 0.18, glow: 0.4 }), 'gold');
+      const spikes = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        spikes.push(stockShape(`Crown Spike ${i + 1}`, g.id, 'cone', { position: [Math.cos(a) * 0.85, 2.2, Math.sin(a) * 0.85], scale: [0.28, 0.7, 0.28] }, { color: '#f7c96b', metalness: 1, roughness: 0.2, glow: 0.3 }));
+      }
+      const jewel = stockShape('Crown Jewel', g.id, 'sphere', { position: [0, 1.7, 1.02], scale: [0.24, 0.24, 0.18] }, { color: '#051015', emissive: '#22d3ee', emissiveIntensity: 1.6, glow: 0.9 }, { material: 'neon' });
+      band.tracks['transform.rotation.y'] = [{ t: 0, v: 0, ease: 'linear' }, { t: 10, v: Math.PI * 2, ease: 'linear' }];
+      return [g, band, ...spikes, jewel];
+    },
+  },
+  {
+    id: 'camera-prop', label: 'Film Camera', category: 'Objects', icon: 'camera', keywords: ['camera', 'film', 'video camera'],
+    build() {
+      const g = stockGroup('Film Camera');
+      const body = stockShape('Camera Body', g.id, 'cube', { position: [0, 1.7, 0], scale: [1.5, 0.95, 0.9] }, { color: '#11161d', metalness: 0.7, roughness: 0.35 });
+      const lens = stockShape('Camera Lens', g.id, 'cylinder', { position: [0, 1.7, 0.75], rotation: [Math.PI / 2, 0, 0], scale: [0.42, 0.7, 0.42] }, { color: '#d9ecff', metalness: 1, roughness: 0.08, reflectivity: 1.4 });
+      const glass = stockShape('Lens Glass', g.id, 'sphere', { position: [0, 1.7, 1.05], scale: [0.3, 0.3, 0.16] }, { color: '#051015', emissive: '#22d3ee', emissiveIntensity: 1.2, glow: 0.7 }, { material: 'neon' });
+      const top = stockShape('Camera Top', g.id, 'cube', { position: [0, 2.32, -0.1], scale: [0.7, 0.3, 0.6] }, { color: '#1c2632', metalness: 0.8, roughness: 0.3 });
+      const rec = stockShape('REC Light', g.id, 'sphere', { position: [0.55, 2.1, 0.48], scale: [0.11, 0.11, 0.11] }, { color: '#1b0704', emissive: '#ef4444', emissiveIntensity: 2, glow: 1 });
+      rec.tracks['appearance.opacity'] = [{ t: 0, v: 1, ease: 'hold' }, { t: 0.5, v: 0.15, ease: 'hold' }, { t: 1, v: 1, ease: 'hold' }, { t: 1.5, v: 0.15, ease: 'hold' }, { t: 2, v: 1, ease: 'hold' }, { t: 2.5, v: 0.15, ease: 'hold' }, { t: 3, v: 1, ease: 'hold' }, { t: 3.5, v: 0.15, ease: 'hold' }, { t: 4, v: 1, ease: 'hold' }, { t: 4.5, v: 0.15, ease: 'hold' }, { t: 5, v: 1, ease: 'hold' }, { t: 5.5, v: 0.15, ease: 'hold' }, { t: 6, v: 1, ease: 'hold' }, { t: 6.5, v: 0.15, ease: 'hold' }, { t: 7, v: 1, ease: 'hold' }, { t: 7.5, v: 0.15, ease: 'hold' }, { t: 8, v: 1, ease: 'hold' }];
+      return [g, body, lens, glass, top, rec];
+    },
+  },
+  {
+    id: 'guitar', label: 'Electric Guitar', category: 'Objects', icon: 'guitar', keywords: ['guitar', 'music', 'rock'],
+    build() {
+      const g = stockGroup('Electric Guitar');
+      const body = applyMaterial(stockShape('Guitar Body', g.id, 'sphere', { position: [-0.35, 1.35, 0], rotation: [0.15, 0, 0.5], scale: [1.05, 1.25, 0.32] }, { color: '#7c2d12', metalness: 0.3, roughness: 0.32 }), 'tex-land');
+      const neck = stockShape('Guitar Neck', g.id, 'cube', { position: [0.85, 2.15, 0.05], rotation: [0, 0, 0.85], scale: [0.22, 1.7, 0.14] }, { color: '#3b2416', roughness: 0.6 });
+      const head = stockShape('Guitar Head', g.id, 'cube', { position: [1.45, 2.85, 0.05], rotation: [0, 0, 0.85], scale: [0.3, 0.55, 0.16] }, { color: '#1c2632', metalness: 0.6, roughness: 0.4 });
+      const hole = stockShape('Sound Hole', g.id, 'cylinder', { position: [-0.3, 1.45, 0.3], rotation: [Math.PI / 2, 0, 0], scale: [0.3, 0.08, 0.3] }, { color: '#0b0f14', roughness: 0.7 });
+      return [g, body, neck, head, hole];
+    },
+  },
+  {
+    id: 'car', label: 'Sports Car', category: 'Objects', icon: 'car', keywords: ['car', 'vehicle', 'drive'],
+    build() {
+      const g = stockGroup('Sports Car');
+      const body = stockShape('Car Body', g.id, 'cube', { position: [0, 0.95, 0], scale: [2.7, 0.55, 1.15] }, { color: '#e11d48', metalness: 0.85, roughness: 0.22, reflectivity: 1.2 });
+      const cabin = stockShape('Car Cabin', g.id, 'cube', { position: [-0.15, 1.45, 0], scale: [1.35, 0.5, 1.0] }, { color: '#0e3340', metalness: 0.4, roughness: 0.1, emissive: '#0e3340', emissiveIntensity: 0.25 });
+      const wheels = [];
+      [[-0.95, 0.62], [0.95, 0.62], [-0.95, -0.62], [0.95, -0.62]].forEach(([x, z], i) => {
+        wheels.push(stockShape(`Wheel ${i + 1}`, g.id, 'cylinder', { position: [x, 0.42, z], rotation: [Math.PI / 2, 0, 0], scale: [0.42, 0.18, 0.42] }, { color: '#05080b', roughness: 0.7 }));
+      });
+      const stripe = stockShape('Car Stripe', g.id, 'cube', { position: [0, 1.24, 0], scale: [2.72, 0.06, 0.3] }, { color: '#051015', emissive: '#22d3ee', emissiveIntensity: 1.4, glow: 0.7 }, { material: 'neon' });
+      return [g, body, cabin, ...wheels, stripe];
+    },
+  },
+  // --- 2D models (flat, front-facing) ---
+  {
+    id: 'lower-banner', label: 'Lower Third Banner', category: '2D Models', icon: 'banner', keywords: ['lower third', 'banner', 'name plate', 'caption'],
+    build() {
+      const g = stockGroup('Lower Third Banner');
+      const bar = stockShape('Banner Bar', g.id, 'cube', { position: [0, 0.75, 0.3], scale: [3.1, 0.55, 0.06] }, { color: '#051015', emissive: '#22d3ee', emissiveIntensity: 1.1, glow: 0.6 });
+      const accent = stockShape('Banner Accent', g.id, 'cube', { position: [-1.45, 0.75, 0.34], scale: [0.18, 0.55, 0.07] }, { color: '#f7c96b', emissive: '#f5a524', emissiveIntensity: 1.2, glow: 0.6 });
+      const name = stockText('Banner Name', g.id, 'YOUR NAME', [0, 0.82, 0.45], { color: '#ffffff' }, { size: 0.3, weight: 800, letterSpacing: 0.12 });
+      const role = stockText('Banner Role', g.id, 'CREATOR', [0, 0.58, 0.45], { color: '#a5f3fc' }, { size: 0.16, weight: 600, letterSpacing: 0.3 });
+      return [g, bar, accent, name, role];
+    },
+  },
+  {
+    id: 'speech-bubble', label: 'Speech Bubble', category: '2D Models', icon: 'bubble', keywords: ['speech', 'bubble', 'chat', 'talk'],
+    build() {
+      const g = stockGroup('Speech Bubble');
+      const bubble = stockShape('Bubble', g.id, 'sphere', { position: [0, 2, 0.3], scale: [1.7, 1.05, 0.22] }, { color: '#f8fafc', roughness: 0.6, unlit: true });
+      const tail = stockShape('Bubble Tail', g.id, 'cone', { position: [-0.55, 1.45, 0.3], rotation: [0, 0, 2.6], scale: [0.5, 0.8, 0.18] }, { color: '#f8fafc', roughness: 0.6, unlit: true });
+      const text = stockText('Bubble Text', g.id, 'HELLO!', [0, 2.05, 0.5], { color: '#0b1116' }, { size: 0.34, weight: 800, letterSpacing: 0.08 });
+      return [g, bubble, tail, text];
+    },
+  },
+  {
+    id: 'sun', label: 'Sun', category: '2D Models', icon: 'sun', keywords: ['sun', 'sunny', 'morning'],
+    build() {
+      const g = stockGroup('Sun');
+      const core = stockShape('Sun Core', g.id, 'sphere', { position: [0, 2.2, 0.3], scale: [0.85, 0.85, 0.22] }, { color: '#fff3c4', emissive: '#f5a524', emissiveIntensity: 1.4, glow: 0.8 });
+      const rays = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        rays.push(stockShape(`Sun Ray ${i + 1}`, g.id, 'cone', { position: [Math.cos(a) * 1.15, 2.2 + Math.sin(a) * 1.15, 0.3], rotation: [0, 0, a - Math.PI / 2], scale: [0.22, 0.55, 0.14] }, { color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 1.1, glow: 0.6 }));
+      }
+      const light = stockLight('point', g.id, [0, 2.2, 1.2], '#ffd27a', 80);
+      const spin = stockGroup('Sun Rays');
+      spin.parentId = g.id;
+      spin.transform.position = [0, 2.2, 0.3];
+      for (const ray of rays) {
+        ray.parentId = spin.id;
+        ray.transform.position = [ray.transform.position[0], ray.transform.position[1] - 2.2, 0];
+      }
+      spin.tracks['transform.rotation.z'] = [{ t: 0, v: 0, ease: 'linear' }, { t: 12, v: Math.PI, ease: 'linear' }];
+      return [g, core, spin, ...rays, light];
+    },
+  },
+  {
+    id: 'cloud', label: 'Cloud', category: '2D Models', icon: 'cloud', keywords: ['cloud', 'sky', 'weather'],
+    build() {
+      const g = stockGroup('Cloud');
+      const puffs = [
+        stockShape('Cloud Left', g.id, 'sphere', { position: [-0.75, 2, 0.3], scale: [0.95, 0.7, 0.3] }, { color: '#f8fafc', roughness: 0.85, unlit: true }),
+        stockShape('Cloud Center', g.id, 'sphere', { position: [0, 2.3, 0.3], scale: [1.15, 0.9, 0.32] }, { color: '#ffffff', roughness: 0.85, unlit: true }),
+        stockShape('Cloud Right', g.id, 'sphere', { position: [0.8, 2.02, 0.3], scale: [0.9, 0.65, 0.3] }, { color: '#eef4fa', roughness: 0.85, unlit: true }),
+      ];
+      puffs.forEach((p) => { p.tracks['transform.position.x'] = [{ t: 0, v: p.transform.position[0] - 0.4, ease: 'linear' }, { t: 10, v: p.transform.position[0] + 0.4, ease: 'linear' }]; });
+      return [g, ...puffs];
+    },
+  },
+  {
+    id: 'heart', label: 'Heart', category: '2D Models', icon: 'heart', keywords: ['heart', 'love'],
+    build() {
+      const g = stockGroup('Heart');
+      const left = stockShape('Heart Left', g.id, 'sphere', { position: [-0.42, 2.15, 0.3], scale: [0.62, 0.62, 0.25] }, { color: '#ec4899', emissive: '#9d174d', emissiveIntensity: 0.5, glow: 0.5 });
+      const right = stockShape('Heart Right', g.id, 'sphere', { position: [0.42, 2.15, 0.3], scale: [0.62, 0.62, 0.25] }, { color: '#ec4899', emissive: '#9d174d', emissiveIntensity: 0.5, glow: 0.5 });
+      const point = stockShape('Heart Point', g.id, 'cone', { position: [0, 1.75, 0.3], rotation: [0, 0, Math.PI], scale: [0.95, 1.15, 0.25] }, { color: '#f472b6', emissive: '#9d174d', emissiveIntensity: 0.45, glow: 0.45 });
+      const pulse = [left, right, point];
+      for (const part of pulse) {
+        part.tracks['transform.scale.x'] = [{ t: 0, v: part.transform.scale[0], ease: 'easeInOut' }, { t: 0.5, v: part.transform.scale[0] * 1.12 }, { t: 1, v: part.transform.scale[0] }, { t: 1.5, v: part.transform.scale[0] * 1.12 }, { t: 2, v: part.transform.scale[0] }];
+      }
+      return [g, left, right, point];
+    },
+  },
+  {
+    id: 'star', label: 'Gold Star', category: '2D Models', icon: 'star', keywords: ['star', 'gold star', 'shine'],
+    build() {
+      const g = stockGroup('Gold Star');
+      const star = stockShape('Star', g.id, 'icosa', { position: [0, 2.1, 0.3], scale: [1.1, 1.1, 0.3] }, { color: '#f7c96b', metalness: 0.9, roughness: 0.25, emissive: '#92400e', emissiveIntensity: 0.4, glow: 0.5 }, { material: 'gold', fx: { glare: { enabled: true, intensity: 0.4, size: 2.6, color: '#ffe9a8', offset: [0, 0] } } });
+      star.tracks['transform.rotation.z'] = [{ t: 0, v: 0, ease: 'linear' }, { t: 10, v: Math.PI * 2, ease: 'linear' }];
+      return [g, star];
+    },
+  },
+];
+
+function hashString(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+
+// Keyword-driven AI element builder used by the in-studio element
+// generator: matches a stock preset, then restyles it from the prompt.
+export function buildAiElement(prompt) {
+  const text = String(prompt || '').toLowerCase();
+  let seed = hashString(text || 'element');
+  const rand = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 0xffffffff; };
+  let best = null;
+  let bestScore = -1;
+  for (const preset of STOCK_PRESETS) {
+    let score = 0;
+    for (const kw of preset.keywords || []) if (text.includes(kw)) score += kw.length;
+    if (preset.label.toLowerCase().split(' ').some((w) => w.length > 3 && text.includes(w))) score += 4;
+    if (score > bestScore) { bestScore = score; best = preset; }
+  }
+  const objects = (best || STOCK_PRESETS[6]).build();
+  const accentPool = ['#22d3ee', '#ff5ce1', '#f5a524', '#34d399', '#f87171', '#a78bfa'];
+  const accent = /neon|cyber/.test(text) ? '#22d3ee' : /fire|lava|dragon/.test(text) ? '#ff6a00' : /gold|royal/.test(text) ? '#f5a524' : /ice|frost|water|ocean/.test(text) ? '#38bdf8' : /toxic|acid|slime/.test(text) ? '#84cc16' : /sunset/.test(text) ? '#fb923c' : accentPool[seed % accentPool.length];
+  const main = objects.find((o) => o.type === 'shape') || objects.find((o) => o.type !== 'group');
+  if (main) {
+    main.appearance = { ...main.appearance, color: accent, emissive: accent, emissiveIntensity: Math.max(0.35, Number(main.appearance?.emissiveIntensity) || 0.5) };
+    if (/shiny|chrome|mirror|glossy/.test(text)) {
+      main.appearance.metalness = 1;
+      main.appearance.roughness = 0.12;
+      main.appearance.reflectivity = 1.4;
+    }
+    if (/glow|neon|bright|shine|magic/.test(text)) {
+      main.fx = main.fx || {};
+      main.fx.glare = { enabled: true, intensity: 0.4, size: 2.4, color: accent, offset: [0, 0] };
+    }
+    if (/trail|smoke|fire|magic|comet/.test(text)) {
+      main.fx = main.fx || {};
+      main.fx.tail = { enabled: true, type: /smoke/.test(text) ? 'smoke' : /fire|comet/.test(text) ? 'asteroid' : 'magic', length: 1.4, count: 90, size: 0.07, spread: 0.12, color: accent, color2: '#f5c95c', opacity: 0.9 };
+    }
+    if (/shake|angry|rumble|earthquake/.test(text)) {
+      main.fx = main.fx || {};
+      main.fx.shake = { enabled: true, intensity: 0.14, frequency: 11, rotation: 3, decay: 0 };
+    }
+    const scaleMul = 0.85 + rand() * 0.45;
+    main.transform.scale = (main.transform.scale || [1, 1, 1]).map((v) => Number(v) * scaleMul);
+  }
+  const pretty = String(prompt || best?.label || 'AI Element').trim().replace(/\s+/g, ' ').slice(0, 42);
+  const name = pretty ? `${pretty.replace(/^./, (c) => c.toUpperCase())} AI` : `${best?.label || 'AI Element'} AI`;
+  objects[0].name = name;
+  return { name, objects, matched: best?.label || null };
+}
 
 export const TRACK_GROUPS = [
   {

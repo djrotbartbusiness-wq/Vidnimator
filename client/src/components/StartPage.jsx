@@ -61,8 +61,41 @@ export default function StartPage() {
   const toast = useStore((s) => s.toast);
   const openServerProject = useStore((s) => s.openServerProject);
   const newProject = useStore((s) => s.newProject);
+  const applyAIPlan = useStore((s) => s.applyAIPlan);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState(null);
+  const [guestAiUses, setGuestAiUses] = useState(() => {
+    try { return Number(localStorage.getItem('vidnimator.guestAiUses') || 0) || 0; } catch { return 0; }
+  });
+  const guestAiLeft = Math.max(0, 2 - guestAiUses);
+
+  const generateAiScene = async (event) => {
+    event?.preventDefault();
+    const prompt = aiPrompt.trim();
+    if (prompt.length < 6) { setAiError('Describe the scene in a little more detail (at least 6 characters).'); return; }
+    if (!user && guestAiUses >= 2) { setAiError('Guest preview limit reached (2 generations). Sign in for unlimited AI scenes.'); return; }
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const data2 = await api.post('/api/ai/scene', { prompt });
+      const plan = data2.result || data2.plan || data2;
+      if (!plan) throw new Error('The AI returned no scene plan.');
+      applyAIPlan(plan);
+      if (!user) {
+        const nextUses = guestAiUses + 1;
+        setGuestAiUses(nextUses);
+        try { localStorage.setItem('vidnimator.guestAiUses', String(nextUses)); } catch { /* ignore */ }
+      }
+      window.location.hash = '#/studio';
+    } catch (err) {
+      setAiError(err.message);
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -191,6 +224,39 @@ export default function StartPage() {
             </div>
           </div>
         </header>
+
+        <section className="start-ai settings-card">
+          <div className="start-ai-copy">
+            <span className="eyebrow start-eyebrow"><Sparkles size={11} />AI scene generator</span>
+            <h2>Describe it. <span>Watch it appear.</span></h2>
+            <p>Type any idea — a DJ intro, a chrome title reveal, a neon gaming opener — and the studio builds a real, editable scene from it. {user ? 'Signed in: unlimited generations.' : `Guests get ${guestAiLeft} free generation${guestAiLeft === 1 ? '' : 's'} in this browser — sign in for unlimited.`}</p>
+            <div className="row" style={{ gap: 5, flexWrap: 'wrap', marginTop: 8 }}>
+              {['Gold DJ intro with speaker stacks', 'Chrome cinematic title reveal', 'Neon gaming opener with fly-by camera'].map((idea) => (
+                <button key={idea} type="button" className="chip" style={{ cursor: 'pointer', height: 'auto', padding: '4px 8px' }} onClick={() => setAiPrompt(idea)}>{idea}</button>
+              ))}
+            </div>
+          </div>
+          <form className="start-ai-form col" style={{ gap: 8 }} onSubmit={generateAiScene}>
+            {aiError ? <Alert kind="error">{aiError}</Alert> : null}
+            <textarea
+              rows={3}
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value.slice(0, 500))}
+              placeholder="e.g. Gold DJ intro, speaker stacks pumping to the bass, slow camera push-in and dust particles"
+              maxLength={500}
+            />
+            <div className="spread">
+              <span className="tiny dim">{user ? 'Unlimited while signed in' : `${guestAiLeft} of 2 guest generations left`}</span>
+              {user ? (
+                <button type="submit" className="btn primary" disabled={aiBusy}>{aiBusy ? <Spinner small /> : <Wand2 />}Generate scene</button>
+              ) : guestAiLeft > 0 ? (
+                <button type="submit" className="btn primary" disabled={aiBusy}>{aiBusy ? <Spinner small /> : <Wand2 />}Generate free scene</button>
+              ) : (
+                <button type="button" className="btn primary" onClick={() => setModal('auth', true)}><LogIn />Sign in for more AI</button>
+              )}
+            </div>
+          </form>
+        </section>
 
         <div className="start-marquee" aria-hidden="true">
           <div className="start-marquee-inner">

@@ -1,22 +1,28 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ProjectDetailModal } from './ProjectDetail.jsx';
 import {
-  Aperture, AudioLines, Boxes, CaseSensitive, ChevronRight, CircleDot, Clapperboard,
-  Download, Film, FolderOpen, Image as ImageIcon, Layers3, LayoutTemplate, Lightbulb,
-  Palette, Plus, Search, Shapes, Sparkles, Type, Upload, Wand2, Wallpaper, X, Trash2,
+  Aperture, AudioLines, Bot, Boxes, Camera, Car, CaseSensitive, ChevronRight, Circle, CircleDot, Clapperboard,
+  Cloud, Crown, Disc3, Download, Film, Flame, FolderOpen, Heart, Image as ImageIcon, Layers3, Lightbulb,
+  MessageSquare, Music, Orbit, Package, Palette, PanelBottom, Plus, Rocket, Search, Shapes, Sparkles, Star, Sun,
+  TreePine, Type, Upload, Volume2, Wand2, Wallpaper, X, Trash2,
 } from 'lucide-react';
 import { useStore } from '../store.js';
 import {
   ASSET_TABS, MATERIALS, SHAPES, PARTICLE_PRESETS, EFFECTS, GRADIENT_PRESETS,
   BACKGROUND_IMAGES, BUILTIN_MEDIA, BUILTIN_AUDIO, ANIMATION_PRESETS, CAMERA_PRESETS,
-  TEMPLATES, createTextObject,
+  createTextObject, STOCK_PRESETS, buildAiElement,
 } from '../lib/model.js';
 import { Alert, Empty, Section, Spinner } from './ui.jsx';
 
 const TAB_ICON = {
-  templates: LayoutTemplate, text: Type, shapes: Shapes, objects: Boxes, images: ImageIcon,
+  stock: Package, text: Type, shapes: Shapes, objects: Boxes, images: ImageIcon,
   videos: Film, audio: AudioLines, backgrounds: Wallpaper, materials: Palette, effects: Aperture,
   particles: Sparkles, presets: Wand2,
+};
+
+const STOCK_ICONS = {
+  speaker: Volume2, sparkles: Sparkles, disc: Disc3, flame: Flame, tree: TreePine, ball: Circle,
+  asteroid: Orbit, rocket: Rocket, crown: Crown, camera: Camera, guitar: Music, car: Car,
+  banner: PanelBottom, bubble: MessageSquare, sun: Sun, cloud: Cloud, heart: Heart, star: Star,
 };
 
 const TEXT_PRESETS = [
@@ -36,21 +42,21 @@ export default function AssetLibrary() {
   const addObjectData = useStore((s) => s.addObjectData);
   const project = useStore((s) => s.project);
   const assets = useStore((s) => s.assets);
-  const customTemplates = useStore((s) => s.customTemplates);
-  const templatesLoading = useStore((s) => s.templatesLoading);
   const selection = useStore((s) => s.selectedIds);
   const selectedId = useStore((s) => s.selectedId);
   const applyMaterialToSelected = useStore((s) => s.applyMaterialToSelected);
   const applyEffect = useStore((s) => s.applyEffect);
   const applyAnimationPreset = useStore((s) => s.applyAnimationPreset);
   const applyCameraPreset = useStore((s) => s.applyCameraPreset);
-  const openTemplate = useStore((s) => s.openTemplate);
-  const [detailId, setDetailId] = useState(null);
   const user = useStore((s) => s.user);
   const advancedMode = useStore((s) => s.advancedMode);
   const advanced = Boolean(user && advancedMode);
-  const saveAsTemplate = useStore((s) => s.saveAsTemplate);
-  const deleteTemplate = useStore((s) => s.deleteTemplate);
+  const addObjectsData = useStore((s) => s.addObjectsData);
+  const aiElements = useStore((s) => s.aiElements);
+  const saveAiElement = useStore((s) => s.saveAiElement);
+  const deleteAiElement = useStore((s) => s.deleteAiElement);
+  const insertAiElement = useStore((s) => s.insertAiElement);
+  const [aiPrompt, setAiPrompt] = useState('');
   const uploadMedia = useStore((s) => s.uploadMedia);
   const insertAssetFromUrl = useStore((s) => s.insertAssetFromUrl);
   const setAudio = useStore((s) => s.setAudio);
@@ -60,7 +66,6 @@ export default function AssetLibrary() {
   const removeUploadedAsset = useStore((s) => s.removeUploadedAsset);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [templateCategory, setTemplateCategory] = useState('');
   const fileRef = useRef(null);
 
   const q = assetSearch.trim().toLowerCase();
@@ -125,15 +130,25 @@ export default function AssetLibrary() {
     updateProject((p) => { p.background = { ...p.background, ...patch }; }, { history: true, label: label || 'Change background' });
   };
 
-  const filteredTemplates = useMemo(() => {
-    const all = [
-      ...(customTemplates || []).map((t) => ({ ...t, custom: true })),
-      ...TEMPLATES.map((t) => ({ ...t, custom: false })),
-    ];
-    return all.filter((t) => (!templateCategory || t.category === templateCategory) && filtered(`${t.name} ${t.category}`));
-  }, [customTemplates, templateCategory, q]);
+  const insertStock = (preset) => {
+    const objects = preset.build();
+    addObjectsData(objects, { label: `Add ${preset.label}` });
+    toast(`${preset.label} added to timeline.`, 'success');
+  };
 
-  const customTemplateCats = [...new Set([...(customTemplates || []).map((t) => t.category || 'Custom'), ...TEMPLATES.map((t) => t.category)])];
+  const generateAiElement = (event) => {
+    event?.preventDefault();
+    const prompt = aiPrompt.trim();
+    if (!user) { setModal('auth', true); return; }
+    if (prompt.length < 3) { toast('Describe the element you want, e.g. “glowing asteroid with fire trail”.', 'warn'); return; }
+    const generated = buildAiElement(prompt);
+    saveAiElement({ name: generated.name, prompt, objects: generated.objects });
+    addObjectsData(generated.objects, { label: `AI element: ${generated.name}` });
+    setAiPrompt('');
+    toast(`${generated.name} generated, inserted and saved to your elements.`, 'success');
+  };
+
+  const myAiElements = (aiElements || []).filter((e) => !user || e.userId === user.id || e.username === user.username);
 
   const instantiateAsset = (asset) => {
     if (asset.type === 'audio') setAudio({ name: asset.name, src: asset.url, duration: 0 });
@@ -147,12 +162,14 @@ export default function AssetLibrary() {
   const audioAssets = (assets || []).filter((a) => a.type === 'audio' && filtered(a.name));
   const modelAssets = (assets || []).filter((a) => a.type === 'model' && filtered(a.name));
 
-  // Simple workspace (guests always; signed-in users by default): only
-  // templates, text, images, audio, backgrounds and materials/textures.
-  const SIMPLE_TAB_IDS = ['templates', 'text', 'images', 'audio', 'backgrounds', 'materials'];
+  // Simple workspace (guests always; signed-in users by default): stock
+  // elements, text, images, audio, backgrounds and materials/textures.
+  // Project templates live on the PROJECTS page (Templates button, top bar).
+  const SIMPLE_TAB_IDS = ['stock', 'text', 'images', 'audio', 'backgrounds', 'materials'];
   const visibleTabs = advanced ? ASSET_TABS : ASSET_TABS.filter((t) => SIMPLE_TAB_IDS.includes(t.id));
   React.useEffect(() => {
-    if (!advanced && !SIMPLE_TAB_IDS.includes(assetTab)) setUI({ assetTab: 'templates' });
+    if (!SIMPLE_TAB_IDS.includes(assetTab) && !advanced) setUI({ assetTab: 'stock' });
+    if (assetTab === 'templates') setUI({ assetTab: 'stock' });
   }, [advanced, assetTab, setUI]);
 
   return (
@@ -197,40 +214,55 @@ export default function AssetLibrary() {
         {over ? <div className="dropzone over"><Upload />Drop files to import</div> : null}
         {busy ? <div className="row" style={{ padding: 6, gap: 8 }}><Spinner small /><span className="tiny dim">Uploading and importing…</span></div> : null}
 
-        {assetTab === 'templates' ? (
+        {assetTab === 'stock' ? (
           <>
-            <div className="asset-section">
-              <div className="asset-section-title"><span>Templates</span><span className="tiny dim">{filteredTemplates.length}</span></div>
-              <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
-                <button type="button" className={`chip ${!templateCategory ? 'cyan' : ''}`} onClick={() => setTemplateCategory('')}>All</button>
-                {customTemplateCats.slice(0, 8).map((cat) => (
-                  <button key={cat} type="button" className={`chip ${templateCategory === cat ? 'cyan' : ''}`} onClick={() => setTemplateCategory(cat)}>{cat}</button>
-                ))}
+            <div className="asset-section ai-element-card">
+              <div className="asset-section-title"><span><Bot size={11} /> AI element generator</span><span className="chip amber">{user ? 'signed in' : 'members'}</span></div>
+              {user ? (
+                <form className="col" style={{ gap: 6 }} onSubmit={generateAiElement}>
+                  <input value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value.slice(0, 120))} placeholder="e.g. glowing asteroid with fire trail" maxLength={120} />
+                  <button type="submit" className="btn sm primary block"><Bot />Generate &amp; add element</button>
+                  <div className="tiny dim">Generated elements are inserted into your timeline and saved below as your own assets.</div>
+                </form>
+              ) : (
+                <div className="col" style={{ gap: 6 }}>
+                  <div className="tiny" style={{ color: 'var(--ink-3)' }}>Sign in to generate custom elements (asteroids, rockets, creatures…) with AI and keep them in your library.</div>
+                  <button type="button" className="btn sm primary block" onClick={() => setModal('auth', true)}><Bot />Sign in to generate</button>
+                </div>
+              )}
+            </div>
+
+            {[...new Set(STOCK_PRESETS.map((p) => p.category))].map((category) => (
+              <div key={category} className="asset-section">
+                <div className="asset-section-title"><span>{category}</span><span className="tiny dim">{STOCK_PRESETS.filter((p) => p.category === category && filtered(`${p.label} ${(p.keywords || []).join(' ')}`)).length}</span></div>
+                <div className="asset-grid three">
+                  {STOCK_PRESETS.filter((p) => p.category === category && filtered(`${p.label} ${(p.keywords || []).join(' ')}`)).map((preset) => {
+                    const Icon = STOCK_ICONS[preset.icon] || Package;
+                    return (
+                      <button key={preset.id} type="button" className="asset-tile" onClick={() => insertStock(preset)} title={`Add ${preset.label} to timeline`}>
+                        <Icon /><span>{preset.label}</span><em>stock</em>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="template-list" style={{ display: 'grid', gap: 6 }}>
-                {templatesLoading ? <div className="row" style={{ gap: 8 }}><Spinner small />Loading library…</div> : null}
-                {filteredTemplates.map((t) => (
-                  <div key={t.id} className="template-card" style={{ cursor: 'pointer' }} onClick={() => setDetailId(t.id)} title="Preview details first">
-                    <img src={t.thumb || t.thumbnail || '/thumbs/bass-pulse.svg'} alt="" style={{ width: 54, height: 34, objectFit: 'cover', borderRadius: 2 }} />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className="nowrap" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.name}</div>
-                      <div className="tiny dim nowrap">{t.category || 'Custom'}{t.custom ? ' · yours' : ' · official'}</div>
+            ))}
+
+            {myAiElements.length ? (
+              <div className="asset-section">
+                <div className="asset-section-title"><span>Your AI elements</span><span className="tiny dim">{myAiElements.length}</span></div>
+                <div className="col" style={{ gap: 5 }}>
+                  {myAiElements.map((entry) => (
+                    <div key={entry.id} className="project-list-item" style={{ marginBottom: 0 }}>
+                      <Bot size={13} style={{ color: 'var(--cyan)', flex: 'none' }} />
+                      <div className="info"><b>{entry.name}</b><span>“{entry.prompt}”</span></div>
+                      <button type="button" className="btn sm primary" onClick={() => { insertAiElement(entry.id); toast(`${entry.name} added.`, 'success'); }}>Add</button>
+                      <button type="button" className="iconbtn sm danger" title="Delete saved element" onClick={() => deleteAiElement(entry.id)}><Trash2 /></button>
                     </div>
-                    {t.custom ? (
-                      <button type="button" className="iconbtn sm" title="Delete template" onClick={(e) => { e.stopPropagation(); deleteTemplate(t.id); }}><Trash2 /></button>
-                    ) : <ChevronRight size={12} />}
-                  </div>
-                ))}
-                {!filteredTemplates.length ? <Empty title="No templates match">Try another search or category.</Empty> : null}
+                  ))}
+                </div>
               </div>
-            </div>
-            <div className="asset-section">
-              <div className="asset-section-title"><span>Your library</span></div>
-              <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                <button type="button" className="btn sm" onClick={() => setModal('saveTemplate', true)}><Plus />Save as template</button>
-                <button type="button" className="btn sm ghost" onClick={() => { setModal('open', true); }}><FolderOpen />Open project</button>
-              </div>
-            </div>
+            ) : null}
           </>
         ) : null}
 
@@ -488,13 +520,6 @@ export default function AssetLibrary() {
           </>
         ) : null}
       </div>
-      {detailId ? (
-        <ProjectDetailModal
-          id={detailId}
-          onClose={() => setDetailId(null)}
-          onOpenStudio={() => { setDetailId(null); openTemplate(detailId); }}
-        />
-      ) : null}
     </div>
   );
 }
