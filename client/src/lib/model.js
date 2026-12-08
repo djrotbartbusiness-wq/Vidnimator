@@ -56,10 +56,10 @@ export const DEFAULT_CAMERA = {
 };
 
 export const DEFAULT_EFFECTS = {
-  bloom: { enabled: true, strength: 0.32, radius: 0.5, threshold: 0.82 },
+  bloom: { enabled: true, strength: 0.22, radius: 0.45, threshold: 0.85 },
   chromatic: { enabled: false, amount: 0.0015 },
   vignette: { enabled: true, amount: 0.45 },
-  grain: { enabled: false, amount: 0.05 },
+  grain: { enabled: false, amount: 0.03 },
   grade: { enabled: false, contrast: 1.05, saturation: 1.05, temperature: 0 },
   distortion: { enabled: false, amount: 0.15 },
   dof: { enabled: false, blur: 0.01 },
@@ -154,7 +154,10 @@ export function objectDefaults(type = 'shape') {
         spread: 0.12, color: '#f5c95c', color2: '#22d3ee', opacity: 0.9,
       },
       glare: {
-        enabled: false, intensity: 0.65, size: 2.4, color: '#ffffff', offset: [0, 0],
+        enabled: false, intensity: 0.45, size: 2.4, color: '#ffffff', offset: [0, 0],
+      },
+      shake: {
+        enabled: false, intensity: 0.12, frequency: 9, rotation: 2.5, decay: 0,
       },
     },
     meta: {},
@@ -164,7 +167,8 @@ export function objectDefaults(type = 'shape') {
 export const DEFAULT_PHYSICS = {
   gravity: 4.5, wind: [0, 0, 0], velocity: [0, 0, 0], bounce: 0.55, floorY: 0, damping: 0.08, spin: [0, 0, 0],
 };
-export const DEFAULT_GLARE = { intensity: 0.65, size: 2.4, color: '#ffffff', offset: [0, 0] };
+export const DEFAULT_GLARE = { intensity: 0.45, size: 2.4, color: '#ffffff', offset: [0, 0] };
+export const DEFAULT_SHAKE = { intensity: 0.12, frequency: 9, rotation: 2.5, decay: 0 };
 export const DEFAULT_TAIL = {
   type: 'fairy', length: 1.2, count: 90, size: 0.06, spread: 0.12, color: '#f5c95c', color2: '#22d3ee', opacity: 0.9,
 };
@@ -284,10 +288,10 @@ export const PARTICLE_PRESETS = [
 ];
 
 export const EFFECTS = [
-  { id: 'bloom', label: 'Bloom / Glow', field: 'bloom', defaultValue: { strength: 0.8, radius: 0.6, threshold: 0.6 } },
+  { id: 'bloom', label: 'Bloom / Glow', field: 'bloom', defaultValue: { strength: 0.3, radius: 0.45, threshold: 0.85 } },
   { id: 'chromatic', label: 'Chromatic Aberration', field: 'chromatic', defaultValue: { amount: 0.0015 } },
   { id: 'vignette', label: 'Vignette', field: 'vignette', defaultValue: { amount: 0.55 } },
-  { id: 'grain', label: 'Film Grain', field: 'grain', defaultValue: { amount: 0.05 } },
+  { id: 'grain', label: 'Film Grain', field: 'grain', defaultValue: { amount: 0.03 } },
   { id: 'grade', label: 'Color Grade', field: 'grade', defaultValue: { contrast: 1.08, saturation: 1.05, temperature: 0.05 } },
   { id: 'distortion', label: 'Lens Distortion', field: 'distortion', defaultValue: { amount: 0.2 } },
   { id: 'dof', label: 'Depth of Field', field: 'dof', defaultValue: { blur: 0.012 } },

@@ -227,7 +227,7 @@ const FINAL_SHADER = {
       float fd = length((uv - uFlarePos) * vec2(aspect, 1.0));
       col.rgb += uFlareColor * uFlare * smoothstep(0.55, 0.0, fd) * 0.55;
       float g = fract(sin(dot(uv * uResolution + uTime, vec2(12.9898, 78.233))) * 43758.5453);
-      col.rgb += (g - 0.5) * uGrain * 0.55;
+      col.rgb += (g - 0.5) * uGrain * 0.3;
       // Neon pop: saturation crush + posterize
       if (uNeon > 0.003) {
         float nlum = dot(col.rgb, vec3(0.299, 0.587, 0.114));
@@ -459,9 +459,9 @@ export class SceneRuntime {
     if (this.bloom) {
       // Globally tamed: legacy projects carry hot bloom values, so scale
       // strength down and never let the threshold drop into mid-tones.
-      this.bloom.strength = Math.min(1.15, Number(fx.bloom?.strength ?? 0.32) * 0.7) * (fx.bloom?.enabled ? 1 : 0);
-      this.bloom.radius = Math.min(0.8, Number(fx.bloom?.radius ?? 0.5));
-      this.bloom.threshold = Math.max(0.68, Number(fx.bloom?.threshold ?? 0.82));
+      this.bloom.strength = Math.min(0.8, Number(fx.bloom?.strength ?? 0.22) * 0.45) * (fx.bloom?.enabled ? 1 : 0);
+      this.bloom.radius = Math.min(0.7, Number(fx.bloom?.radius ?? 0.45));
+      this.bloom.threshold = Math.max(0.78, Number(fx.bloom?.threshold ?? 0.85));
     }
     if (this.bokeh) {
       this.bokeh.uniforms.focus.value = Number(project.camera?.dof?.focus) || 10;
@@ -628,7 +628,7 @@ export class SceneRuntime {
       roughness: Math.max(0.01, Math.min(1, a.roughness ?? 0.32)),
       emissive: new THREE.Color(a.emissive || '#000000'),
       emissiveIntensity: Math.max(0, a.emissiveIntensity ?? 1),
-      envMapIntensity: Math.min(1.25, Math.max(0, Number(a.reflectivity ?? 0.6) * 0.8)),
+      envMapIntensity: Math.min(1.0, Math.max(0, Number(a.reflectivity ?? 0.6) * 0.55)),
     });
     if (a.shader && ['iridescent', 'lava', 'plasma'].includes(a.shader)) {
       this.applyPremiumShader(mat, a.shader);
@@ -1029,7 +1029,7 @@ export class SceneRuntime {
               const copy = m.clone();
               if (copy.metalness !== undefined) copy.metalness = Math.max(0, Math.min(1, obj.appearance?.metalness ?? copy.metalness));
               if (copy.roughness !== undefined) copy.roughness = Math.max(0.02, Math.min(1, obj.appearance?.roughness ?? copy.roughness));
-              copy.envMapIntensity = 0.85;
+              copy.envMapIntensity = 0.6;
               if (obj.appearance?.emissive && copy.emissive) {
                 copy.emissive = new THREE.Color(obj.appearance.emissive);
                 copy.emissiveIntensity = Number(obj.appearance.emissiveIntensity) || 0.2;
@@ -1217,6 +1217,55 @@ export class SceneRuntime {
     node.glare = sprite;
   }
 
+  // Occlusion fade for glare: samples five rays from the camera across the
+  // halo and fades it out for (rays blocked by) geometry in front of the
+  // element — light from behind a wall does not reach the camera.
+  glareOcclusionFade(node) {
+    if (!this.camera || !node.root) return 1;
+    if (!this._occBoxes) {
+      this._occBoxes = new Map();
+      for (const [id, n] of this.nodes) {
+        if (!n.root.visible) continue;
+        try {
+          const box = new THREE.Box3().setFromObject(n.root);
+          if (!box.isEmpty()) this._occBoxes.set(id, box);
+        } catch { /* ignore */ }
+      }
+    }
+    if (!this._occBoxes.size) return 1;
+    const center = node.root.getWorldPosition(new THREE.Vector3());
+    const camPos = this.camera.position;
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    const r = Math.max(0.05, (node.glare?.scale.x || 2) * 0.26);
+    const samples = [
+      center,
+      center.clone().addScaledVector(right, r),
+      center.clone().addScaledVector(right, -r),
+      center.clone().addScaledVector(up, r),
+      center.clone().addScaledVector(up, -r),
+    ];
+    if (!this._occRay) this._occRay = new THREE.Ray();
+    const tmpCenter = new THREE.Vector3();
+    let visible = 0;
+    for (const p of samples) {
+      const dir = p.clone().sub(camPos);
+      const dist = dir.length();
+      if (dist < 0.01) { visible += 1; continue; }
+      dir.normalize();
+      this._occRay.set(camPos, dir);
+      let blocked = false;
+      for (const [oid, box] of this._occBoxes) {
+        if (oid === node.id) continue;
+        if (!this._occRay.intersectsBox(box)) continue;
+        box.getCenter(tmpCenter);
+        if (camPos.distanceTo(tmpCenter) < dist - 0.3) { blocked = true; break; }
+      }
+      if (!blocked) visible += 1;
+    }
+    return visible / samples.length;
+  }
+
   buildParticles(obj, node) {
     const p = obj.particles || {};
     const count = Math.max(10, Math.min(12000, Number(p.count) || 700));
@@ -1354,6 +1403,7 @@ export class SceneRuntime {
   sync(project, time, { analysis = null, selectedId = null, editMode = true, showGrid = true, showAxes = true, followCamera = false, selection = true } = {}) {
     if (!project || this.destroyed) return;
     this.project = project;
+    this._occBoxes = null;
     this.editMode = editMode;
     this.showGrid = showGrid;
     this.showAxes = showAxes;
@@ -1429,15 +1479,15 @@ export class SceneRuntime {
           const emissive = obj.appearance?.emissive || '#000000';
           if (glow > 0 && (emissive === '#000000' || emissive === '#000')) {
             material.emissive.set(obj.appearance?.color || '#22d3ee');
-            material.emissiveIntensity = Math.max(Number(state.emissiveIntensity) || 1, glow * 0.8);
+            material.emissiveIntensity = Math.max(Number(state.emissiveIntensity) || 1, glow * 0.45);
           } else {
             material.emissive.set(emissive);
-            material.emissiveIntensity = Math.max(0, Number(state.emissiveIntensity) || 1) + glow * 0.35;
+            material.emissiveIntensity = Math.max(0, Number(state.emissiveIntensity) || 1) + glow * 0.18;
           }
         }
         if (material.metalness !== undefined) material.metalness = Math.max(0, Math.min(1, state.metalness));
         if (material.roughness !== undefined) material.roughness = Math.max(0.01, Math.min(1, state.roughness));
-        if (material.envMapIntensity !== undefined) material.envMapIntensity = Math.min(1.25, Math.max(0, Number(obj.appearance?.reflectivity ?? 0.6) * 0.8));
+        if (material.envMapIntensity !== undefined) material.envMapIntensity = Math.min(1.0, Math.max(0, Number(obj.appearance?.reflectivity ?? 0.6) * 0.55));
         if (material.opacity !== undefined) {
           material.opacity = node.obj.type === 'particles' ? material.opacity : Math.max(0, Math.min(1, state.opacity));
           material.transparent = material.opacity < 1 || node.obj.appearance?.blendMode === 'additive';
@@ -1507,7 +1557,8 @@ export class SceneRuntime {
         const glare = obj.fx?.glare || {};
         const mat = node.glare.material;
         if (mat) {
-          mat.opacity = Math.max(0, Math.min(1, Number(glare.intensity ?? 0.65)));
+          const fade = this.glareOcclusionFade(node);
+          mat.opacity = Math.max(0, Math.min(1, Number(glare.intensity ?? 0.45))) * fade;
           if (glare.color) mat.color.set(glare.color);
         }
         const gs = Math.max(0.05, Number(glare.size) || 2.4);

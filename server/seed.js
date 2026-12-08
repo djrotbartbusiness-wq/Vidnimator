@@ -90,7 +90,7 @@ function camera(fields = {}) {
 
 function effects(fields = {}) {
   return deep({
-    bloom: { enabled: true, strength: 0.32, radius: 0.5, threshold: 0.82 },
+    bloom: { enabled: true, strength: 0.22, radius: 0.45, threshold: 0.85 },
     chromatic: { enabled: false, amount: 0.0015 },
     vignette: { enabled: true, amount: 0.45 },
     grain: { enabled: false, amount: 0.05 },

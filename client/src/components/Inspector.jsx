@@ -3,14 +3,14 @@ import {
   Aperture, AudioLines, BadgeCheck, Boxes, CaseSensitive, ChevronRight, CircleDot,
   Eye, EyeOff, FileImage, Film, Folder, Layers as LayersIcon, Lightbulb, Lock, LockOpen,
   Palette, RotateCcw, Sparkles, Trash2, Type, Upload, Wand2, Waves, X, Camera, Focus,
-  SlidersHorizontal, Image as ImageIcon, Flame, Rocket, Wind, CloudFog,
+  SlidersHorizontal, Image as ImageIcon, Flame, Rocket, Wind, CloudFog, Vibrate,
 } from 'lucide-react';
 import { useStore, selectSelected, selectTracks } from '../store.js';
 import {
   MATERIALS, SHAPES, PARTICLE_PRESETS, TRACK_GROUPS, FONT_OPTIONS_3D, FONT_OPTIONS_2D,
   MATERIALS as MATS, CAMERA_PRESETS, ANIMATION_PRESETS, TYPE_LABELS, deg2rad, rad2deg,
   DEFAULT_EFFECTS, applyMaterial, FILTER_PRESETS, filterPresetPatch,
-  DEFAULT_PHYSICS, DEFAULT_TAIL, TAIL_PRESETS, DEFAULT_GLARE, BACKGROUND_IMAGES,
+  DEFAULT_PHYSICS, DEFAULT_TAIL, TAIL_PRESETS, DEFAULT_GLARE, DEFAULT_SHAKE, BACKGROUND_IMAGES,
 } from '../lib/model.js';
 import { ColorField, Empty, Field, NumberInput, Section, Select, Slider, Toggle, Vec3 } from './ui.jsx';
 
@@ -523,6 +523,28 @@ function PhysicsPanel({ obj, id }) {
   );
 }
 
+function ShakePanel({ obj, id }) {
+  const setObjectProp = useStore((s) => s.setObjectProp);
+  const shake = { ...DEFAULT_SHAKE, enabled: false, ...(obj.fx?.shake || {}) };
+  const set = (field, value, history = false) => setObjectProp(id, `fx.shake.${field}`, value, history ? { history: true, label: 'Shake FX' } : {});
+  return (
+    <Section title="Shake FX" defaultOpen actions={<Vibrate size={10} />}>
+      <Toggle label="Shake enabled" checked={!!shake.enabled} onChange={(v) => set('enabled', v, true)} hint="position + rotation jitter" />
+      {shake.enabled ? (
+        <>
+          <Row label="Intensity" hint="world units"><Slider value={shake.intensity} min={0} max={1} step={0.005} onChange={(v) => set('intensity', v)} /></Row>
+          <Row label="Frequency" hint="Hz"><Slider value={shake.frequency} min={1} max={30} step={0.25} onChange={(v) => set('frequency', v)} /></Row>
+          <Row label="Rotation shake" hint="degrees"><Slider value={shake.rotation} min={0} max={25} step={0.1} onChange={(v) => set('rotation', v)} /></Row>
+          <Row label="Decay" hint="0 = constant"><Slider value={shake.decay} min={0} max={2} step={0.02} onChange={(v) => set('decay', v)} /></Row>
+          <div className="tiny dim">Deterministic layered shake (each layer gets its own pattern from its id). Preview and export match exactly.</div>
+        </>
+      ) : (
+        <div className="tiny dim">Add impact, rumble or handheld energy to this element without a single keyframe — great for explosions, engines and bass hits.</div>
+      )}
+    </Section>
+  );
+}
+
 function GlarePanel({ obj, id }) {
   const setObjectProp = useStore((s) => s.setObjectProp);
   const glare = { ...DEFAULT_GLARE, enabled: false, ...(obj.fx?.glare || {}), offset: obj.fx?.glare?.offset || DEFAULT_GLARE.offset };
@@ -915,6 +937,7 @@ export default function Inspector() {
               {advanced && obj.type === 'light' ? <LightPanel obj={obj} id={obj.id} /> : null}
               <AppearancePanel obj={obj} id={obj.id} />
               {(obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image' || obj.type === 'video') ? <GlarePanel obj={obj} id={obj.id} /> : null}
+              {(obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image' || obj.type === 'video' || obj.type === 'group') ? <ShakePanel obj={obj} id={obj.id} /> : null}
               {(obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image') ? <MaterialPanel obj={obj} id={obj.id} /> : null}
               {advanced && obj.type !== 'particles' && obj.type !== 'light' ? <PhysicsPanel obj={obj} id={obj.id} /> : null}
               {advanced && (obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image' || obj.type === 'video') ? <TailPanel obj={obj} id={obj.id} /> : null}

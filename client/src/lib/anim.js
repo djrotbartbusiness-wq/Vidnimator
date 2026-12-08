@@ -179,11 +179,39 @@ export function simulatePhysics(object, time, analysis) {
   return pos;
 }
 
+function hashPhase(text) {
+  let h = 7;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
+  return ((h % 628) + 628) % 628 / 100;
+}
+
+// Deterministic shake: layered sines (no per-frame state), so preview,
+// scrubbing and export all agree. Phase derives from the object id.
+export function shakeOffsets(object, time) {
+  const sh = object?.fx?.shake;
+  if (!sh?.enabled) return null;
+  const t = Math.max(0, Number(time) || 0);
+  const inten = Math.max(0, Math.min(2, Number(sh.intensity ?? 0.12)));
+  const freq = Math.max(0.5, Number(sh.frequency ?? 9));
+  const rotAmp = Math.max(0, Number(sh.rotation ?? 2.5));
+  const decay = Math.exp(-Math.max(0, Number(sh.decay ?? 0)) * t);
+  const id = String(object.id || 'obj');
+  const s1 = hashPhase(id + 'x'); const s2 = hashPhase(id + 'y'); const s3 = hashPhase(id + 'z');
+  const w = freq * Math.PI * 2;
+  const ax = (Math.sin(t * w + s1) * 0.62 + Math.sin(t * w * 2.63 + s2) * 0.28 + Math.sin(t * w * 5.71 + s3) * 0.1) * inten * decay;
+  const ay = (Math.sin(t * w * 1.31 + s2) * 0.62 + Math.sin(t * w * 3.17 + s1) * 0.28 + Math.sin(t * w * 6.13 + s3) * 0.1) * inten * decay;
+  const az = (Math.sin(t * w * 0.83 + s3) * 0.5 + Math.sin(t * w * 2.11 + s1) * 0.3) * inten * decay * 0.6;
+  const rx = rotAmp * decay * Math.sin(t * w * 1.13 + s1) * 0.7;
+  const ry = rotAmp * decay * Math.sin(t * w * 0.97 + s2) * 0.7;
+  const rz = rotAmp * decay * Math.sin(t * w * 0.91 + s3);
+  return { position: [ax, ay, az], rotation: [rx, ry, rz] };
+}
+
 export function computeObjectState(object, time, analysis) {
   const p = (path) => propertyValue(object, path, time, analysis);
   const physPos = simulatePhysics(object, time, analysis);
   const spin = object?.physics?.enabled ? (object.physics.spin || [0, 0, 0]) : [0, 0, 0];
-  return {
+  const state = {
     position: physPos || [p('transform.position.x'), p('transform.position.y'), p('transform.position.z')],
     rotation: [0, 1, 2].map((i) => p(`transform.rotation.${'xyz'[i]}`) + (Number(spin[i]) || 0) * Math.max(0, Number(time) || 0)),
     scale: [p('transform.scale.x'), p('transform.scale.y'), p('transform.scale.z')],
@@ -202,6 +230,20 @@ export function computeObjectState(object, time, analysis) {
     particleOpacity: p('particles.opacity'),
     particleGravity: p('particles.gravity'),
   };
+  const shake = shakeOffsets(object, time);
+  if (shake) {
+    state.position = [
+      state.position[0] + shake.position[0],
+      state.position[1] + shake.position[1],
+      state.position[2] + shake.position[2],
+    ];
+    state.rotation = [
+      state.rotation[0] + shake.rotation[0],
+      state.rotation[1] + shake.rotation[1],
+      state.rotation[2] + shake.rotation[2],
+    ];
+  }
+  return state;
 }
 
 export function computeCameraState(project, time, analysis) {
