@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%"><stop offset="0%" stop-color="#16202a"/><stop offset="58%" stop-color="#080b0f"/><stop offset="100%" stop-color="#030507"/></radialGradient>
+    <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff4444"/><stop offset="55%" stop-color="#ffffff"/><stop offset="100%" stop-color="#ff4444"/></linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1a232c"/><stop offset="100%" stop-color="#0a0e12"/></linearGradient>
+    <linearGradient id="text" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#ff4444"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <rect x="14" y="14" width="772" height="422" fill="none" stroke="#ff4444" stroke-opacity=".18"/>
+  <line x1="0" y1="0" x2="800" y2="-90" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="36" x2="800" y2="-54" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="72" x2="800" y2="-18" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="108" x2="800" y2="18" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="144" x2="800" y2="54" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="180" x2="800" y2="90" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="216" x2="800" y2="126" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="252" x2="800" y2="162" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="288" x2="800" y2="198" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="324" x2="800" y2="234" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="360" x2="800" y2="270" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="396" x2="800" y2="306" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="432" x2="800" y2="342" stroke="#ff4444" stroke-opacity="0.045" /><line x1="0" y1="468" x2="800" y2="378" stroke="#ff4444" stroke-opacity="0.045" />
+  <g transform="translate(400 265)"><rect x="-120" y="-60" width="240" height="120" rx="4" fill="#ff2222" fill-opacity=".9"/><path d="M-18 -30 L 36 0 L -18 30 Z" fill="#fff"/></g>
+  <text x="400" y="232" text-anchor="middle" font-family="Bahnschrift, Segoe UI, sans-serif" font-size="74" font-weight="700" letter-spacing="8" fill="url(#text)" filter="url(#glow)" opacity=".96">SUBSCRIBE</text>
+  <text x="400" y="278" text-anchor="middle" font-family="Bahnschrift, Segoe UI, sans-serif" font-size="16" letter-spacing="6" fill="#ffffff" opacity=".8">YOUTUBE INTRO</text>
+  <g opacity=".6"><rect x="30" y="404" width="86" height="2" fill="#ff4444"/><text x="30" y="428" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="2" fill="#8fa0ad">VIDNIMATOR</text><text x="770" y="428" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="2" fill="#8fa0ad">RTBRT</text></g>
+  <rect x="14" y="14" width="772" height="422" fill="none" stroke="#ffffff" stroke-opacity=".04"/>
+</svg>
