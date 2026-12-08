@@ -128,6 +128,8 @@ function seededRandom(seed) {
   };
 }
 
+function fract(v) { return v - Math.floor(v); }
+
 function cloneTexture(base) {
   if (!base) return null;
   const copy = base.clone();
@@ -150,6 +152,12 @@ const FINAL_SHADER = {
     uFlare: { value: 0 },
     uFlareColor: { value: new THREE.Color('#f5a524') },
     uFlarePos: { value: new THREE.Vector2(0.5, 0.5) },
+    uScanline: { value: 0 },
+    uGlitch: { value: 0 },
+    uPixel: { value: 0 },
+    uKaleido: { value: 0 },
+    uNeon: { value: 0 },
+    uThermal: { value: 0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -158,15 +166,50 @@ const FINAL_SHADER = {
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform float uTime, uChromatic, uVignette, uGrain, uContrast, uSaturation, uTemperature, uDistortion, uFlare;
+    uniform float uScanline, uGlitch, uPixel, uKaleido, uNeon, uThermal;
     uniform vec3 uFlareColor;
     uniform vec2 uResolution, uFlarePos;
     varying vec2 vUv;
 
+    vec3 thermalPalette(float t) {
+      t = clamp(t, 0.0, 1.0);
+      vec3 c = mix(vec3(0.02, 0.0, 0.08), vec3(0.45, 0.0, 0.55), smoothstep(0.0, 0.3, t));
+      c = mix(c, vec3(0.95, 0.1, 0.15), smoothstep(0.3, 0.52, t));
+      c = mix(c, vec3(1.0, 0.55, 0.05), smoothstep(0.52, 0.74, t));
+      c = mix(c, vec3(1.0, 0.92, 0.45), smoothstep(0.74, 0.92, t));
+      c = mix(c, vec3(1.0), smoothstep(0.92, 1.0, t));
+      return c;
+    }
+
     void main() {
       vec2 uv = vUv;
+      // Kaleidoscope mirror fold
+      if (uKaleido > 0.5) {
+        vec2 kc = uv - 0.5;
+        float ang = atan(kc.y, kc.x);
+        float seg = 6.2831853 / uKaleido;
+        ang = mod(ang, seg);
+        ang = abs(ang - seg * 0.5);
+        float rad = length(kc);
+        uv = 0.5 + rad * vec2(cos(ang), sin(ang));
+      }
+      // Pixelate snap
+      if (uPixel > 0.003) {
+        float cells = mix(420.0, 22.0, clamp(uPixel, 0.0, 1.0));
+        uv = (floor(uv * cells) + 0.5) / cells;
+      }
       vec2 centered = uv - 0.5;
       float r2 = dot(centered, centered);
       vec2 duv = uv + centered * r2 * uDistortion * 0.22;
+      // Glitch slice damage
+      if (uGlitch > 0.003) {
+        float slice = floor(uv.y * 18.0);
+        float h = fract(sin(slice * 12.9898 + floor(uTime * 9.0) * 7.13) * 43758.5453);
+        float goff = (h > 0.84 ? (h - 0.84) * 4.0 - 0.32 : 0.0) * uGlitch * 0.055;
+        float jump = fract(sin(floor(uTime * 7.0) * 91.7) * 43758.5453);
+        if (jump > 0.965) goff += (jump - 0.965) * 2.4 * uGlitch;
+        duv.x += goff;
+      }
       float ca = uChromatic * (0.0012 + r2 * 0.0035);
       vec4 base = texture2D(tDiffuse, duv);
       vec4 col;
@@ -185,6 +228,22 @@ const FINAL_SHADER = {
       col.rgb += uFlareColor * uFlare * smoothstep(0.55, 0.0, fd) * 0.55;
       float g = fract(sin(dot(uv * uResolution + uTime, vec2(12.9898, 78.233))) * 43758.5453);
       col.rgb += (g - 0.5) * uGrain;
+      // Neon pop: saturation crush + posterize
+      if (uNeon > 0.003) {
+        float nlum = dot(col.rgb, vec3(0.299, 0.587, 0.114));
+        col.rgb = mix(vec3(nlum), col.rgb, 1.0 + uNeon * 0.9);
+        col.rgb = mix(col.rgb, floor(col.rgb * 5.0 + 0.5) / 5.0, clamp(uNeon, 0.0, 1.0) * 0.55);
+      }
+      // Thermal vision palette by luminance
+      if (uThermal > 0.003) {
+        float tl = clamp(dot(col.rgb, vec3(0.299, 0.587, 0.114)) * 1.15, 0.0, 1.0);
+        col.rgb = mix(col.rgb, thermalPalette(tl), clamp(uThermal, 0.0, 1.0));
+      }
+      // CRT / VHS scanlines
+      if (uScanline > 0.003) {
+        float sl = 0.5 + 0.5 * sin(vUv.y * uResolution.y * 3.14159);
+        col.rgb *= 1.0 - uScanline * 0.32 * sl;
+      }
       gl_FragColor = col;
     }
   `,
@@ -420,6 +479,12 @@ export class SceneRuntime {
     u.uFlare.value = fx.lensFlare?.enabled ? Number(fx.lensFlare.intensity ?? 0.6) : 0;
     if (fx.lensFlare?.color) u.uFlareColor.value.set(fx.lensFlare.color);
     u.uFlarePos.value.set(fx.lensFlare?.position?.[0] ?? 0.7, 1 - (fx.lensFlare?.position?.[1] ?? 0.7));
+    if (u.uScanline) u.uScanline.value = fx.scanlines?.enabled ? Number(fx.scanlines.amount ?? 0.35) : 0;
+    if (u.uGlitch) u.uGlitch.value = fx.glitch?.enabled ? Number(fx.glitch.amount ?? 0.5) : 0;
+    if (u.uPixel) u.uPixel.value = fx.pixelate?.enabled ? Number(fx.pixelate.amount ?? 0.5) : 0;
+    if (u.uKaleido) u.uKaleido.value = fx.kaleidoscope?.enabled ? Math.max(2, Math.round(Number(fx.kaleidoscope.segments ?? 6))) : 0;
+    if (u.uNeon) u.uNeon.value = fx.neon?.enabled ? Number(fx.neon.amount ?? 0.6) : 0;
+    if (u.uThermal) u.uThermal.value = fx.thermal?.enabled ? Number(fx.thermal.amount ?? 0.8) : 0;
     u.uResolution.value.set(this.width, this.height);
   }
 
@@ -506,6 +571,11 @@ export class SceneRuntime {
       normal: obj.material?.texture?.normalMap,
       bump: obj.material?.texture?.bumpMap,
       outlineColor: obj.text?.outlineColor,
+      preset: obj.material?.preset,
+      shader: obj.appearance?.shader,
+      tail: obj.fx?.tail?.enabled ? {
+        type: obj.fx.tail.type, count: obj.fx.tail.count,
+      } : null,
     });
   }
 
@@ -531,6 +601,7 @@ export class SceneRuntime {
     } catch (error) {
       console.warn('[runtime] build failed', obj.type, error);
     }
+    try { this.buildTail(obj, node); } catch (error) { console.warn('[runtime] tail build failed', error); }
     return node;
   }
 
@@ -545,7 +616,7 @@ export class SceneRuntime {
       blending: a.blendMode === 'additive' ? THREE.AdditiveBlending : THREE.NormalBlending,
     };
     if (unlit || a.unlit) return new THREE.MeshBasicMaterial(common);
-    return new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshStandardMaterial({
       ...common,
       metalness: Math.max(0, Math.min(1, a.metalness ?? 0.35)),
       roughness: Math.max(0.01, Math.min(1, a.roughness ?? 0.32)),
@@ -553,6 +624,45 @@ export class SceneRuntime {
       emissiveIntensity: Math.max(0, a.emissiveIntensity ?? 1),
       envMapIntensity: Math.max(0, Number(a.reflectivity ?? 0.7) * 1.4),
     });
+    if (a.shader && ['iridescent', 'lava', 'plasma'].includes(a.shader)) {
+      this.applyPremiumShader(mat, a.shader);
+    }
+    return mat;
+  }
+
+  // Premium GLSL looks injected into MeshStandardMaterial: fresnel
+  // iridescence, molten lava pulse and energy plasma, all by object-space
+  // position so they move with the surface. uTime is driven from sync().
+  applyPremiumShader(mat, kind) {
+    mat.userData.premiumShader = kind;
+    mat.userData.uTime = { value: 0 };
+    const snippets = {
+      iridescent: `
+        float fresPow = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2);
+        vec3 rainbow = 0.5 + 0.5 * cos(6.28318 * (fresPow * 1.6 + vec3(0.0, 0.33, 0.67) + uTime * 0.04));
+        totalEmissiveRadiance += rainbow * fresPow * 1.35;`,
+      lava: `
+        float lavaWave = 0.5 + 0.5 * sin(vObjPos.x * 6.0 + sin(vObjPos.y * 5.0 + uTime * 0.7) * 2.0 + uTime * 0.9);
+        float lavaWave2 = 0.5 + 0.5 * sin(vObjPos.z * 7.0 - uTime * 0.6 + vObjPos.x * 3.0);
+        totalEmissiveRadiance += vec3(1.0, 0.30, 0.04) * lavaWave * lavaWave2 * 0.95;`,
+      plasma: `
+        float pw = sin(vObjPos.x * 4.0 + uTime * 2.0) * sin(vObjPos.y * 3.0 - uTime * 1.6) * sin(vObjPos.z * 4.0 + uTime * 1.2);
+        vec3 plasmaCol = 0.5 + 0.5 * cos(6.28318 * (pw * 0.35 + vec3(0.0, 0.33, 0.67) + uTime * 0.08));
+        totalEmissiveRadiance += plasmaCol * (0.55 + 0.45 * pw) * 1.15;`,
+    };
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = mat.userData.uTime;
+      shader.vertexShader = 'varying vec3 vObjPos;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvObjPos = position;',
+      );
+      shader.fragmentShader = 'varying vec3 vObjPos;\nuniform float uTime;\n' + shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>\n${snippets[kind] || ''}`,
+      );
+    };
+    mat.customProgramCacheKey = () => `premium-${kind}-v1`;
+    mat.needsUpdate = true;
   }
 
   applyTexture(material, obj, slot = 'map') {
@@ -573,7 +683,10 @@ export class SceneRuntime {
       map.minFilter = filter === THREE.NearestFilter ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
       map.needsUpdate = true;
       material[slot] = map;
-      if (slot === 'map') material.color.set('#ffffff');
+      if (slot === 'map') {
+        material.color.set('#ffffff');
+        if (t.animate) material.userData.texSpeed = Number(t.speed) || 0.03;
+      }
       material.needsUpdate = true;
     };
     const cached = textureCache.get(url);
@@ -910,6 +1023,127 @@ export class SceneRuntime {
     }
   }
 
+  // Trail FX: deterministic particles spawned along the object's past
+  // positions (sampled through the same animation/physics state), so the
+  // trail renders identically in preview and export.
+  buildTail(obj, node) {
+    const tail = obj.fx?.tail;
+    if (!tail?.enabled) return;
+    const count = Math.max(8, Math.min(600, Math.round(Number(tail.count) || 90)));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    geometry.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    geometry.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(count), 1));
+    geometry.setAttribute('aScale', new THREE.BufferAttribute(new Float32Array(count), 1));
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uOpacity: { value: Math.max(0, Math.min(1, Number(tail.opacity ?? 0.9))) },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: tail.type === 'smoke' ? THREE.NormalBlending : THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aColor; attribute float aAlpha; attribute float aScale;
+        uniform float uPixelRatio;
+        varying vec3 vColor; varying float vAlpha;
+        void main() {
+          vColor = aColor; vAlpha = aAlpha;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aScale * uPixelRatio * (320.0 / max(0.15, -mv.z));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        varying vec3 vColor; varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          float a = smoothstep(0.5, 0.1, d) * vAlpha * uOpacity;
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(vColor, a);
+        }
+      `,
+    });
+    const points = new THREE.Points(geometry, material);
+    points.frustumCulled = false;
+    points.renderOrder = 8;
+    points.name = `${obj.id}__tail`;
+    this.scene.add(points);
+    node.tailPoints = points;
+    node.tailCount = count;
+  }
+
+  updateTail(node, obj, time, analysis) {
+    const points = node.tailPoints;
+    const tail = obj.fx?.tail;
+    if (!points || !tail?.enabled) return;
+    const count = node.tailCount || 90;
+    const length = Math.max(0.05, Number(tail.length) || 1.2);
+    const spread = Math.max(0, Number(tail.spread) || 0.12);
+    const baseSize = Math.max(0.005, Number(tail.size) || 0.06);
+    const type = tail.type || 'fairy';
+    points.material.uniforms.uOpacity.value = Math.max(0, Math.min(1, Number(tail.opacity ?? 0.9)));
+    points.material.uniforms.uPixelRatio.value = this.captureMode ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const posAttr = points.geometry.getAttribute('position');
+    const colAttr = points.geometry.getAttribute('aColor');
+    const alphaAttr = points.geometry.getAttribute('aAlpha');
+    const scaleAttr = points.geometry.getAttribute('aScale');
+    const c1 = new THREE.Color(tail.color || '#f5c95c');
+    const c2 = new THREE.Color(tail.color2 || '#22d3ee');
+    const tmpColor = new THREE.Color();
+    const visible = obj.visible !== false;
+    for (let i = 0; i < count; i++) {
+      const frac = count === 1 ? 0 : i / (count - 1);
+      const age = frac * length;
+      const spawnT = time - age;
+      const h1 = fract(Math.sin(i * 127.1 + 311.7) * 43758.5453);
+      const h2 = fract(Math.sin(i * 269.5 + 183.3) * 28001.8384);
+      let x = 0; let y = -50; let z = 0; let alpha = 0; let sizeMul = 1;
+      if (visible && spawnT >= 0) {
+        const st = computeObjectState(obj, spawnT, analysis);
+        x = st.position[0] + (h1 - 0.5) * 2 * spread * (0.4 + frac);
+        y = st.position[1] + (h2 - 0.5) * 2 * spread * (0.4 + frac);
+        z = st.position[2] + (fract(h1 * 7.31) - 0.5) * 2 * spread * (0.4 + frac);
+        if (type === 'fairy') {
+          y += age * 0.35;
+          x += Math.sin(age * 5 + h1 * 20) * 0.05;
+          sizeMul = (1 - frac * 0.5) * (0.7 + h1 * 0.6);
+          alpha = (1 - frac) * (0.55 + 0.45 * Math.sin(time * 9 + h1 * 30));
+        } else if (type === 'magic') {
+          const ang = age * 7 + h1 * 6.28;
+          const r = spread * (0.4 + frac * 2.4);
+          x += Math.cos(ang) * r;
+          z += Math.sin(ang) * r;
+          y += age * 0.15;
+          sizeMul = (1 - frac * 0.35) * (0.7 + h2 * 0.6);
+          alpha = (1 - frac) * 0.95;
+        } else if (type === 'smoke') {
+          y += age * 0.55;
+          x += age * 0.18;
+          sizeMul = (0.5 + frac * 2.6) * (0.8 + h1 * 0.5);
+          alpha = (1 - frac) * 0.5;
+        } else {
+          // asteroid: hot debris that falls away under gravity
+          y -= age * age * 2.3;
+          x += (h1 - 0.5) * age * 0.9;
+          z += (h2 - 0.5) * age * 0.9;
+          sizeMul = (1 - frac * 0.6) * (0.6 + h2 * 0.8);
+          alpha = (1 - frac) * (0.7 + 0.3 * Math.sin(time * 13 + h1 * 40));
+        }
+      }
+      posAttr.setXYZ(i, x, y, z);
+      tmpColor.copy(c1).lerp(c2, frac);
+      colAttr.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
+      alphaAttr.setX(i, Math.max(0, Math.min(1, alpha)));
+      scaleAttr.setX(i, baseSize * sizeMul * 3.2);
+    }
+    posAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
+    alphaAttr.needsUpdate = true;
+    scaleAttr.needsUpdate = true;
+  }
+
   buildParticles(obj, node) {
     const p = obj.particles || {};
     const count = Math.max(10, Math.min(12000, Number(p.count) || 700));
@@ -1130,6 +1364,12 @@ export class SceneRuntime {
           material.opacity = node.obj.type === 'particles' ? material.opacity : Math.max(0, Math.min(1, state.opacity));
           material.transparent = material.opacity < 1 || node.obj.appearance?.blendMode === 'additive';
         }
+        if (material.userData?.uTime) material.userData.uTime.value = time;
+        if (material.userData?.texSpeed && material.map) {
+          const speed = Number(material.userData.texSpeed) || 0;
+          material.map.offset.x = (time * speed) % 1;
+          material.map.offset.y = (time * speed * 0.37) % 1;
+        }
         material.needsUpdate = false;
       }
       // Text 3D reveal + split animation
@@ -1184,6 +1424,7 @@ export class SceneRuntime {
           node.meshes[0].material.transparent = true;
         }
       }
+      if (node.tailPoints) this.updateTail(node, obj, time, analysis);
       if (node.obj.type === 'particles' && node.materials[0]?.uniforms) {
         const u = node.materials[0].uniforms;
         u.uTime.value = time;
@@ -1404,6 +1645,12 @@ export class SceneRuntime {
       }
     });
     node.root.removeFromParent();
+    if (node.tailPoints) {
+      this.scene.remove(node.tailPoints);
+      node.tailPoints.geometry?.dispose?.();
+      node.tailPoints.material?.dispose?.();
+      node.tailPoints = null;
+    }
   }
 
   dispose() {

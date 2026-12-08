@@ -13,6 +13,7 @@
     "seed": "node server/seed.js --force",
     "gen-assets": "node scripts/gen-assets.js",
     "gen-sfx": "node scripts/gen-sfx.js",
+    "gen-textures": "node scripts/gen-textures.js",
     "setup": "npm install && npm run build",
     "smoke": "node scripts/smoke.js"
   },

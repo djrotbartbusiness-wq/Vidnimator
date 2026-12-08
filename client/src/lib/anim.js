@@ -143,11 +143,49 @@ export function propertyValue(object, path, time, analysis) {
   return value;
 }
 
+// Deterministic physics: integrates gravity/wind/velocity from t=0 with a
+// fixed step, so preview scrubbing and frame-by-frame export agree exactly.
+// The simulated position replaces the animated position while enabled; the
+// start point is the object's animated position at t=0.
+export function simulatePhysics(object, time, analysis) {
+  const phys = object?.physics;
+  if (!phys?.enabled || !(time > 0)) return null;
+  const start = [0, 1, 2].map((i) => propertyValue(object, `transform.position.${'xyz'[i]}`, 0, analysis));
+  const vel = [0, 1, 2].map((i) => Number(phys.velocity?.[i]) || 0);
+  const wind = [0, 1, 2].map((i) => Number(phys.wind?.[i]) || 0);
+  const gravity = Number(phys.gravity ?? 4.5);
+  const bounce = Math.max(0, Math.min(1, Number(phys.bounce ?? 0.55)));
+  const floorY = Number(phys.floorY ?? 0);
+  const damping = Math.max(0, Number(phys.damping ?? 0.08));
+  const dt = 1 / 120;
+  const steps = Math.min(240000, Math.ceil(time / dt));
+  const pos = [...start];
+  const dampFactor = Math.exp(-damping * dt);
+  for (let s = 0; s < steps; s++) {
+    vel[0] = (vel[0] + wind[0] * dt) * dampFactor;
+    vel[1] = (vel[1] + (wind[1] - gravity) * dt) * dampFactor;
+    vel[2] = (vel[2] + wind[2] * dt) * dampFactor;
+    pos[0] += vel[0] * dt;
+    pos[1] += vel[1] * dt;
+    pos[2] += vel[2] * dt;
+    if (pos[1] < floorY) {
+      pos[1] = floorY;
+      if (Math.abs(vel[1]) < 0.08) vel[1] = 0;
+      else vel[1] = -vel[1] * bounce;
+      vel[0] *= 1 - bounce * 0.35;
+      vel[2] *= 1 - bounce * 0.35;
+    }
+  }
+  return pos;
+}
+
 export function computeObjectState(object, time, analysis) {
   const p = (path) => propertyValue(object, path, time, analysis);
+  const physPos = simulatePhysics(object, time, analysis);
+  const spin = object?.physics?.enabled ? (object.physics.spin || [0, 0, 0]) : [0, 0, 0];
   return {
-    position: [p('transform.position.x'), p('transform.position.y'), p('transform.position.z')],
-    rotation: [p('transform.rotation.x'), p('transform.rotation.y'), p('transform.rotation.z')],
+    position: physPos || [p('transform.position.x'), p('transform.position.y'), p('transform.position.z')],
+    rotation: [0, 1, 2].map((i) => p(`transform.rotation.${'xyz'[i]}`) + (Number(spin[i]) || 0) * Math.max(0, Number(time) || 0)),
     scale: [p('transform.scale.x'), p('transform.scale.y'), p('transform.scale.z')],
     opacity: Math.max(0, Math.min(1, p('appearance.opacity'))),
     glow: Math.max(0, p('appearance.glow')),

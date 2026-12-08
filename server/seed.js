@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 6;
+const SEED_VERSION = 7;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -99,6 +99,12 @@ function effects(fields = {}) {
     dof: { enabled: false, blur: 0.01 },
     motionBlur: { enabled: false, amount: 0.4 },
     lensFlare: { enabled: false, intensity: 0.6, color: '#f5a524', position: [0.3, 0.2] },
+    scanlines: { enabled: false, amount: 0.35 },
+    glitch: { enabled: false, amount: 0.5 },
+    pixelate: { enabled: false, amount: 0.5 },
+    kaleidoscope: { enabled: false, segments: 6 },
+    neon: { enabled: false, amount: 0.6 },
+    thermal: { enabled: false, amount: 0.8 },
   }, fields);
 }
 
@@ -1091,6 +1097,241 @@ const OFFICIAL = [];
     id: 'sample-product-promo', title: 'Nova One — Product Promo', kind: 'sample', category: 'Promotional Videos',
     tags: 'product,promo,3d,commercial', description: 'A studio product spot with an orbiting camera, chrome wordmark and a pedestal lit in cyan. Drop in a GLB product model to replace the capsule.',
     thumbnail: '/thumbs/product-promo.svg', views: 10420, likes: 189, featured: 0, weight: 65, data,
+  });
+}
+
+// 16. METEOR TITLE CHASE --------------------------------------------------------
+{
+  const title = txt3d('METEOR Title', 'METEOR', {
+    id: 'txt_meteor', text: { size: 1.15, extrude: 0.3, bevel: 0.04, bevelSize: 0.02, letterSpacing: 0.1 },
+    transform: { position: [0, 2.5, 0] },
+    appearance: { color: '#ffffff', metalness: 0.9, roughness: 0.38, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0, glow: 0.25 },
+    material: { preset: 'tex-metal', texture: { src: '/media/tex/metal.png', repeat: [2, 2] } },
+  });
+  T(title, 'transform.position.z', [kf(0, -1.2), kf(4, 0.4), kf(10, 0)]);
+  T(title, 'appearance.opacity', [kf(0, 0), kf(1.2, 1)]);
+  const meteor = O('shape', 'Meteor Rock', {
+    shape: { kind: 'icosahedron' },
+    transform: { position: [-4.2, 3.4, 0.4], scale: [0.42, 0.42, 0.42] },
+    appearance: { color: '#ffffff', metalness: 0.02, roughness: 0.95 },
+    material: { preset: 'tex-rock', texture: { src: '/media/tex/rock.png', repeat: [2, 2] } },
+    fx: { tail: { enabled: true, type: 'asteroid', length: 1.5, count: 110, size: 0.07, spread: 0.1, color: '#ffb347', color2: '#8f8c87', opacity: 0.95 } },
+  });
+  T(meteor, 'transform.position.x', [kf(0, -4.2), kf(3.2, -1.2), kf(6.5, 2.2), kf(10, 4.6)]);
+  T(meteor, 'transform.position.y', [kf(0, 3.6), kf(3.2, 2.9), kf(6.5, 3.3), kf(10, 2.6)]);
+  T(meteor, 'transform.rotation.z', [kf(0, 0), kf(10, -3.4)]);
+  const sparks = O('particles', 'Ember Sparks', {
+    particles: { preset: 'sparks', count: 800, size: 0.03, speed: 0.8, spread: 8, color: '#ffb347', color2: '#f5a524', lifetime: 2.6, gravity: 0.1, opacity: 0.7, area: [11, 4.5, 3] },
+    transform: { position: [0, 1.8, -0.5] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#ffd9a0', 900, 'directional');
+  const data = project({
+    name: 'Meteor Title Chase', duration: 10,
+    background: { type: 'gradient', color: '#0d0a06', color2: '#2a1503' },
+    camera: camera({ position: [0, 2.2, 9.5], target: [0, 1.9, 0] }),
+    objects: [title, meteor, sparks, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.7, radius: 0.6, threshold: 0.65 }, vignette: { enabled: true, amount: 0.55 }, glitch: { enabled: true, amount: 0.18 } }),
+    meta: { category: '3D Typography', tags: ['meteor', 'asteroid-trail', 'metal-texture', 'title'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-meteor-title', title: 'Meteor Title Chase', kind: 'demo', category: '3D Typography',
+    tags: 'meteor,asteroid-trail,metal-texture,title',
+    description: 'A brushed-metal 3D title chased by a spinning meteor with a hot asteroid trail. Swap the texture map or retime the meteor path.',
+    thumbnail: '/thumbs/meteor-title.svg', views: 13940, likes: 286, featured: 1, weight: 88, data,
+  });
+}
+
+// 17. OCEAN WAVE TITLE ----------------------------------------------------------
+{
+  const title = txt3d('OCEAN Title', 'OCEAN', {
+    id: 'txt_ocean', text: { size: 1.2, extrude: 0.26, bevel: 0.05, bevelSize: 0.026, letterSpacing: 0.14 },
+    transform: { position: [0, 2.1, 0] },
+    appearance: { color: '#ffffff', metalness: 0.1, roughness: 0.14, reflectivity: 1.5, emissive: '#06222e', emissiveIntensity: 0.25, glow: 0.3 },
+    material: { preset: 'tex-water', texture: { src: '/media/tex/water.png', repeat: [2, 2], animate: true, speed: 0.03 } },
+  });
+  T(title, 'transform.position.y', [kf(0, 1.9), kf(2.5, 2.25), kf(5, 1.9), kf(7.5, 2.25), kf(10, 1.9)]);
+  T(title, 'transform.rotation.z', [kf(0, 0.03), kf(2.5, -0.03), kf(5, 0.03), kf(7.5, -0.03), kf(10, 0.03)]);
+  const bubbles = O('particles', 'Bubbles', {
+    particles: { preset: 'dust', count: 650, size: 0.035, speed: 0.32, spread: 9, color: '#bfe9ff', color2: '#38bdf8', lifetime: 5, gravity: -0.12, opacity: 0.6, area: [11, 4.5, 3] },
+    transform: { position: [0, 1.8, -0.5] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#bfe9ff', 800, 'directional');
+  const data = project({
+    name: 'Ocean Wave Title', duration: 10,
+    background: { type: 'gradient', color: '#02121c', color2: '#083242' },
+    camera: camera({ position: [0, 2.1, 9.5], target: [0, 1.9, 0] }),
+    objects: [title, bubbles, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.5, radius: 0.6, threshold: 0.7 }, vignette: { enabled: true, amount: 0.5 }, distortion: { enabled: true, amount: 0.12 } }),
+    meta: { category: 'Water & Nature', tags: ['ocean', 'water-texture', 'animated-texture', 'title'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-ocean-title', title: 'Ocean Wave Title', kind: 'sample', category: 'Water & Nature',
+    tags: 'ocean,water-texture,title,animated',
+    description: 'A living water texture flows across chunky 3D letters while bubbles rise around them. The texture animates itself - no keyframes needed for the flow.',
+    thumbnail: '/thumbs/ocean-title.svg', views: 9870, likes: 204, featured: 0, weight: 78, data,
+  });
+}
+
+// 18. VOLCANO ERUPTION INTRO ----------------------------------------------------
+{
+  const title = txt3d('VOLCANO Title', 'VOLCANO', {
+    id: 'txt_volcano', text: { size: 1.1, extrude: 0.32, bevel: 0.05, bevelSize: 0.024, letterSpacing: 0.12 },
+    transform: { position: [0, 2.4, 0] },
+    appearance: { color: '#ffffff', metalness: 0.1, roughness: 0.45, emissive: '#ff4400', emissiveIntensity: 0.7, glow: 0.8, shader: 'lava' },
+    material: { preset: 'lava-shader', texture: { src: '/media/tex/lava.png', repeat: [2, 2], animate: true, speed: 0.02 } },
+  });
+  T(title, 'transform.position.y', [kf(0, 3.4), kf(1.6, 2.4), kf(2.2, 2.55), kf(10, 2.4)]);
+  T(title, 'appearance.glow', [kf(0, 0.2), kf(1.6, 1.1), kf(10, 0.6)]);
+  const rockA = O('shape', 'Lava Rock A', {
+    shape: { kind: 'icosahedron' }, transform: { position: [-3.4, 0.6, -0.4], scale: [1.1, 0.8, 0.9] },
+    appearance: { color: '#ffffff', metalness: 0.02, roughness: 0.95 },
+    material: { preset: 'tex-rock', texture: { src: '/media/tex/rock.png', repeat: [2, 2] } },
+  });
+  const rockB = O('shape', 'Lava Rock B', {
+    shape: { kind: 'icosahedron' }, transform: { position: [3.5, 0.5, -0.6], scale: [0.9, 0.65, 0.8] },
+    appearance: { color: '#ffffff', metalness: 0.02, roughness: 0.95 },
+    material: { preset: 'tex-rock', texture: { src: '/media/tex/rock.png', repeat: [2, 2] } },
+  });
+  const debris = O('shape', 'Flying Debris', {
+    shape: { kind: 'tetra' }, transform: { position: [0, 4.6, 0.2], scale: [0.3, 0.3, 0.3] },
+    appearance: { color: '#ffffff', metalness: 0.05, roughness: 0.85, emissive: '#ff5a1a', emissiveIntensity: 0.5 },
+    material: { preset: 'tex-rock', texture: { src: '/media/tex/rock.png', repeat: [1, 1] } },
+    physics: { enabled: true, gravity: 4.2, wind: [0.4, 0, 0], velocity: [1.6, 2.2, 0], bounce: 0.5, floorY: 0.3, damping: 0.04, spin: [120, 40, 90] },
+    fx: { tail: { enabled: true, type: 'asteroid', length: 1.1, count: 90, size: 0.06, spread: 0.08, color: '#ff8a3d', color2: '#ff4400', opacity: 0.95 } },
+  });
+  const embers = O('particles', 'Eruption Embers', {
+    particles: { preset: 'explosion', count: 1100, size: 0.04, speed: 1.6, spread: 8, color: '#ff8a3d', color2: '#ffc24a', lifetime: 2.2, gravity: 0.25, opacity: 0.75, area: [10, 4.5, 3] },
+    transform: { position: [0, 1.4, -0.5] },
+  });
+  const keyLight = lightObj('Key Light', [3, 6, 5], '#ffb27a', 900, 'directional');
+  const data = project({
+    name: 'Volcano Eruption Intro', duration: 10,
+    background: { type: 'gradient', color: '#120605', color2: '#33100a' },
+    camera: camera({ position: [0, 2.2, 9.5], target: [0, 1.9, 0] }),
+    objects: [title, rockA, rockB, debris, embers, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.85, radius: 0.65, threshold: 0.6 }, vignette: { enabled: true, amount: 0.6 }, chromatic: { enabled: true, amount: 0.0012 } }),
+    meta: { category: 'VFX Samples', tags: ['volcano', 'lava', 'shader', 'physics', 'particles'] },
+  });
+  OFFICIAL.push({
+    id: 'sample-volcano-intro', title: 'Volcano Eruption Intro', kind: 'sample', category: 'VFX Samples',
+    tags: 'volcano,lava,shader,physics,eruption',
+    description: 'Molten shader letters erupt over rock-textured boulders while a physics debris chunk arcs through the air trailing asteroid fire.',
+    thumbnail: '/thumbs/volcano-intro.svg', views: 12180, likes: 257, featured: 0, weight: 82, data,
+  });
+}
+
+// 19. FAIRY DUST TAIL MAKER -----------------------------------------------------
+{
+  const knot = O('shape', 'Prism Knot', {
+    id: 'knot', shape: { kind: 'torusKnot' },
+    transform: { position: [0, 2, 0], scale: [0.8, 0.8, 0.8] },
+    appearance: { color: '#bfefff', metalness: 0.65, roughness: 0.12, reflectivity: 1.4, emissive: '#0a2432', emissiveIntensity: 0.35, glow: 0.4, shader: 'iridescent' },
+    material: { preset: 'iridescent' },
+    fx: { tail: { enabled: true, type: 'fairy', length: 1.5, count: 130, size: 0.05, spread: 0.14, color: '#f5c95c', color2: '#22d3ee', opacity: 0.95 } },
+  });
+  T(knot, 'transform.position.x', [kf(0, -2.4), kf(2.5, 0), kf(5, 2.4), kf(7.5, 0), kf(10, -2.4)]);
+  T(knot, 'transform.position.y', [kf(0, 2.1), kf(1.25, 2.9), kf(2.5, 2.1), kf(3.75, 1.4), kf(5, 2.1), kf(6.25, 2.9), kf(7.5, 2.1), kf(8.75, 1.4), kf(10, 2.1)]);
+  T(knot, 'transform.rotation.y', [kf(0, 0), kf(10, 4.4)]);
+  const label = txt2d('Preset Label', 'FAIRY DUST', {
+    text: { size: 0.34, letterSpacing: 0.3, weight: 700 },
+    appearance: { color: '#f5d98a', emissive: '#f5a524', emissiveIntensity: 0.6, glow: 0.7 },
+    transform: { position: [0, 0.85, 0.4] },
+  });
+  const motes = O('particles', 'Magic Motes', {
+    particles: { preset: 'energy', count: 420, size: 0.028, speed: 0.4, spread: 7, color: '#c084fc', color2: '#22d3ee', lifetime: 3.6, gravity: -0.04, opacity: 0.65, area: [10, 4, 3] },
+    transform: { position: [0, 1.8, -0.6] },
+  });
+  const keyLight = lightObj('Key Light', [4, 6, 5], '#d9c8ff', 800, 'directional');
+  const data = project({
+    name: 'Fairy Dust Tail Maker', duration: 10,
+    background: { type: 'gradient', color: '#0d0716', color2: '#24103a' },
+    camera: camera({ position: [0, 2.1, 9.5], target: [0, 1.9, 0] }),
+    objects: [knot, label, motes, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.8, radius: 0.65, threshold: 0.6 }, vignette: { enabled: true, amount: 0.5 } }),
+    meta: { category: 'Presets', tags: ['fairy-tail', 'iridescent', 'shader', 'preset'] },
+  });
+  OFFICIAL.push({
+    id: 'preset-fairy-maker', title: 'Fairy Dust Tail Maker', kind: 'preset', category: 'Presets',
+    tags: 'fairy-tail,iridescent,shader,trail',
+    description: 'An iridescent prism knot loops through the frame streaming fairy dust. Attach the tail to any layer and it follows your motion.',
+    thumbnail: '/thumbs/fairy-maker.svg', views: 15320, likes: 318, featured: 1, weight: 90, data,
+  });
+}
+
+// 20. SMOKE SIGNAL TITLE --------------------------------------------------------
+{
+  const title = txt3d('SMOKE Signal', 'SMOKE', {
+    id: 'txt_smoke', text: { size: 1.05, extrude: 0.24, bevel: 0.03, bevelSize: 0.018, letterSpacing: 0.16 },
+    transform: { position: [0, 2.2, 0] },
+    appearance: { color: '#ffffff', metalness: 0.02, roughness: 0.95 },
+    material: { preset: 'tex-rock', texture: { src: '/media/tex/rock.png', repeat: [2, 2] } },
+    fx: { tail: { enabled: true, type: 'smoke', length: 2.2, count: 110, size: 0.17, spread: 0.2, color: '#8fa3b3', color2: '#3d4a55', opacity: 0.55 } },
+  });
+  T(title, 'transform.position.x', [kf(0, -1.6), kf(5, 0.2), kf(10, 1.8)]);
+  T(title, 'transform.position.y', [kf(0, 1.7), kf(5, 2.3), kf(10, 1.9)]);
+  T(title, 'transform.rotation.y', [kf(0, -0.25), kf(10, 0.25)]);
+  const smoke = O('particles', 'Ambient Smoke', {
+    particles: { preset: 'smoke', count: 340, size: 0.3, speed: 0.3, spread: 8, color: '#8fa3b3', color2: '#141a20', lifetime: 5.5, gravity: -0.02, opacity: 0.4, area: [11, 4, 3] },
+    transform: { position: [0, 1.6, -0.8] },
+  });
+  const keyLight = lightObj('Key Light', [-4, 6, 5], '#cfe0ee', 750, 'directional');
+  const data = project({
+    name: 'Smoke Signal Title', duration: 10,
+    background: { type: 'gradient', color: '#0a0d10', color2: '#1c2329' },
+    camera: camera({ position: [0, 2.1, 9.5], target: [0, 1.9, 0] }),
+    objects: [title, smoke, keyLight],
+    effects: effects({ vignette: { enabled: true, amount: 0.6 }, grade: { enabled: true, contrast: 1.08, saturation: 0.85, temperature: -0.05 } }),
+    meta: { category: 'Presets', tags: ['smoke', 'smoke-tail', 'rock-texture', 'preset'] },
+  });
+  OFFICIAL.push({
+    id: 'preset-smoke-signal', title: 'Smoke Signal Title', kind: 'preset', category: 'Presets',
+    tags: 'smoke,smoke-tail,rock-texture,title',
+    description: 'A stone-textured title drifts through frame dragging a soft smoke trail behind it. Swap the tail type for fire, magic or fairy dust.',
+    thumbnail: '/thumbs/smoke-signal.svg', views: 8640, likes: 171, featured: 0, weight: 72, data,
+  });
+}
+
+// 21. GRAVITY PLAYGROUND --------------------------------------------------------
+{
+  const ground = O('shape', 'Land Ground', {
+    shape: { kind: 'plane' },
+    transform: { position: [0, 0.02, 0], rotation: [-Math.PI / 2, 0, 0], scale: [7, 4.5, 1] },
+    appearance: { color: '#ffffff', metalness: 0, roughness: 0.92 },
+    material: { preset: 'tex-land', texture: { src: '/media/tex/land.png', repeat: [3, 3] } },
+  });
+  const ball = (name, x, y, color, velocity, spin) => O('shape', name, {
+    shape: { kind: 'sphere' },
+    transform: { position: [x, y, 0.2], scale: [0.38, 0.38, 0.38] },
+    appearance: { color, metalness: 0.35, roughness: 0.3, emissive: color, emissiveIntensity: 0.35, glow: 0.5 },
+    physics: { enabled: true, gravity: 5.2, wind: [0, 0, 0], velocity, bounce: 0.62, floorY: 0.4, damping: 0.03, spin },
+  });
+  const balls = [
+    ball('Cyan Ball', -3.2, 4.4, '#22d3ee', [1.2, 0, 0], [30, 60, 0]),
+    ball('Amber Ball', -1.4, 5.6, '#f5a524', [0.4, -0.5, 0], [0, 40, 80]),
+    ball('Pink Ball', 0.4, 4.9, '#ff4f9a', [-0.8, 0.4, 0], [70, 0, 20]),
+    ball('Violet Ball', 2.1, 5.9, '#a78bfa', [-0.3, 0, 0], [20, 90, 0]),
+    ball('Green Ball', 3.4, 4.2, '#34d399', [-1.4, 0.6, 0], [0, 0, 50]),
+  ];
+  balls[2].fx = { tail: { enabled: true, type: 'magic', length: 1.1, count: 80, size: 0.05, spread: 0.1, color: '#ff4f9a', color2: '#c084fc', opacity: 0.9 } };
+  const title = txt2d('GRAVITY Label', 'GRAVITY PLAYGROUND', {
+    text: { size: 0.3, letterSpacing: 0.24, weight: 700 },
+    appearance: { color: '#bfe9ff', emissive: '#22d3ee', emissiveIntensity: 0.5, glow: 0.6 },
+    transform: { position: [0, 4.35, 0.4] },
+  });
+  const keyLight = lightObj('Key Light', [4, 7, 5], '#d9f2ff', 900, 'directional');
+  const data = project({
+    name: 'Gravity Playground', duration: 10,
+    background: { type: 'gradient', color: '#05080c', color2: '#0c1a22' },
+    camera: camera({ position: [0, 2.6, 10.5], target: [0, 1.8, 0] }),
+    objects: [ground, ...balls, title, keyLight],
+    effects: effects({ bloom: { enabled: true, strength: 0.6, radius: 0.6, threshold: 0.65 }, vignette: { enabled: true, amount: 0.5 } }),
+    meta: { category: 'VFX Samples', tags: ['physics', 'gravity', 'bounce', 'land-texture'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-gravity-play', title: 'Gravity Playground', kind: 'demo', category: 'VFX Samples',
+    tags: 'physics,gravity,bounce,land-texture,sample',
+    description: 'Five physics balls drop, spin and bounce over a land-textured ground - zero keyframes. Tweak gravity, bounce or wind and replay.',
+    thumbnail: '/thumbs/gravity-play.svg', views: 11860, likes: 243, featured: 0, weight: 84, data,
   });
 }
 

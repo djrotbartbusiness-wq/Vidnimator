@@ -3,13 +3,14 @@ import {
   Aperture, AudioLines, BadgeCheck, Boxes, CaseSensitive, ChevronRight, CircleDot,
   Eye, EyeOff, FileImage, Film, Folder, Layers as LayersIcon, Lightbulb, Lock, LockOpen,
   Palette, RotateCcw, Sparkles, Trash2, Type, Upload, Wand2, Waves, X, Camera, Focus,
-  SlidersHorizontal, Image as ImageIcon,
+  SlidersHorizontal, Image as ImageIcon, Flame, Rocket, Wind, CloudFog,
 } from 'lucide-react';
 import { useStore, selectSelected, selectTracks } from '../store.js';
 import {
   MATERIALS, SHAPES, PARTICLE_PRESETS, TRACK_GROUPS, FONT_OPTIONS_3D, FONT_OPTIONS_2D,
   MATERIALS as MATS, CAMERA_PRESETS, ANIMATION_PRESETS, TYPE_LABELS, deg2rad, rad2deg,
-  DEFAULT_EFFECTS,
+  DEFAULT_EFFECTS, applyMaterial, FILTER_PRESETS, filterPresetPatch,
+  DEFAULT_PHYSICS, DEFAULT_TAIL, TAIL_PRESETS,
 } from '../lib/model.js';
 import { ColorField, Empty, Field, NumberInput, Section, Select, Slider, Toggle, Vec3 } from './ui.jsx';
 
@@ -442,10 +443,10 @@ function MaterialPanel({ obj, id }) {
             style={{ '--swatch': m.swatch }}
             title={m.name}
             onClick={() => {
-              const mat = MATS.find((x) => x.id === m.id);
-              setObjectProp(id, 'appearance', { ...obj.appearance, ...mat.appearance }, { history: true, label: `Material: ${m.name}` });
-              setObjectProp(id, 'material.preset', m.id);
-              if (mat.wireframe) setObjectProp(id, 'shape.wireframe', true);
+              const next = applyMaterial(obj, m.id);
+              setObjectProp(id, 'appearance', next.appearance, { history: true, label: `Material: ${m.name}` });
+              setObjectProp(id, 'material', next.material);
+              if (next.shape?.wireframe) setObjectProp(id, 'shape.wireframe', true);
             }}
           >
             <span>{m.name}</span>
@@ -475,6 +476,91 @@ function MaterialPanel({ obj, id }) {
       </div>
       <Select label="Filtering" value={texture.filtering || 'linear'} onChange={(v) => setTex('filtering', v)} options={[{ value: 'linear', label: 'Linear' }, { value: 'nearest', label: 'Nearest' }]} />
       <div className="tiny dim">UV wrapping, filtering and normal/bump maps apply to this layer only.</div>
+    </Section>
+  );
+}
+
+function PhysicsPanel({ obj, id }) {
+  const setObjectProp = useStore((s) => s.setObjectProp);
+  const phys = {
+    ...DEFAULT_PHYSICS,
+    ...(obj.physics || {}),
+    wind: obj.physics?.wind || DEFAULT_PHYSICS.wind,
+    velocity: obj.physics?.velocity || DEFAULT_PHYSICS.velocity,
+    spin: obj.physics?.spin || DEFAULT_PHYSICS.spin,
+  };
+  const set = (path, value, history = false) => setObjectProp(id, path, value, history ? { history: true, label: 'Physics' } : {});
+  return (
+    <Section title="Physics" defaultOpen={!!phys.enabled} actions={<Wind size={10} />}>
+      <Toggle label="Physics simulation" checked={!!phys.enabled} onChange={(v) => set('physics.enabled', v, true)} hint="no keyframes needed" />
+      {phys.enabled ? (
+        <>
+          <Row label="Gravity"><Slider value={phys.gravity} min={0} max={20} step={0.1} onChange={(v) => set('physics.gravity', v)} /></Row>
+          <Row label="Bounce"><Slider value={phys.bounce} min={0} max={1} step={0.01} onChange={(v) => set('physics.bounce', v)} /></Row>
+          <Row label="Damping"><Slider value={phys.damping} min={0} max={2} step={0.01} onChange={(v) => set('physics.damping', v)} /></Row>
+          <Row label="Floor Y"><Slider value={phys.floorY} min={-6} max={6} step={0.05} onChange={(v) => set('physics.floorY', v)} /></Row>
+          <Row label="Initial velocity" hint="units / sec"><Vec3 value={phys.velocity} step={0.1} onChange={(v) => set('physics.velocity', v)} /></Row>
+          <Row label="Wind force"><Vec3 value={phys.wind} step={0.1} onChange={(v) => set('physics.wind', v)} /></Row>
+          <Row label="Spin" hint="degrees / sec"><Vec3 value={phys.spin} step={5} onChange={(v) => set('physics.spin', v)} /></Row>
+          <div className="tiny dim">The layer starts at its position at t=0, then gravity, wind and bounce take over. Deterministic — preview and export match frame for frame.</div>
+        </>
+      ) : (
+        <div className="tiny dim">Enable physics to drop, throw or bounce this layer with gravity instead of keyframes. Great for falling rocks, debris and playful titles.</div>
+      )}
+    </Section>
+  );
+}
+
+const TAIL_ICONS = { fairy: Sparkles, magic: Wand2, smoke: CloudFog, asteroid: Rocket };
+
+function TailPanel({ obj, id }) {
+  const setObjectProp = useStore((s) => s.setObjectProp);
+  const tail = { ...DEFAULT_TAIL, enabled: false, ...(obj.fx?.tail || {}) };
+  const set = (field, value, history = false) => setObjectProp(id, `fx.tail.${field}`, value, history ? { history: true, label: 'Tail FX' } : {});
+  const applyPreset = (preset) => {
+    setObjectProp(id, 'fx.tail', { ...tail, enabled: true, type: preset.id, color: preset.color, color2: preset.color2, size: preset.size, length: preset.length }, { history: true, label: `Tail: ${preset.label}` });
+  };
+  return (
+    <Section title="Tail FX" defaultOpen={!!tail.enabled} actions={<Sparkles size={10} />}>
+      <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+        {TAIL_PRESETS.map((preset) => {
+          const Icon = TAIL_ICONS[preset.id] || Sparkles;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className={`btn sm ${tail.enabled && tail.type === preset.id ? 'primary' : ''}`}
+              onClick={() => applyPreset(preset)}
+              title={preset.label}
+            >
+              <Icon />{preset.label}
+            </button>
+          );
+        })}
+      </div>
+      <Toggle label="Tail enabled" checked={!!tail.enabled} onChange={(v) => set('enabled', v, true)} />
+      {tail.enabled ? (
+        <>
+          <Select label="Tail type" value={tail.type} onChange={(v) => set('type', v, true)} options={[
+            { value: 'fairy', label: 'Fairy Trail — sparkling dust' },
+            { value: 'magic', label: 'Magic Swirl — spiralling motes' },
+            { value: 'smoke', label: 'Smoke Trail — soft puffs' },
+            { value: 'asteroid', label: 'Asteroid Trail — hot debris' },
+          ]} />
+          <Row label="Length (sec)"><Slider value={tail.length} min={0.2} max={4} step={0.05} onChange={(v) => set('length', v)} /></Row>
+          <Row label="Particles"><Slider value={tail.count} min={10} max={400} step={5} onChange={(v) => set('count', Math.round(v))} /></Row>
+          <Row label="Particle size"><Slider value={tail.size} min={0.01} max={0.4} step={0.005} onChange={(v) => set('size', v)} /></Row>
+          <Row label="Spread"><Slider value={tail.spread} min={0} max={0.8} step={0.01} onChange={(v) => set('spread', v)} /></Row>
+          <Row label="Opacity"><Slider value={tail.opacity} min={0} max={1} step={0.01} onChange={(v) => set('opacity', v)} /></Row>
+          <div className="insp-grid2">
+            <ColorField label="Core color" value={tail.color} onChange={(v) => set('color', v)} />
+            <ColorField label="Trail color" value={tail.color2} onChange={(v) => set('color2', v)} />
+          </div>
+          <div className="tiny dim">The tail follows this layer's past positions — combine with animation or physics for comet, rocket and wand trails.</div>
+        </>
+      ) : (
+        <div className="tiny dim">Pick a trail style above to stream fairy dust, magic swirls, smoke or asteroid debris behind this layer.</div>
+      )}
     </Section>
   );
 }
@@ -639,6 +725,12 @@ const EFFECT_CONTROLS = {
   dof: [['blur', 'Blur', 0, 0.05, 0.001]],
   motionBlur: [['amount', 'Amount', 0, 1, 0.01]],
   lensFlare: [['intensity', 'Intensity', 0, 2, 0.01]],
+  scanlines: [['amount', 'Density', 0, 1, 0.01]],
+  glitch: [['amount', 'Amount', 0, 1, 0.01]],
+  pixelate: [['amount', 'Amount', 0, 1, 0.01]],
+  kaleidoscope: [['segments', 'Segments', 2, 24, 1]],
+  neon: [['amount', 'Amount', 0, 1, 0.01]],
+  thermal: [['amount', 'Amount', 0, 1, 0.01]],
 };
 
 function EffectsPanel() {
@@ -646,8 +738,29 @@ function EffectsPanel() {
   const updateProject = useStore((s) => s.updateProject);
   const applyEffect = useStore((s) => s.applyEffect);
   const set = (field, patch, history = false) => updateProject((p) => { p.effects[field] = { ...p.effects[field], ...patch }; }, history ? { history: true, label: 'Effect' } : {});
+  const applyFilterPreset = (id) => {
+    const patch = filterPresetPatch(id);
+    if (!patch) return;
+    updateProject((p) => {
+      const next = {};
+      for (const [field, defaults] of Object.entries(DEFAULT_EFFECTS)) {
+        next[field] = { ...defaults, ...(patch[field] || {}), enabled: Boolean(patch[field]?.enabled) };
+      }
+      p.effects = next;
+    }, { history: true, label: 'Filter preset' });
+  };
   return (
     <>
+      <Section title="Filter Looks" defaultOpen actions={<Sparkles size={10} />}>
+        <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+          {FILTER_PRESETS.map((preset) => (
+            <button key={preset.id} type="button" className="btn sm" onClick={() => applyFilterPreset(preset.id)} title={`Apply the ${preset.label} filter look`}>
+              <Sparkles />{preset.label}
+            </button>
+          ))}
+        </div>
+        <div className="tiny dim">One click grades the whole frame. Fine-tune individual effects below.</div>
+      </Section>
       {Object.entries(DEFAULT_EFFECTS).map(([field, defaults]) => {
         const current = { ...defaults, ...(effects[field] || {}) };
         const controls = EFFECT_CONTROLS[field] || [];
@@ -749,6 +862,8 @@ export default function Inspector() {
               {obj.type === 'light' ? <LightPanel obj={obj} id={obj.id} /> : null}
               <AppearancePanel obj={obj} id={obj.id} />
               {(obj.type === 'text3d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image') ? <MaterialPanel obj={obj} id={obj.id} /> : null}
+              {obj.type !== 'particles' && obj.type !== 'light' ? <PhysicsPanel obj={obj} id={obj.id} /> : null}
+              {(obj.type === 'text3d' || obj.type === 'text2d' || obj.type === 'shape' || obj.type === 'model' || obj.type === 'image' || obj.type === 'video') ? <TailPanel obj={obj} id={obj.id} /> : null}
               <AudioMappings target={obj.id} maps={maps} />
               <AnimationPanel obj={obj} id={obj.id} />
             </>

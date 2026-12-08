@@ -13,12 +13,15 @@ export function deepMerge(a, b) {
   return b;
 }
 
+const AXIS_INDEX = { x: 0, y: 1, z: 2, w: 3 };
+
 export const getPath = (obj, path) => {
   if (!obj || !path) return undefined;
   let cur = obj;
   for (const key of String(path).split('.')) {
     if (cur == null) return undefined;
-    cur = cur[key];
+    // Vec3 fields are stored as arrays ([x, y, z]) but addressed as .x/.y/.z
+    cur = Array.isArray(cur) && key in AXIS_INDEX ? cur[AXIS_INDEX[key]] : cur[key];
   }
   return cur;
 };
@@ -30,7 +33,9 @@ export function setPath(obj, path, value) {
     if (cur[keys[i]] == null || typeof cur[keys[i]] !== 'object') cur[keys[i]] = {};
     cur = cur[keys[i]];
   }
-  cur[keys[keys.length - 1]] = value;
+  const last = keys[keys.length - 1];
+  if (Array.isArray(cur) && last in AXIS_INDEX) cur[AXIS_INDEX[last]] = value;
+  else cur[last] = value;
   return obj;
 }
 
@@ -60,6 +65,12 @@ export const DEFAULT_EFFECTS = {
   dof: { enabled: false, blur: 0.01 },
   motionBlur: { enabled: false, amount: 0.4 },
   lensFlare: { enabled: false, intensity: 0.6, color: '#f5a524', position: [0.3, 0.2] },
+  scanlines: { enabled: false, amount: 0.35 },
+  glitch: { enabled: false, amount: 0.5 },
+  pixelate: { enabled: false, amount: 0.5 },
+  kaleidoscope: { enabled: false, segments: 6 },
+  neon: { enabled: false, amount: 0.6 },
+  thermal: { enabled: false, amount: 0.8 },
 };
 
 export const DEFAULT_BACKGROUND = {
@@ -133,9 +144,32 @@ export function objectDefaults(type = 'shape') {
     },
     tracks: {},
     audioMap: [],
+    physics: {
+      enabled: false, gravity: 4.5, wind: [0, 0, 0], velocity: [0, 0, 0],
+      bounce: 0.55, floorY: 0, damping: 0.08, spin: [0, 0, 0],
+    },
+    fx: {
+      tail: {
+        enabled: false, type: 'fairy', length: 1.2, count: 90, size: 0.06,
+        spread: 0.12, color: '#f5c95c', color2: '#22d3ee', opacity: 0.9,
+      },
+    },
     meta: {},
   };
 }
+
+export const DEFAULT_PHYSICS = {
+  gravity: 4.5, wind: [0, 0, 0], velocity: [0, 0, 0], bounce: 0.55, floorY: 0, damping: 0.08, spin: [0, 0, 0],
+};
+export const DEFAULT_TAIL = {
+  type: 'fairy', length: 1.2, count: 90, size: 0.06, spread: 0.12, color: '#f5c95c', color2: '#22d3ee', opacity: 0.9,
+};
+export const TAIL_PRESETS = [
+  { id: 'fairy', label: 'Fairy Trail', color: '#f5c95c', color2: '#22d3ee', size: 0.045, length: 1.4 },
+  { id: 'magic', label: 'Magic Swirl', color: '#c084fc', color2: '#22d3ee', size: 0.055, length: 1.6 },
+  { id: 'smoke', label: 'Smoke Trail', color: '#8fa3b3', color2: '#3d4a55', size: 0.16, length: 2.2 },
+  { id: 'asteroid', label: 'Asteroid Trail', color: '#ffb347', color2: '#8f8c87', size: 0.07, length: 1.5 },
+];
 
 export function createObject(type, props = {}) {
   const base = objectDefaults(type);
@@ -201,6 +235,18 @@ export const MATERIALS = [
   { id: 'liquid', name: 'Liquid Metal', group: 'Metal', swatch: '#c7d9e8', appearance: { color: '#c7d9e8', metalness: 1, roughness: 0.06, emissive: '#08141c', emissiveIntensity: 0.2, glow: 0.3 } },
   { id: 'fire', name: 'Ember Fire', group: 'Light', swatch: '#ff6a00', appearance: { color: '#1b0704', metalness: 0.6, roughness: 0.3, emissive: '#ff6a00', emissiveIntensity: 2.2, glow: 1.4 } },
   { id: 'wireframe', name: 'Wireframe', group: 'Special', swatch: '#22d3ee', appearance: { color: '#22d3ee', metalness: 0.3, roughness: 0.4, emissive: '#22d3ee', emissiveIntensity: 0.7, glow: 0.4 }, wireframe: true },
+  // Image-texture materials (procedural textures in /media/tex). Work on
+  // 3D text and shapes; applyTexture maps them over the surface UVs.
+  { id: 'tex-metal', name: 'Brushed Metal Texture', group: 'Texture', swatch: '#9faab4', texture: { src: '/media/tex/metal.png', repeat: [2, 2] }, appearance: { color: '#ffffff', metalness: 0.9, roughness: 0.38, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-water', name: 'Water Texture', group: 'Texture', swatch: '#2e9ec9', texture: { src: '/media/tex/water.png', repeat: [2, 2], animate: true, speed: 0.03 }, appearance: { color: '#ffffff', metalness: 0.1, roughness: 0.14, reflectivity: 1.5, emissive: '#06222e', emissiveIntensity: 0.25 } },
+  { id: 'tex-rock', name: 'Rock Texture', group: 'Texture', swatch: '#8f8c87', texture: { src: '/media/tex/rock.png', repeat: [2, 2] }, appearance: { color: '#ffffff', metalness: 0.02, roughness: 0.95, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-land', name: 'Land Texture', group: 'Texture', swatch: '#5d7a3a', texture: { src: '/media/tex/land.png', repeat: [2, 2] }, appearance: { color: '#ffffff', metalness: 0, roughness: 0.92, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-marble', name: 'Marble Texture', group: 'Texture', swatch: '#e8ecef', texture: { src: '/media/tex/marble.png', repeat: [1, 1] }, appearance: { color: '#ffffff', metalness: 0.15, roughness: 0.22, reflectivity: 1.1, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-lava', name: 'Lava Texture', group: 'Texture', swatch: '#e04a12', texture: { src: '/media/tex/lava.png', repeat: [2, 2], animate: true, speed: 0.015 }, appearance: { color: '#ffffff', metalness: 0.05, roughness: 0.55, emissive: '#ff4400', emissiveIntensity: 0.55, glow: 0.7 } },
+  // Premium GLSL shader materials (injected into MeshStandardMaterial).
+  { id: 'iridescent', name: 'Iridescent Prism', group: 'Shader', swatch: '#7cf7ff', shader: 'iridescent', appearance: { color: '#bfefff', metalness: 0.65, roughness: 0.12, reflectivity: 1.4, emissive: '#0a2432', emissiveIntensity: 0.35, glow: 0.4 } },
+  { id: 'lava-shader', name: 'Molten Shader', group: 'Shader', swatch: '#ff5a1a', shader: 'lava', texture: { src: '/media/tex/lava.png', repeat: [2, 2], animate: true, speed: 0.02 }, appearance: { color: '#ffffff', metalness: 0.1, roughness: 0.45, emissive: '#ff4400', emissiveIntensity: 0.7, glow: 0.8 } },
+  { id: 'plasma', name: 'Energy Plasma', group: 'Shader', swatch: '#c084fc', shader: 'plasma', appearance: { color: '#1b0530', metalness: 0.4, roughness: 0.3, emissive: '#7c3aed', emissiveIntensity: 0.9, glow: 1.1 } },
 ];
 
 export const SHAPES = [
@@ -243,7 +289,39 @@ export const EFFECTS = [
   { id: 'dof', label: 'Depth of Field', field: 'dof', defaultValue: { blur: 0.012 } },
   { id: 'motionBlur', label: 'Motion Blur', field: 'motionBlur', defaultValue: { amount: 0.5 } },
   { id: 'lensFlare', label: 'Lens Flare', field: 'lensFlare', defaultValue: { intensity: 0.7, color: '#f5a524', position: [0.3, 0.2] } },
+  { id: 'scanlines', label: 'Scanlines', field: 'scanlines', defaultValue: { amount: 0.35 } },
+  { id: 'glitch', label: 'Glitch', field: 'glitch', defaultValue: { amount: 0.5 } },
+  { id: 'pixelate', label: 'Pixelate', field: 'pixelate', defaultValue: { amount: 0.5 } },
+  { id: 'kaleidoscope', label: 'Kaleidoscope', field: 'kaleidoscope', defaultValue: { segments: 6 } },
+  { id: 'neon', label: 'Neon Pop', field: 'neon', defaultValue: { amount: 0.6 } },
+  { id: 'thermal', label: 'Thermal Vision', field: 'thermal', defaultValue: { amount: 0.8 } },
 ];
+
+const fxPatch = (patch) => {
+  const out = {};
+  for (const f of Object.values(DEFAULT_EFFECTS)) out[f] = { enabled: false };
+  for (const [field, values] of Object.entries(patch)) out[field] = { enabled: true, ...values };
+  return out;
+};
+
+// One-click premium filter looks for the FX tab. Each preset patches the
+// whole effects rack (disabled fields reset to their defaults).
+export const FILTER_PRESETS = [
+  { id: 'clean', label: 'Clean', patch: {} },
+  { id: 'cinematic', label: 'Cinematic', patch: { grade: { contrast: 1.12, saturation: 0.92, temperature: -0.08 }, vignette: { amount: 0.65 }, grain: { amount: 0.045 }, bloom: { strength: 0.45, radius: 0.55, threshold: 0.75 } } },
+  { id: 'vhs', label: 'VHS Tape', patch: { scanlines: { amount: 0.55 }, glitch: { amount: 0.35 }, chromatic: { amount: 0.004 }, grain: { amount: 0.09 }, grade: { contrast: 1.02, saturation: 1.12, temperature: 0.06 }, vignette: { amount: 0.5 } } },
+  { id: 'cyber-neon', label: 'Cyber Neon', patch: { neon: { amount: 0.85 }, chromatic: { amount: 0.0025 }, bloom: { strength: 0.9, radius: 0.7, threshold: 0.55 }, grade: { contrast: 1.15, saturation: 1.3, temperature: -0.05 } } },
+  { id: 'glitchcore', label: 'Glitchcore', patch: { glitch: { amount: 0.9 }, chromatic: { amount: 0.006 }, pixelate: { amount: 0.3 }, scanlines: { amount: 0.3 } } },
+  { id: 'pixel-rush', label: 'Pixel Rush', patch: { pixelate: { amount: 0.75 }, neon: { amount: 0.35 } } },
+  { id: 'kaleido-dream', label: 'Kaleido Dream', patch: { kaleidoscope: { segments: 8 }, bloom: { strength: 0.7, radius: 0.65, threshold: 0.6 }, grade: { saturation: 1.2, contrast: 1.05, temperature: 0 } } },
+  { id: 'thermal-lab', label: 'Thermal Lab', patch: { thermal: { amount: 1 }, scanlines: { amount: 0.25 }, vignette: { amount: 0.4 } } },
+  { id: 'noir-film', label: 'Noir Film', patch: { grade: { contrast: 1.22, saturation: 0.12, temperature: -0.12 }, grain: { amount: 0.08 }, vignette: { amount: 0.75 } } },
+  { id: 'sunset-dream', label: 'Sunset Dream', patch: { grade: { contrast: 1.05, saturation: 1.15, temperature: 0.35 }, lensFlare: { intensity: 0.8, color: '#ff8c42', position: [0.5, 0.72] }, bloom: { strength: 0.65, radius: 0.7, threshold: 0.65 }, vignette: { amount: 0.35 } } },
+];
+export function filterPresetPatch(id) {
+  const preset = FILTER_PRESETS.find((p) => p.id === id);
+  return preset ? fxPatch(preset.patch) : null;
+}
 
 export const GRADIENT_PRESETS = [
   { id: 'graphite', label: 'Graphite Studio', color: '#05070b', color2: '#0c1a22' },
@@ -301,6 +379,12 @@ export const TEMPLATES = [
   { id: 'preset-hologram', name: 'Hologram Title Preset', category: 'Presets', kind: 'preset', thumb: '/thumbs/hologram-title.svg' },
   { id: 'sample-particle-storm', name: 'Particle Storm', category: 'VFX Samples', kind: 'sample', thumb: '/thumbs/particle-storm.svg' },
   { id: 'sample-product-promo', name: 'Nova One Product Promo', category: 'Promotional Videos', kind: 'sample', thumb: '/thumbs/product-promo.svg' },
+  { id: 'demo-meteor-title', name: 'Meteor Title Chase', category: '3D Typography', kind: 'demo', thumb: '/thumbs/meteor-title.svg' },
+  { id: 'sample-ocean-title', name: 'Ocean Wave Title', category: 'Water & Nature', kind: 'sample', thumb: '/thumbs/ocean-title.svg' },
+  { id: 'sample-volcano-intro', name: 'Volcano Eruption Intro', category: 'VFX Samples', kind: 'sample', thumb: '/thumbs/volcano-intro.svg' },
+  { id: 'preset-fairy-maker', name: 'Fairy Dust Tail Maker', category: 'Presets', kind: 'preset', thumb: '/thumbs/fairy-maker.svg' },
+  { id: 'preset-smoke-signal', name: 'Smoke Signal Title', category: 'Presets', kind: 'preset', thumb: '/thumbs/smoke-signal.svg' },
+  { id: 'demo-gravity-play', name: 'Gravity Playground', category: 'VFX Samples', kind: 'demo', thumb: '/thumbs/gravity-play.svg' },
 ];
 
 export const ASSET_TABS = [
@@ -520,6 +604,22 @@ export function applyMaterial(obj, material) {
   if (!mat) return out;
   out.material = { ...(out.material || {}), preset: mat.id };
   out.appearance = { ...(out.appearance || {}), ...mat.appearance };
+  if (mat.shader) out.appearance.shader = mat.shader;
+  else delete out.appearance.shader;
+  if (mat.texture) {
+    out.material.texture = {
+      ...(out.material?.texture || {}),
+      src: mat.texture.src || null,
+      repeat: mat.texture.repeat || [1, 1],
+      offset: [0, 0],
+      animate: Boolean(mat.texture.animate),
+      speed: Number(mat.texture.speed) || 0,
+      normalMap: out.material?.texture?.normalMap || null,
+      bumpMap: out.material?.texture?.bumpMap || null,
+    };
+  } else if (out.material?.texture) {
+    out.material.texture = { ...out.material.texture, animate: false, speed: 0 };
+  }
   if (mat.wireframe) out.shape = { ...(out.shape || {}), wireframe: true };
   return out;
 }
@@ -532,11 +632,7 @@ export function createTextObject(kind, opts = {}) {
     name: opts.name || (kind === 'text3d' ? '3D Title' : '2D Text'),
   });
   if (opts.material) {
-    const mat = MATERIALS.find((m) => m.id === opts.material);
-    if (mat) {
-      obj.appearance = { ...obj.appearance, ...mat.appearance };
-      obj.material.preset = mat.id;
-    }
+    return applyMaterial(obj, opts.material);
   }
   return obj;
 }
