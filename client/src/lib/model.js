@@ -326,6 +326,7 @@ export const FILTER_PRESETS = [
   { id: 'thermal-lab', label: 'Thermal Lab', patch: { thermal: { amount: 1 }, scanlines: { amount: 0.25 }, vignette: { amount: 0.4 } } },
   { id: 'noir-film', label: 'Noir Film', patch: { grade: { contrast: 1.22, saturation: 0.12, temperature: -0.12 }, grain: { amount: 0.08 }, vignette: { amount: 0.75 } } },
   { id: 'sunset-dream', label: 'Sunset Dream', patch: { grade: { contrast: 1.05, saturation: 1.15, temperature: 0.35 }, lensFlare: { intensity: 0.8, color: '#ff8c42', position: [0.5, 0.72] }, bloom: { strength: 0.65, radius: 0.7, threshold: 0.65 }, vignette: { amount: 0.35 } } },
+  { id: 'action-speed', label: 'Action Speed', patch: { motionBlur: { amount: 0.6 }, chromatic: { amount: 0.002 }, grade: { contrast: 1.12, saturation: 1.08, temperature: 0 }, vignette: { amount: 0.5 } } },
 ];
 export function filterPresetPatch(id) {
   const preset = FILTER_PRESETS.find((p) => p.id === id);

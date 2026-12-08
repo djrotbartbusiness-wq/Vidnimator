@@ -454,6 +454,19 @@ export class SceneRuntime {
     this.resizeComposer();
   }
 
+  // Fresh motion-blur buffer: used when capture starts/ends and when the
+  // playhead jumps, so preview ghosts never bleed into exports (and vice versa).
+  resetMotionBlur() {
+    if (!this.composer || !this.afterimage) return;
+    const idx = this.composer.passes.indexOf(this.afterimage);
+    const damp = this.afterimage.uniforms?.damp?.value ?? 0.5;
+    this.afterimage.dispose?.();
+    const fresh = new AfterimagePass(damp);
+    if (idx >= 0) this.composer.passes.splice(idx, 1, fresh);
+    else this.composer.addPass(fresh);
+    this.afterimage = fresh;
+  }
+
   applyEffects(project) {
     const fx = project.effects || {};
     if (this.bloom) {
@@ -1454,11 +1467,15 @@ export class SceneRuntime {
     this.showAxes = showAxes;
     this.followCamera = followCamera;
     this.showSelection = selection;
+    const prevSyncTime = this.lastSync?.time;
     this.lastSync = { time, analysis };
 
     this.setBackground(project.background);
     this.buildComposer(project);
     this.applyEffects(project);
+    if (this.afterimage && Number.isFinite(prevSyncTime) && Math.abs(time - prevSyncTime) > 0.75) {
+      this.resetMotionBlur();
+    }
     if (this.finalPass) {
       this.finalPass.uniforms.uTime.value = time;
       this.finalPass.uniforms.uResolution.value.set(this.width, this.height);
@@ -1836,6 +1853,7 @@ export class SceneRuntime {
     this.transparentCapture = transparent;
     this.setSize(width, height);
     this.applyEffects(this.project || {});
+    this.resetMotionBlur();
   }
 
   endCapture() {
@@ -1843,6 +1861,7 @@ export class SceneRuntime {
     this.transparentCapture = false;
     this.setSize(this._previewWidth || this.width, this._previewHeight || this.height);
     this.applyEffects(this.project || {});
+    this.resetMotionBlur();
   }
 
   async exportGLB() {

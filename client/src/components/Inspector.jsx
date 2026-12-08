@@ -735,6 +735,53 @@ function BackgroundImage({ onUpload }) {
   );
 }
 
+const MOTION_BLUR_PRESETS = [
+  { label: 'Subtle', amount: 0.25 },
+  { label: 'Cinematic', amount: 0.45 },
+  { label: 'Action', amount: 0.65 },
+  { label: 'Smear', amount: 0.85 },
+];
+
+// Per-project motion blur (Scene tab, every workspace mode): temporal
+// frame accumulation in the composer, reset on capture start and jumps.
+function MotionBlurPanel() {
+  const motionBlur = useStore((s) => s.project.effects?.motionBlur);
+  const updateProject = useStore((s) => s.updateProject);
+  const current = { enabled: false, amount: 0.4, ...(motionBlur || {}) };
+  const set = (patch, history = false) => updateProject((p) => {
+    p.effects = p.effects || {};
+    p.effects.motionBlur = { enabled: false, amount: 0.4, ...(p.effects.motionBlur || {}), ...patch };
+  }, history ? { history: true, label: 'Motion blur' } : {});
+  return (
+    <Section title="Motion Blur" defaultOpen actions={<Vibrate size={10} />}>
+      <Toggle label="Motion blur" checked={!!current.enabled} onChange={(v) => set({ enabled: v }, true)} hint="smears fast movement" />
+      {current.enabled ? (
+        <>
+          <Row label="Amount %">
+            <Slider percent value={current.amount} min={0} max={1} step={0.01} onChange={(v) => set({ amount: v })} />
+          </Row>
+          <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+            {MOTION_BLUR_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className={`btn sm ${Math.abs((current.amount ?? 0) - preset.amount) < 0.02 ? 'primary' : ''}`}
+                onClick={() => set({ enabled: true, amount: preset.amount }, true)}
+                title={`${preset.label} motion blur (${Math.round(preset.amount * 100)}%)`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <div className="tiny dim">Applies to this project only — preview and exported video both carry the trails. Scrubbing or starting an export resets the trail so old frames never bleed in.</div>
+        </>
+      ) : (
+        <div className="tiny dim">Off for this project. Enable it for speed ramps, whip pans and action titles.</div>
+      )}
+    </Section>
+  );
+}
+
 function ScenePanel() {
   const project = useStore((s) => s.project);
   const updateProject = useStore((s) => s.updateProject);
@@ -787,6 +834,7 @@ function ScenePanel() {
           </>
         ) : null}
       </Section>
+      <MotionBlurPanel />
       <Section title="Environment & Fog" defaultOpen={false}>
         <Select label="Lighting preset" value={project.environment.preset} onChange={(v) => updateProject((p) => { p.environment.preset = v; }, { history: true, label: 'Environment' })} options={[{ value: 'studio', label: 'Studio' }, { value: 'golden', label: 'Golden Hour' }, { value: 'noir', label: 'Noir' }, { value: 'neon', label: 'Neon Night' }]} />
         <Row label="Environment"><Slider value={project.environment.intensity ?? 0.9} min={0} max={2.5} step={0.02} onChange={(v) => updateProject((p) => { p.environment.intensity = v; })} /></Row>
