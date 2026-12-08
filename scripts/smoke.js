@@ -195,6 +195,27 @@ async function main() {
     const webm = await runExport({ format: 'webm', encoder: 'vp9', width: 640, height: 360 });
     check('WebM VP9 export renders + downloads', webm.bytes > 500, `${webm.bytes} bytes`);
   } catch (err) { check('WebM VP9 export', false, err.message); }
+  try {
+    const started = Date.now();
+    const init = await req('POST', '/api/export/init', {
+      body: { format: 'mp4', encoder: 'h264', width: 854, height: 480, fps: 30, duration: 0.5, totalFrames: 15, quality: 'high', includeAudio: false },
+    });
+    const jobId = init.json.job.id;
+    const { default: JSZip } = await import('jszip');
+    const zip = new JSZip();
+    const frame = solidPng(32, [24, 160, 200]);
+    for (let i = 0; i < 15; i++) zip.file(`frame_${String(i + 1).padStart(6, '0')}.png`, frame);
+    const zipBuf = await zip.generateAsync({ type: 'nodebuffer', compression: 'STORE' });
+    const up = await req('POST', `/api/export/${jobId}/frames`, {
+      raw: { body: zipBuf, headers: { 'content-type': 'application/zip' } },
+    });
+    check('ZIP batch frame upload (15 frames, 1 request)', up.status === 200 && up.json?.job?.framesReceived === 15, `written=${up.json?.job?.written}`);
+    const fin = await req('POST', `/api/export/${jobId}/finish`, { body: {} });
+    const job = fin.json?.job || fin.json;
+    const dl = await fetch(`${BASE}/api/export/${jobId}/download`);
+    const bytes = (await dl.arrayBuffer()).byteLength;
+    check('batch H.264 480p export renders + downloads fast', job?.state === 'done' && bytes > 500, `${bytes} bytes in ${Date.now() - started}ms`);
+  } catch (err) { check('ZIP batch export', false, err.message); }
 
   console.log(`\n${failures ? `${failures} check(s) FAILED` : 'All smoke checks passed.'}`);
   process.exit(failures ? 1 : 0);

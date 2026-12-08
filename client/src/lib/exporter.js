@@ -141,7 +141,7 @@ export async function exportVideo({
   const totalFrames = Math.max(1, Math.round(duration * Number(fps)));
   const png = container === 'png-sequence' || container === 'png-transparent';
   const frameType = png ? 'png' : 'jpg';
-  const frameQuality = quality === 'maximum' ? 0.97 : quality === 'high' ? 0.94 : quality === 'draft' ? 0.82 : 0.9;
+  const frameQuality = quality === 'maximum' ? 0.95 : quality === 'high' ? 0.9 : quality === 'draft' ? 0.8 : 0.85;
   const hasAudio = Boolean(project.audio?.src || (project.sfx || []).some((c) => c.src)) && includeAudio && !container.includes('sequence') && container !== 'gif';
   let jobId = null;
 
@@ -181,9 +181,34 @@ export async function exportVideo({
     await new Promise((resolve) => setTimeout(resolve, 120));
     runtime.setCaptureSize(width, height, container === 'png-transparent');
 
-    const uploadErrors = [];
+    // Pipelined fast path: frames are captured sequentially on the GPU but
+    // uploaded to the server in ZIP chunks (STORE, no recompression) with
+    // up to 3 chunks in flight, so network time overlaps capture instead of
+    // serialising hundreds of one-frame round trips.
+    const CHUNK_FRAMES = 24;
+    const MAX_INFLIGHT = 3;
+    const inflight = new Set();
+    let uploaded = 0;
+    let uploadError = null;
+    const flushChunk = (chunk) => {
+      if (!chunk.length) return;
+      const task = (async () => {
+        const zip = new JSZip();
+        for (const item of chunk) {
+          zip.file(`frame_${String(item.index + 1).padStart(6, '0')}.${frameType}`, item.blob);
+        }
+        const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+        await api.raw(`/api/export/${jobId}/frames`, zipBlob, { 'Content-Type': 'application/zip' });
+        uploaded += chunk.length;
+      })().catch((error) => { uploadError = error; });
+      inflight.add(task);
+      task.finally(() => inflight.delete(task));
+    };
+
+    let chunk = [];
     for (let index = 0; index < totalFrames; index++) {
       checkCancel();
+      if (uploadError) throw new Error(`Upload failed near frame ${index + 1}/${totalFrames}: ${uploadError.message}`);
       const t = Number(start) + index / fps;
       runtime.sync(project, t, {
         analysis,
@@ -194,24 +219,23 @@ export async function exportVideo({
         selection: false,
       });
       const blob = await runtime.captureFrame({ type: frameType, quality: frameQuality });
-      const headers = {
-        'Content-Type': png ? 'image/png' : 'image/jpeg',
-        'x-frame-index': String(index),
-        'x-frame-type': frameType,
-      };
-      try {
-        await api.raw(`/api/export/${jobId}/frame`, blob, headers);
-      } catch (error) {
-        uploadErrors.push(error.message);
-        throw new Error(`Frame ${index + 1}/${totalFrames}: ${error.message}`);
+      chunk.push({ index, blob });
+      if (chunk.length >= CHUNK_FRAMES) {
+        flushChunk(chunk);
+        chunk = [];
+        if (inflight.size >= MAX_INFLIGHT) await Promise.race(inflight);
       }
       report({
         stage: 'render',
-        progress: ((index + 1) / totalFrames) * 0.82,
-        message: `Rendering frame ${index + 1} / ${totalFrames}`,
+        progress: (((index + 1) / totalFrames) * 0.62 + (uploaded / totalFrames) * 0.2),
+        message: `Rendering frame ${index + 1} / ${totalFrames} · ${uploaded} uploaded`,
         frame: index + 1,
       });
     }
+    flushChunk(chunk);
+    await Promise.all(inflight);
+    if (uploadError) throw new Error(`Upload failed: ${uploadError.message}`);
+    checkCancel();
 
     if (hasAudio) {
       report({ stage: 'audio', progress: 0.84, message: 'Rendering synced audio track' });

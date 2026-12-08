@@ -287,7 +287,7 @@ export default function ExportModal() {
         ) : null}
 
         <div className="tiny dim">
-          Rendering runs frame by frame at the chosen resolution (480p up to 4K), uploads each frame to a short-lived render job and encodes with the bundled FFmpeg — H.264, H.265, AV1, ProRes, VP9/VP8, MPEG-4 or animated GIF. Music and timeline SFX are mixed into the audio track. Jobs stay available for six hours. PNG sequences are packaged as ZIP files that include the mixed WAV.
+          Frames are captured at the chosen resolution (480p up to 4K) and streamed to the server in parallel ZIP chunks while rendering continues, then encoded with the bundled FFmpeg using fast presets — H.264, H.265, AV1, ProRes, VP9/VP8, MPEG-4 or animated GIF. Music and timeline SFX are mixed into the audio track. Jobs stay available for six hours. PNG sequences are packaged as ZIP files that include the mixed WAV.
         </div>
         {exporting ? <Alert kind="warn"><AlertTriangle /><div>The viewport is paused while frames are captured so the preview cannot overwrite render frames.</div></Alert> : null}
         <div className="tiny dim" style={{ fontFamily: 'var(--mono)' }}>job endpoint: /api/export · bundled ffmpeg</div>

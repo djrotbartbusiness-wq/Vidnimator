@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import yazl from 'yazl';
+import JSZip from 'jszip';
 import ffmpegPath from 'ffmpeg-static';
 import { EXPORT_DIR } from './db.js';
 
@@ -25,10 +26,13 @@ function resolveEncoder(format, encoder) {
   // mp4 and everything else
   return wanted === 'h265' || wanted === 'av1' ? wanted : 'h264';
 }
+// Speed-first presets: the bottleneck of a browser export is getting
+// frames to the server and encoding them, so defaults favour fast encodes
+// with only a small quality trade-off. "Maximum" keeps the slow path.
 const QUALITY = {
-  draft: { crf: 30, preset: 'ultrafast', audio: '128k' },
-  standard: { crf: 24, preset: 'veryfast', audio: '160k' },
-  high: { crf: 20, preset: 'veryfast', audio: '192k' },
+  draft: { crf: 29, preset: 'ultrafast', audio: '128k' },
+  standard: { crf: 23, preset: 'superfast', audio: '160k' },
+  high: { crf: 19, preset: 'fast', audio: '192k' },
   maximum: { crf: 16, preset: 'medium', audio: '256k' },
 };
 
@@ -97,7 +101,7 @@ export function createJob(opts = {}) {
   fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
   const job = {
     id, dir, format, encoder, width, height, fps, totalFrames,
-    frameIndex: 0, framesReceived: 0,
+    frameIndex: 0, framesReceived: 0, received: new Set(),
     quality: QUALITY[opts.quality] ? opts.quality : 'standard',
     bitrate: opts.bitrate ? String(opts.bitrate) : '',
     audioBitrate: opts.audioBitrate ? String(opts.audioBitrate) : '',
@@ -124,19 +128,73 @@ export function listJobs() {
   return [...jobs.values()].map(publicJob);
 }
 
-export async function writeFrame(job, buffer, ext, frameIndex) {
-  if (!['rendering', 'preparing'].includes(job.state)) throw Object.assign(new Error('Job is not accepting frames'), { status: 409 });
-  if (job.framesReceived >= job.totalFrames) throw Object.assign(new Error('All frames have already been received'), { status: 409 });
-  if (Number.isFinite(frameIndex) && frameIndex !== job.framesReceived) {
-    throw Object.assign(new Error(`Frame order mismatch. Expected ${job.framesReceived}, got ${frameIndex}`), { status: 409 });
-  }
-  const ext2 = ext === 'png' ? 'png' : 'jpg';
+function receivedSet(job) {
+  if (!(job.received instanceof Set)) job.received = new Set();
+  return job.received;
+}
+
+async function writeFrameAt(job, buffer, ext2, index) {
+  await fsp.writeFile(path.join(job.dir, 'frames', frameName(index, ext2)), buffer);
+  const received = receivedSet(job);
+  received.add(index);
+  job.framesReceived = received.size;
   job.frameExt = ext2;
   job.state = 'rendering';
-  await fsp.writeFile(path.join(job.dir, 'frames', frameName(job.framesReceived, ext2)), buffer);
-  job.framesReceived += 1;
   job.message = `Receiving frames ${job.framesReceived}/${job.totalFrames}`;
+}
+
+export async function writeFrame(job, buffer, ext, frameIndex) {
+  if (!['rendering', 'preparing'].includes(job.state)) throw Object.assign(new Error('Job is not accepting frames'), { status: 409 });
+  const received = receivedSet(job);
+  if (received.size >= job.totalFrames) throw Object.assign(new Error('All frames have already been received'), { status: 409 });
+  const ext2 = ext === 'png' ? 'png' : 'jpg';
+  let index;
+  if (Number.isFinite(frameIndex)) {
+    index = Math.round(frameIndex);
+    if (index < 0 || index >= job.totalFrames) throw Object.assign(new Error(`Frame index out of range: ${frameIndex}`), { status: 400 });
+    if (received.has(index)) return publicJob(job);
+  } else {
+    index = 0;
+    while (received.has(index)) index += 1;
+  }
+  await writeFrameAt(job, buffer, ext2, index);
   return publicJob(job);
+}
+
+// Fast path: the client uploads frames in ZIP chunks (STORE, no compression)
+// and several chunks can be in flight at once. This replaces hundreds of
+// one-frame HTTP round trips with a handful of large uploads.
+export async function writeFramesZip(job, buffer) {
+  if (!['rendering', 'preparing'].includes(job.state)) throw Object.assign(new Error('Job is not accepting frames'), { status: 409 });
+  if (!Buffer.isBuffer(buffer) || !buffer.length) throw Object.assign(new Error('Empty ZIP upload.'), { status: 400 });
+  let zip;
+  try {
+    zip = await JSZip.loadAsync(buffer);
+  } catch {
+    throw Object.assign(new Error('Invalid ZIP payload.'), { status: 400 });
+  }
+  const entries = Object.values(zip.files)
+    .filter((f) => !f.dir && /frame_\d+\.(jpe?g|png)$/i.test(f.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (!entries.length) {
+    throw Object.assign(new Error('ZIP contains no frames (expected frame_000001.jpg ...).'), { status: 400 });
+  }
+  let written = 0;
+  for (let start = 0; start < entries.length; start += 8) {
+    const batch = entries.slice(start, start + 8);
+    await Promise.all(batch.map(async (entry) => {
+      const match = entry.name.match(/frame_(\d+)\.(jpe?g|png)$/i);
+      if (!match) return;
+      const index = Number(match[1]) - 1;
+      if (index < 0 || index >= job.totalFrames) return;
+      if (receivedSet(job).has(index)) return;
+      const ext2 = /^png$/i.test(match[2]) ? 'png' : 'jpg';
+      const data = await entry.async('nodebuffer');
+      await writeFrameAt(job, data, ext2, index);
+      written += 1;
+    }));
+  }
+  return { ...publicJob(job), written };
 }
 
 export async function writeAudio(job, buffer, contentType) {
@@ -182,10 +240,10 @@ function ffmpegArgs(job) {
   }
 
   if (encoder === 'vp9' || encoder === 'vp8') {
-    args.push('-c:v', encoder === 'vp9' ? 'libvpx-vp9' : 'libvpx', '-crf', String(q.crf + 6), '-b:v', job.bitrate || '0', '-row-mt', '1');
+    args.push('-c:v', encoder === 'vp9' ? 'libvpx-vp9' : 'libvpx', '-crf', String(q.crf + 6), '-b:v', job.bitrate || '0', '-row-mt', '1', '-deadline', 'realtime', '-cpu-used', encoder === 'vp9' ? '5' : '4');
     if (audio) args.push('-c:a', 'libopus', '-b:a', job.audioBitrate || q.audio);
   } else if (encoder === 'av1') {
-    args.push('-c:v', 'libaom-av1', '-cpu-used', '6', '-crf', String(q.crf + 8), '-b:v', '0', '-pix_fmt', 'yuv420p', '-strict', '-2');
+    args.push('-c:v', 'libaom-av1', '-cpu-used', '8', '-crf', String(q.crf + 8), '-b:v', '0', '-pix_fmt', 'yuv420p', '-strict', '-2');
     if (audio) args.push('-c:a', 'aac', '-b:a', job.audioBitrate || q.audio);
   } else if (encoder === 'h265') {
     args.push('-c:v', 'libx265', '-preset', q.preset, '-crf', String(q.crf), '-pix_fmt', 'yuv420p');

@@ -17,7 +17,7 @@ import { seedDatabase } from './seed.js';
 import { verifyAdminCredential, syncAdminUser, setAdminPassword, isAdminUsername, adminFileInfo } from './adminStore.js';
 import { aiStatus, generateScene, runCommand } from './ai.js';
 import {
-  createJob, getJob, listJobs, writeFrame, writeAudio, finishJob, cancelJob,
+  createJob, getJob, listJobs, writeFrame, writeFramesZip, writeAudio, finishJob, cancelJob,
   downloadPath, downloadName, ffmpegInfo,
 } from './export.js';
 
@@ -515,6 +515,21 @@ app.post('/api/export/:id/frame', express.raw({ type: () => true, limit: '80mb' 
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Empty frame.' });
   try {
     const snapshot = await writeFrame(job, req.body, req.headers['x-frame-type'] || 'jpg', Number(req.headers['x-frame-index']));
+    res.json({ job: snapshot });
+  } catch (error) {
+    job.state = 'error';
+    job.error = error.message;
+    res.status(error.status || 500).json({ error: error.message });
+  }
+});
+
+// Fast path: a ZIP batch of frames (frame_000001.jpg ...) in one upload.
+app.post('/api/export/:id/frames', express.raw({ type: () => true, limit: '250mb' }), async (req, res) => {
+  const job = getJob(req.params.id);
+  if (!job) return res.status(404).json({ error: 'Export job not found.' });
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Empty frames upload.' });
+  try {
+    const snapshot = await writeFramesZip(job, req.body);
     res.json({ job: snapshot });
   } catch (error) {
     job.state = 'error';
