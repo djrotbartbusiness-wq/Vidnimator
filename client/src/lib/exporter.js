@@ -169,12 +169,14 @@ export async function exportVideo({
       octx.beginPath();
       if (typeof octx.roundRect === 'function') octx.roundRect(px, py, pillW, pillH, pillH / 2);
       else octx.rect(px, py, pillW, pillH);
-      octx.fillStyle = 'rgba(4, 10, 14, 0.55)';
+      octx.fillStyle = 'rgba(4, 10, 14, 0.28)';
       octx.fill();
-      octx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      octx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
       octx.lineWidth = Math.max(1, Math.round(1.2 * scale));
       octx.stroke();
-      octx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      octx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      octx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      octx.shadowBlur = Math.round(3 * scale);
       octx.textAlign = 'center';
       octx.textBaseline = 'middle';
       octx.fillText(label, px + pillW / 2, py + pillH / 2 + 1);
