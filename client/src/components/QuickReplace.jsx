@@ -9,6 +9,35 @@ import { FONT_OPTIONS_2D, FONT_OPTIONS_3D, MATERIALS } from '../lib/model.js';
 // so users can swap content in seconds without learning the full studio.
 // Every edit applies live to the scene.
 
+function toHex6(color) {
+  if (typeof color !== 'string') return '#ffffff';
+  const m = color.trim().match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+  if (!m) return '#ffffff';
+  let h = m[1];
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  return '#' + h.toLowerCase();
+}
+
+function ColorHexInput({ value, onCommit, ariaLabel }) {
+  const [draft, setDraft] = useState(null);
+  const shown = draft ?? toHex6(value);
+  const commit = (text) => {
+    if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(String(text).trim())) onCommit(toHex6(text));
+    setDraft(null);
+  };
+  return (
+    <input
+      className="qr-hex"
+      value={shown}
+      aria-label={ariaLabel}
+      title="Font color (hex) — Enter to apply"
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={(e) => commit(e.currentTarget.value)}
+      onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget.value); }}
+    />
+  );
+}
+
 function probeDuration(file) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -169,6 +198,19 @@ export default function QuickReplace() {
                     <option key={f.id} value={f.id}>{f.label}</option>
                   ))}
                 </select>
+                <input
+                  type="color"
+                  className="qr-color"
+                  value={toHex6(o.appearance?.color)}
+                  onChange={(e) => setObjectProp(o.id, 'appearance.color', e.target.value)}
+                  title="Font color"
+                  aria-label={`Font color: ${o.name}`}
+                />
+                <ColorHexInput
+                  value={o.appearance?.color}
+                  ariaLabel={`Font color hex: ${o.name}`}
+                  onCommit={(v) => setObjectProp(o.id, 'appearance.color', v)}
+                />
                 <input
                   className="qr-size"
                   type="number"
