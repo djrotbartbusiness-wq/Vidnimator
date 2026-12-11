@@ -49,6 +49,8 @@ export default function AssetLibrary() {
   const applyEffect = useStore((s) => s.applyEffect);
   const applyAnimationPreset = useStore((s) => s.applyAnimationPreset);
   const applyCameraPreset = useStore((s) => s.applyCameraPreset);
+  const customCameraPresets = useStore((s) => s.customCameraPresets);
+  const applyCustomCameraPreset = useStore((s) => s.applyCustomCameraPreset);
   const user = useStore((s) => s.user);
   const advancedMode = useStore((s) => s.advancedMode);
   const advanced = Boolean(user && advancedMode);
@@ -682,6 +684,9 @@ export default function AssetLibrary() {
               <div className="asset-grid three">
                 {CAMERA_PRESETS.filter((p) => filtered(p.label)).map((p) => (
                   <button key={p.id} type="button" className="asset-tile" onClick={() => applyCameraPreset(p.id)}><Clapperboard /><span>{p.label}</span></button>
+                ))}
+                {(customCameraPresets || []).filter((p) => filtered(p.name)).map((p) => (
+                  <button key={p.id} type="button" className="asset-tile" onClick={() => applyCustomCameraPreset(p.id)} title="Custom camera move"><Clapperboard /><span>{p.name}</span></button>
                 ))}
               </div>
             </div>

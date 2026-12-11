@@ -131,6 +131,7 @@ export const useStore = create((set, get) => ({
   previewQuality: 'high',
   keybindings: loadKeybindings(),
   advancedMode: (() => { try { return localStorage.getItem('vidnimator.mode') === 'advanced'; } catch { return false; } })(),
+  customCameraPresets: (() => { try { const raw = localStorage.getItem('vidnimator.customCameraPresets.v1'); const p = raw ? JSON.parse(raw) : []; return Array.isArray(p) ? p : []; } catch { return []; } })(),
   openingProject: false,
   openingName: '',
   grid: true,
@@ -623,6 +624,36 @@ export const useStore = create((set, get) => ({
   applyCameraPreset(id, duration) {
     const camera = makeCameraPreset(id, get().project.camera, duration || get().project.duration);
     get().updateProject((p) => { p.camera = camera; }, { history: true, label: 'Camera preset' });
+  },
+  saveCustomCameraPreset(name) {
+    const tracks = clone(get().project.camera.tracks || {});
+    if (!Object.keys(tracks).length) {
+      get().toast('Animate the camera first, then save it as a preset.', 'error');
+      return;
+    }
+    const entry = {
+      id: uid('cmp'),
+      name: String(name || 'My camera move').slice(0, 40),
+      tracks,
+      audioMap: clone(get().project.camera.audioMap || []),
+    };
+    const list = [...get().customCameraPresets, entry];
+    try { localStorage.setItem('vidnimator.customCameraPresets.v1', JSON.stringify(list)); } catch { /* ignore */ }
+    set({ customCameraPresets: list });
+    get().toast(`Camera preset "${entry.name}" saved.`, 'success');
+  },
+  applyCustomCameraPreset(id) {
+    const preset = get().customCameraPresets.find((p) => p.id === id);
+    if (!preset) return;
+    get().updateProject((p) => {
+      p.camera.tracks = clone(preset.tracks || {});
+      if (Array.isArray(preset.audioMap)) p.camera.audioMap = clone(preset.audioMap);
+    }, { history: true, label: 'Custom camera preset' });
+  },
+  deleteCustomCameraPreset(id) {
+    const list = get().customCameraPresets.filter((p) => p.id !== id);
+    try { localStorage.setItem('vidnimator.customCameraPresets.v1', JSON.stringify(list)); } catch { /* ignore */ }
+    set({ customCameraPresets: list });
   },
   clearCameraTracks() {
     get().updateProject((p) => { p.camera.tracks = {}; }, { history: true, label: 'Clear camera animation' });

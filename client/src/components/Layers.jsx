@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Boxes, CaseSensitive, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Folder,
   FolderOpen, GripVertical, Image as ImageIcon, Layers as LayersIcon, Lightbulb,
@@ -48,6 +48,13 @@ export default function Layers() {
   const [dragOverId, setDragOverId] = useState(null);
   const [adding, setAdding] = useState(false);
   const [layerQuery, setLayerQuery] = useState('');
+  // Groups start collapsed by default; only explicitly expanded ones show children.
+  const [expandedGroups, setExpandedGroups] = useState(() => new Set());
+  const toggleGroup = (id) => setExpandedGroups((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
   const dragRef = useRef(null);
   const searchRef = useRef(null);
 
@@ -155,6 +162,56 @@ export default function Layers() {
     return ordered.filter(({ obj }) => keep.has(obj.id));
   }, [ordered, q, byId, project.objects]);
 
+  // Auto-expand ancestors when a child gets selected from elsewhere.
+  useEffect(() => {
+    if (!selectedId || selectedId === '__camera') return;
+    const ancestors = [];
+    let cursor = byId.get(selectedId)?.parentId ? byId.get(selectedId) : null;
+    while (cursor?.parentId) {
+      const parent = byId.get(cursor.parentId);
+      if (!parent) break;
+      if (parent.type === 'group') ancestors.push(parent.id);
+      cursor = parent;
+    }
+    if (ancestors.length) {
+      setExpandedGroups((prev) => {
+        if (ancestors.every((id) => prev.has(id))) return prev;
+        const next = new Set(prev);
+        ancestors.forEach((id) => next.add(id));
+        return next;
+      });
+    }
+  }, [selectedId, byId]);
+
+  const childCounts = useMemo(() => {
+    const counts = new Map();
+    for (const obj of project.objects) {
+      let parent = obj.parentId ? byId.get(obj.parentId) : null;
+      while (parent) {
+        if (parent.type === 'group') counts.set(parent.id, (counts.get(parent.id) || 0) + 1);
+        parent = parent.parentId ? byId.get(parent.parentId) : null;
+      }
+    }
+    return counts;
+  }, [project.objects, byId]);
+
+  // Hide descendants of collapsed groups (search results stay fully visible).
+  const displayOrdered = useMemo(() => {
+    if (q) return visibleOrdered;
+    const collapsed = new Set(
+      [...byId.values()].filter((o) => o.type === 'group' && !expandedGroups.has(o.id)).map((o) => o.id),
+    );
+    if (!collapsed.size) return visibleOrdered;
+    return visibleOrdered.filter(({ obj }) => {
+      let parent = obj.parentId ? byId.get(obj.parentId) : null;
+      while (parent) {
+        if (collapsed.has(parent.id)) return false;
+        parent = parent.parentId ? byId.get(parent.parentId) : null;
+      }
+      return true;
+    });
+  }, [visibleOrdered, expandedGroups, byId, q]);
+
   const cameraMatches = !q || 'camera scene camera'.includes(q);
   const matchCount = q ? visibleOrdered.filter(({ obj }) => {
     const content = obj.type === 'text3d' || obj.type === 'text2d' ? (obj.text?.content || '') : '';
@@ -241,11 +298,13 @@ export default function Layers() {
           </div>
         ) : null}
 
-        {visibleOrdered.map(({ obj, depth }) => {
+        {displayOrdered.map(({ obj, depth }) => {
           const Icon = iconFor(obj);
           const active = selectedIds.includes(obj.id) || selectedId === obj.id;
           const tracks = Object.keys(obj.tracks || {}).length;
           const maps = (obj.audioMap || []).length;
+          const isGroup = obj.type === 'group';
+          const groupOpen = expandedGroups.has(obj.id) || Boolean(q);
           return (
             <div
               key={obj.id}
@@ -262,8 +321,23 @@ export default function Layers() {
               tabIndex={0}
               title={`${TYPE_LABELS[obj.type] || obj.type}${obj.parentId ? ' · child layer' : ''} — double-click to rename, drag to reorder, Shift-drag to parent`}
             >
-              <span className="layer-grip"><GripVertical size={10} /></span>
-              <Icon size={12} style={{ color: obj.visible === false ? 'var(--ink-4)' : 'var(--ink-2)' }} />
+              <span className="layer-grip"><GripVertical size={12} /></span>
+              {isGroup ? (
+                <button
+                  type="button"
+                  className="iconbtn sm"
+                  style={{ width: 18, height: 18, flex: 'none' }}
+                  title={groupOpen ? 'Collapse group' : 'Expand group'}
+                  onClick={(e) => { e.stopPropagation(); toggleGroup(obj.id); }}
+                >
+                  {groupOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                </button>
+              ) : <span style={{ width: 18, flex: 'none' }} />}
+              {isGroup ? (
+                (groupOpen ? <FolderOpen size={13} style={{ color: obj.visible === false ? 'var(--ink-4)' : 'var(--ink-2)' }} /> : <Folder size={13} style={{ color: obj.visible === false ? 'var(--ink-4)' : 'var(--ink-2)' }} />)
+              ) : (
+                <Icon size={13} style={{ color: obj.visible === false ? 'var(--ink-4)' : 'var(--ink-2)' }} />
+              )}
               {renaming === obj.id ? (
                 <input
                   autoFocus
@@ -277,6 +351,7 @@ export default function Layers() {
               ) : (
                 <span className="layer-name" style={{ opacity: obj.visible === false ? 0.45 : 1 }}>{renderHighlighted(obj.name)}</span>
               )}
+              {isGroup ? <span className="tiny dim" title={`${childCounts.get(obj.id) || 0} layers in group`}>{childCounts.get(obj.id) || 0}</span> : null}
               {tracks ? <span className="tiny dim" title={`${tracks} animated tracks`}>{tracks}<span style={{ opacity: 0.5 }}>k</span></span> : null}
               {maps ? <span className="tiny" style={{ color: 'var(--cyan)' }} title={`${maps} audio mappings`}>♪</span> : null}
               <button type="button" className="iconbtn sm" title={obj.visible === false ? 'Show layer' : 'Hide layer'} onClick={(e) => { e.stopPropagation(); toggleVisible(obj.id); }}>

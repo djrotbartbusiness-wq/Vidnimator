@@ -132,7 +132,9 @@ export default function Timeline() {
     return out;
   }, [project, scope, targetId, collapsedObjs]);
 
-  const visibleRows = advanced ? rows : [];
+  // Camera tracks stay editable even in Simple mode (only object tracks
+  // are Advanced-only); otherwise existing camera moves can't be edited.
+  const visibleRows = advanced ? rows : rows.filter((r) => r.objectId === '__camera');
   const target = targetStore(targetId, project);
   const targetTracks = target?.tracks || {};
   const trackRows = rows.filter((r) => r.kind === 'track');
@@ -432,7 +434,7 @@ export default function Timeline() {
         <button type="button" className={`iconbtn ${collapsed ? '' : 'on'}`} title="Collapse / expand timeline" onClick={() => setUI({ timelineCollapsed: !collapsed })}><ChevronDown style={{ transform: collapsed ? 'rotate(180deg)' : 'none' }} /></button>
       </div>
 
-      {advanced && primaryKey ? (
+      {(advanced || primaryKey?.objectId === '__camera') && primaryKey ? (
         <div className="timeline-head" style={{ paddingTop: 3, paddingBottom: 3, borderTop: '1px solid var(--line-soft)' }}>
           <span className="tiny dim">KEY</span>
           <b className="small" style={{ color: 'var(--amber)' }}>{labelFor(primaryKey.path)}</b>

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Aperture, AudioLines, BadgeCheck, Boxes, CaseSensitive, ChevronRight, CircleDot,
   Eye, EyeOff, FileImage, Film, Folder, Layers as LayersIcon, Lightbulb, Lock, LockOpen,
@@ -671,6 +671,11 @@ function CameraPanel() {
   const setCameraField = useStore((s) => s.setCameraField);
   const applyCameraPreset = useStore((s) => s.applyCameraPreset);
   const clearCameraTracks = useStore((s) => s.clearCameraTracks);
+  const customCameraPresets = useStore((s) => s.customCameraPresets);
+  const saveCustomCameraPreset = useStore((s) => s.saveCustomCameraPreset);
+  const applyCustomCameraPreset = useStore((s) => s.applyCustomCameraPreset);
+  const deleteCustomCameraPreset = useStore((s) => s.deleteCustomCameraPreset);
+  const [presetName, setPresetName] = useState('');
   const dof = camera.dof || {};
   return (
     <>
@@ -700,6 +705,29 @@ function CameraPanel() {
             <button key={p.id} type="button" className="asset-tile" onClick={() => applyCameraPreset(p.id)}><Film /><span>{p.label}</span></button>
           ))}
         </div>
+        {customCameraPresets.length ? (
+          <>
+            <div className="tiny dim" style={{ marginTop: 8 }}>Custom presets</div>
+            <div className="asset-grid three">
+              {customCameraPresets.map((p) => (
+                <button key={p.id} type="button" className="asset-tile" onClick={() => applyCustomCameraPreset(p.id)} title="Apply custom camera move">
+                  <Film /><span>{p.name}</span>
+                  <span
+                    className="tiny"
+                    style={{ color: 'var(--ink-3)', cursor: 'pointer' }}
+                    title="Delete preset"
+                    onClick={(e) => { e.stopPropagation(); deleteCustomCameraPreset(p.id); }}
+                  >×</span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+        <div className="row" style={{ gap: 4, marginTop: 8 }}>
+          <input value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder="Name your camera move" style={{ flex: 1, minWidth: 0 }} />
+          <button type="button" className="btn sm" onClick={() => { saveCustomCameraPreset(presetName); setPresetName(''); }}>Save preset</button>
+        </div>
+        <div className="tiny dim">Moves loop seamlessly over long timelines and audio (e.g. a 3-minute track).</div>
         <button type="button" className="btn sm block" onClick={clearCameraTracks}><RotateCcw />Clear camera animation</button>
         <button type="button" className="btn sm block" onClick={() => window.dispatchEvent(new CustomEvent('vid:focus-selected'))}><Focus />Focus selected layer</button>
       </Section>

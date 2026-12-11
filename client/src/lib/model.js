@@ -1048,6 +1048,13 @@ export const CAMERA_PRESETS = [
   { id: 'speeddolly', label: 'Speed Dolly', icon: 'Plane' },
   { id: 'orbitslam', label: 'Orbit Slam', icon: 'Orbit' },
   { id: 'snapcombo', label: 'Snap Zoom + Pan', icon: 'Zap' },
+  { id: 'steady', label: 'Steady Glide', icon: 'Video' },
+  { id: 'shiprock', label: 'Ship Rocking', icon: 'Waves' },
+  { id: 'herorise', label: 'Hero Rise', icon: 'ArrowRight' },
+  { id: 'topdown', label: 'Top-Down Crane', icon: 'ArrowLeft' },
+  { id: 'dutch', label: 'Dutch Tilt Dive', icon: 'Zap' },
+  { id: 'turntable', label: 'Turntable 360', icon: 'Orbit' },
+  { id: 'beatpush', label: 'Beat Push-In', icon: 'Zap' },
 ];
 
 export function makeCameraPreset(id, camera, duration = 8) {
@@ -1068,8 +1075,75 @@ export function makeCameraPreset(id, camera, duration = 8) {
   } else if (id === 'pullout') {
     cam.tracks['camera.position.z'] = [kf(0, Math.max(3.2, pos[2] - 4)), kf(duration, pos[2] + 3)];
   } else if (id === 'shake') {
-    cam.tracks['camera.position.x'] = [0, 0.4, 0.8, 1.2, 1.6, 2, 2.4, 2.8].map((t) => kf(t, (t % 0.8 === 0 ? 0.06 : -0.05), 'linear'));
-    cam.audioMap = [...(cam.audioMap || []), { id: uid('am'), band: 'volume', prop: 'camera.position.y', mode: 'add', min: 0, max: 0.06, sensitivity: 1.4, smoothing: 0.25, attack: 0.01, release: 0.16, threshold: 0.12, curve: 1.2 }];
+    // Duration-scaled handheld jitter that starts/ends at rest (loops cleanly).
+    const steps = Math.max(8, Math.round(duration * 2));
+    cam.tracks['camera.position.x'] = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = (duration * i) / steps;
+      return kf(t, pos[0] + Math.sin(i * 2.7) * 0.06, 'linear');
+    });
+    cam.tracks['camera.position.x'][steps] = kf(duration, pos[0], 'linear');
+    cam.tracks['camera.position.y'] = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = (duration * i) / steps;
+      return kf(t, pos[1] + Math.sin(i * 3.9 + 1.3) * 0.045, 'linear');
+    });
+    cam.tracks['camera.position.y'][steps] = kf(duration, pos[1], 'linear');
+    const exists = (cam.audioMap || []).some((m) => m.band === 'volume' && m.prop === 'camera.position.y');
+    if (!exists) {
+      cam.audioMap = [...(cam.audioMap || []), { id: uid('am'), band: 'volume', prop: 'camera.position.y', mode: 'add', min: 0, max: 0.06, sensitivity: 1.4, smoothing: 0.25, attack: 0.01, release: 0.16, threshold: 0.12, curve: 1.2 }];
+    }
+  } else if (id === 'steady') {
+    // Stabilized glide: one slow arc out and back, start = end (loops).
+    const d = duration;
+    cam.tracks['camera.position.x'] = [kf(0, pos[0] - 2.2), kf(d * 0.5, pos[0] + 2.2), kf(d, pos[0] - 2.2)];
+    cam.tracks['camera.position.z'] = [kf(0, pos[2] + 1.5), kf(d * 0.5, pos[2] - 1.2), kf(d, pos[2] + 1.5)];
+    cam.tracks['camera.position.y'] = [kf(0, pos[1]), kf(d * 0.5, pos[1] + 0.35), kf(d, pos[1])];
+  } else if (id === 'shiprock') {
+    // Slow ship-on-waves rocking: gentle roll/sway/bob, sine-sampled keys,
+    // phase-aligned so the loop is seamless at any duration.
+    const d = duration;
+    const steps = Math.max(8, Math.round(d * 2));
+    const mk = (base, amp, phase) => Array.from({ length: steps + 1 }, (_, i) => kf((d * i) / steps, base + Math.sin((i / steps) * Math.PI * 4 + phase) * amp));
+    cam.tracks['camera.position.y'] = mk(pos[1], 0.17, 0);
+    cam.tracks['camera.position.x'] = mk(pos[0], 0.34, Math.PI / 2);
+    cam.tracks['camera.target.x'] = mk(target[0], 0.28, Math.PI / 2 + 0.6);
+    cam.tracks['camera.fov'] = mk(cam.fov || 42, 1.6, 0.8);
+  } else if (id === 'herorise') {
+    // Low heroic angle rises up and settles, then eases back down (loops).
+    const d = duration;
+    const lowY = Math.max(0.2, target[1] - 0.9);
+    cam.tracks['camera.position.y'] = [kf(0, lowY), kf(d * 0.45, pos[1] + 1.1), kf(d, lowY)];
+    cam.tracks['camera.position.z'] = [kf(0, pos[2] - 1.4), kf(d * 0.45, pos[2] + 1.6), kf(d, pos[2] - 1.4)];
+    cam.tracks['camera.position.x'] = [kf(0, pos[0] - 1.2), kf(d * 0.45, pos[0] + 0.8), kf(d, pos[0] - 1.2)];
+  } else if (id === 'topdown') {
+    // High crane descends toward the subject, then rises back (loops).
+    const d = duration;
+    cam.tracks['camera.position.y'] = [kf(0, pos[1] + 4.5), kf(d * 0.5, pos[1] + 0.4), kf(d, pos[1] + 4.5)];
+    cam.tracks['camera.position.z'] = [kf(0, pos[2] + 2), kf(d * 0.5, pos[2] - 1), kf(d, pos[2] + 2)];
+    cam.tracks['camera.position.x'] = [kf(0, pos[0] - 1.6), kf(d * 0.5, pos[0] + 1.6), kf(d, pos[0] - 1.6)];
+  } else if (id === 'dutch') {
+    // Diagonal dive with counter-target lag for a tilted, unstable feel;
+    // ping-pongs back so it loops without a jump.
+    const d = duration;
+    cam.tracks['camera.position.x'] = [kf(0, -4.5, 'easeOut'), kf(d * 0.5, 4.5, 'easeInOut'), kf(d, -4.5, 'easeInOut')];
+    cam.tracks['camera.position.z'] = [kf(0, 10, 'easeOut'), kf(d * 0.5, 7, 'easeInOut'), kf(d, 10, 'easeInOut')];
+    cam.tracks['camera.position.y'] = [kf(0, pos[1] + 1.3), kf(d * 0.5, pos[1] - 0.9, 'easeInOut'), kf(d, pos[1] + 1.3, 'easeInOut')];
+    cam.tracks['camera.target.x'] = [kf(0, 2.2, 'easeOut'), kf(d * 0.5, -2.2, 'easeInOut'), kf(d, 2.2, 'easeInOut')];
+  } else if (id === 'turntable') {
+    // Full 360° orbit at constant speed, last key = first (seamless loop).
+    const d = duration;
+    const r = Math.max(4, Math.hypot(pos[0] - target[0], pos[2] - target[2]) || 7);
+    const a0 = Math.atan2(pos[0] - target[0], pos[2] - target[2]);
+    const steps = 8;
+    cam.tracks['camera.position.x'] = Array.from({ length: steps + 1 }, (_, i) => kf((d * i) / steps, target[0] + Math.sin(a0 + (i / steps) * Math.PI * 2) * r, 'linear'));
+    cam.tracks['camera.position.z'] = Array.from({ length: steps + 1 }, (_, i) => kf((d * i) / steps, target[2] + Math.cos(a0 + (i / steps) * Math.PI * 2) * r, 'linear'));
+    cam.tracks['camera.position.y'] = [kf(0, pos[1]), kf(d * 0.5, pos[1] + 0.8), kf(d, pos[1])];
+  } else if (id === 'beatpush') {
+    // Rhythmic punch-in pulses (quarters), easing back to the start (loops).
+    const d = duration;
+    const z0 = pos[2] + 2.2;
+    cam.tracks['camera.position.z'] = [kf(0, z0, 'easeOut'), kf(d * 0.16, pos[2] - 0.9), kf(d * 0.3, pos[2] + 0.5), kf(d * 0.46, pos[2] - 1.3), kf(d * 0.6, pos[2] + 0.3), kf(d * 0.82, pos[2] - 0.7), kf(d, z0)];
+    cam.tracks['camera.fov'] = [kf(0, 50, 'easeOut'), kf(d * 0.16, 34), kf(d * 0.3, 44), kf(d * 0.46, 32), kf(d * 0.6, 42), kf(d, 50)];
+    cam.tracks['camera.position.y'] = [kf(0, pos[1] + 0.5), kf(d * 0.46, pos[1] - 0.3), kf(d, pos[1] + 0.5)];
   } else if (id === 'whip') {
     // Blisteringly fast lateral sweep with a punch-in at the end.
     const d = duration;

@@ -450,7 +450,7 @@ body.panel-resizing, body.panel-resizing * { cursor: col-resize !important; user
 .search-mark { background: var(--amber); color: #1a0e00; padding: 0 1px; border-radius: 1px; }
 .layers-list { overflow: auto; min-height: 0; flex: 1; padding: 3px; }
 .layer {
-  display: flex; align-items: center; gap: 4px; height: 27px; padding: 0 4px 0 2px;
+  display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 6px 0 3px;
   border: 1px solid transparent; cursor: pointer; user-select: none; position: relative;
   color: var(--ink-2);
 }
@@ -463,12 +463,12 @@ body.panel-resizing, body.panel-resizing * { cursor: col-resize !important; user
 .layer .lico { color: var(--ink-3); display: flex; flex: none; }
 .layer .lico svg { width: 12px; height: 12px; }
 .layer.selected .lico { color: var(--cyan); }
-.layer .lname { flex: 1; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.layer .lname input { height: 19px; font-size: 10.5px; padding: 0 3px; }
+.layer .lname { flex: 1; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer .lname input { height: 24px; font-size: 11.5px; padding: 0 4px; }
 .layer .lact { display: flex; gap: 1px; opacity: 0; }
 .layer:hover .lact, .layer.selected .lact { opacity: 1; }
-.layer .lact .iconbtn { width: 18px; height: 18px; }
-.layer .lact .iconbtn svg { width: 10px; height: 10px; }
+.layer .lact .iconbtn { width: 22px; height: 22px; }
+.layer .lact .iconbtn svg { width: 12px; height: 12px; }
 .layer .badge-type { font-size: 7.5px; color: var(--ink-4); text-transform: uppercase; letter-spacing: 0.06em; padding-right: 2px; }
 .layer.child { margin-left: 14px; }
 .layer .indent-line { position: absolute; left: 6px; top: 0; bottom: 0; width: 1px; background: var(--line); }
