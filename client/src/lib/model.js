@@ -260,6 +260,7 @@ export const MATERIALS = [
   { id: 'tex-carbon', name: 'Carbon Fiber Texture', group: 'Texture', swatch: '#23272d', texture: { src: '/media/tex/carbon.png', repeat: [3, 2] }, appearance: { color: '#ffffff', metalness: 0.45, roughness: 0.38, reflectivity: 0.9, emissive: '#000000', emissiveIntensity: 0 } },
   { id: 'brushed-shader', name: 'Brushed Metal Shader', group: 'Shader', swatch: '#aeb9c4', shader: 'brushed', appearance: { color: '#aeb9c4', metalness: 0.95, roughness: 0.34, reflectivity: 1.25, emissive: '#000000', emissiveIntensity: 0 } },
   { id: 'carbon-shader', name: 'Carbon Weave Shader', group: 'Shader', swatch: '#23272d', shader: 'carbon', appearance: { color: '#2b3038', metalness: 0.5, roughness: 0.42, reflectivity: 0.9, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'cinematic-chrome', name: 'Cinematic Chrome', group: 'Shader', swatch: '#d9e4ee', shader: 'cinematic', appearance: { color: '#d9e4ee', metalness: 1, roughness: 0.16, reflectivity: 1.5, emissive: '#0a1218', emissiveIntensity: 0.3, glow: 0.2 } },
 ];
 
 export const SHAPES = [

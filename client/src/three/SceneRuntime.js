@@ -445,7 +445,7 @@ export class SceneRuntime {
       composer.addPass(bloom);
     }
     if (fx.motionBlur?.enabled) {
-      this.afterimage = new AfterimagePass(Math.min(0.92, Math.max(0.1, Number(fx.motionBlur.amount ?? 0.5) * 0.85)));
+      this.afterimage = new AfterimagePass(Math.min(0.82, Math.max(0.05, Number(fx.motionBlur.amount ?? 0.5) * 0.7)));
       composer.addPass(this.afterimage);
     }
     this.finalPass = new ShaderPass(FINAL_SHADER);
@@ -465,6 +465,10 @@ export class SceneRuntime {
     const fresh = new AfterimagePass(damp);
     if (idx >= 0) this.composer.passes.splice(idx, 1, fresh);
     else this.composer.addPass(fresh);
+    // The constructor sizes its targets to the window; match the composer
+    // render-target size or the feedback buffer samples stretched/offset,
+    // which shows up as a smeared glitch frame after every seek/capture.
+    fresh.setSize(this.composer._width * this.composer._pixelRatio, this.composer._height * this.composer._pixelRatio);
     this.afterimage = fresh;
   }
 
@@ -482,7 +486,7 @@ export class SceneRuntime {
       this.bokeh.uniforms.aperture.value = Math.max(0.00001, Number(fx.dof?.blur ?? 0.01) * 0.0009);
       this.bokeh.uniforms.maxblur.value = Math.max(0.0005, Number(fx.dof?.blur ?? 0.01));
     }
-    if (this.afterimage) this.afterimage.uniforms.damp.value = Math.min(0.92, Math.max(0.1, Number(fx.motionBlur?.amount ?? 0.5) * 0.85));
+    if (this.afterimage) this.afterimage.uniforms.damp.value = Math.min(0.82, Math.max(0.05, Number(fx.motionBlur?.amount ?? 0.5) * 0.7));
     if (!this.finalPass) return;
     const u = this.finalPass.uniforms;
     u.uChromatic.value = fx.chromatic?.enabled ? Number(fx.chromatic.amount ?? 0.0015) * 800 : 0;
@@ -645,7 +649,7 @@ export class SceneRuntime {
       emissiveIntensity: Math.max(0, a.emissiveIntensity ?? 1),
       envMapIntensity: Math.min(1.0, Math.max(0, Number(a.reflectivity ?? 0.6) * 0.55)),
     });
-    if (a.shader && ['iridescent', 'lava', 'plasma', 'brushed', 'carbon'].includes(a.shader)) {
+    if (a.shader && ['iridescent', 'lava', 'plasma', 'brushed', 'carbon', 'cinematic'].includes(a.shader)) {
       this.applyPremiumShader(mat, a.shader);
     } else if (a.glowMode && a.glowMode !== 'all') {
       this.applyGlowShader(mat, a.glowMode);
@@ -695,6 +699,10 @@ export class SceneRuntime {
       brushed: `
         float brFres = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
         totalEmissiveRadiance += vec3(0.32, 0.4, 0.48) * brFres * 0.05;`,
+      cinematic: `
+        float ciDot = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+        float ciFres = pow(1.0 - ciDot, 2.6);
+        totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * ciFres * 0.13 + vec3(0.28, 0.44, 0.66) * pow(ciDot, 3.0) * 0.045;`,
     };
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = mat.userData.uTime;
@@ -1515,7 +1523,10 @@ export class SceneRuntime {
     }
     light.castShadow = Boolean(l.castShadow);
     if (light.shadow) {
-      light.shadow.mapSize.set(1024, 1024);
+      // Point-light shadows are six-pass cube renders - keep them cheap;
+      // the key directional/spot shadows carry the scene definition.
+      const px = l.lightType === 'point' ? 512 : 1024;
+      light.shadow.mapSize.set(px, px);
       light.shadow.bias = -0.0008;
     }
     if (l.lightType === 'directional' || l.lightType === 'spot') {
@@ -1555,7 +1566,7 @@ export class SceneRuntime {
     this.setBackground(project.background);
     this.buildComposer(project);
     this.applyEffects(project);
-    if (this.afterimage && Number.isFinite(prevSyncTime) && Math.abs(time - prevSyncTime) > 0.75) {
+    if (this.afterimage && Number.isFinite(prevSyncTime) && (Math.abs(time - prevSyncTime) > 0.3 || time < prevSyncTime)) {
       this.resetMotionBlur();
     }
     if (this.finalPass) {
