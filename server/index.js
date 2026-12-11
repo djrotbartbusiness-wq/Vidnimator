@@ -49,7 +49,7 @@ app.use((req, res, next) => {
     "font-src 'self' data:",
     "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
-    "connect-src 'self'",
+    "connect-src 'self' blob:",
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
     "object-src 'none'",
@@ -1131,6 +1131,7 @@ app.use('/media', express.static(path.join(CLIENT_PUBLIC, 'media'), staticOpts))
 app.use('/audio', express.static(path.join(CLIENT_PUBLIC, 'audio'), staticOpts));
 app.use('/thumbs', express.static(path.join(CLIENT_PUBLIC, 'thumbs'), staticOpts));
 app.use('/fonts', express.static(path.join(CLIENT_PUBLIC, 'fonts'), staticOpts));
+app.use('/models', express.static(path.join(CLIENT_PUBLIC, 'models'), staticOpts));
 
 if (fs.existsSync(PUBLIC_DIR)) {
   app.use(express.static(PUBLIC_DIR, {

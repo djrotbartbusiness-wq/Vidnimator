@@ -411,7 +411,8 @@ export const TEMPLATES = [
   { id: 'esports-champions-clash', name: 'Champions Clash — Esports Opener', category: 'Gaming Intros', kind: 'demo', thumb: '/thumbs/champions-clash.svg' },
   { id: 'esports-victory-royale', name: 'Victory Royale — Ranked Intro', category: 'Gaming Intros', kind: 'sample', thumb: '/thumbs/victory-royale.svg' },
   { id: 'dj-warehouse-nights', name: 'Warehouse Nights — DJ Intro', category: 'DJ Intros', kind: 'demo', thumb: '/thumbs/warehouse-nights.svg' },
-  { id: 'dj-neon-frequency', name: 'Neon Frequency — DJ Title', category: 'DJ Intros', kind: 'sample', thumb: '/thumbs/neon-frequency.svg' },
+  { id: 'dj-neon-frequency', name: 'Neon Frequency - DJ Title', category: 'DJ Intros', kind: 'sample', thumb: '/thumbs/neon-frequency.svg' },
+  { id: 'demo-dj-emblem-3d', name: 'Metal Rig 3D Emblem - DJ', category: 'DJ Intros', kind: 'demo', thumb: '/thumbs/dj-emblem-3d.svg' },
 ];
 
 export const ASSET_TABS = [

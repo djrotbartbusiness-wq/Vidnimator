@@ -578,7 +578,7 @@ export class SceneRuntime {
       image: obj.image || null,
       video: obj.video ? { src: obj.video.src, loop: obj.video.loop, muted: obj.video.muted } : null,
       shape: obj.shape || null,
-      model: obj.model?.src || null,
+      model: obj.model ? { src: obj.model.src || null, depth: obj.model.depth ?? null, bevel: obj.model.bevel ?? null } : null,
       particles: obj.particles || null,
       light: obj.light || null,
       materialPreset: obj.material?.preset || null,
@@ -1065,6 +1065,43 @@ export class SceneRuntime {
     const wrapper = new THREE.Group();
     node.root.add(wrapper);
     node.meshes.push(wrapper);
+    // A flat textured plane (single quad, zero thickness, likely transparent)
+    // gets a solid beveled body: a dark extruded backing plate behind the
+    // artwork so it reads as a real object from any camera angle. The plate
+    // lives in wrapper space (model already normalized to 1.6 wide there);
+    // depth/bevel are wrapper-space units, so the object's own scale
+    // (e.g. 7.4) turns depth 0.045 into ~0.33 world units of thickness.
+    const addBackingPlate = (w, h, frontZ) => {
+      const depth = Math.max(0.005, Number(obj.model?.depth ?? 0.045));
+      const bevel = Math.max(0, Number(obj.model?.bevel ?? 0.018));
+      const shape = new THREE.Shape();
+      const x = -w / 2; const y = -h / 2;
+      const r = Math.min(bevel, w / 2 - 0.001, h / 2 - 0.001);
+      shape.moveTo(x + r, y);
+      shape.lineTo(x + w - r, y); shape.quadraticCurveTo(x + w, y, x + w, y + r);
+      shape.lineTo(x + w, y + h - r); shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      shape.lineTo(x + r, y + h); shape.quadraticCurveTo(x, y + h, x, y + h - r);
+      shape.lineTo(x, y + r); shape.quadraticCurveTo(x, y, x + r, y);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: bevel > 0.001,
+        bevelThickness: bevel * 0.7,
+        bevelSize: bevel * 0.7,
+        bevelSegments: 2,
+        curveSegments: 6,
+      });
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#141a21'),
+        metalness: 0.88,
+        roughness: 0.34,
+        envMapIntensity: 0.7,
+      });
+      const plate = new THREE.Mesh(geo, mat);
+      plate.position.z = frontZ - depth - bevel * 0.7 - 0.001;
+      plate.castShadow = true;
+      plate.receiveShadow = true;
+      wrapper.add(plate);
+    };
     const apply = (gltf) => {
       if (!gltf || this.destroyed) return;
       const model = gltf.scene.clone(true);
@@ -1099,6 +1136,14 @@ export class SceneRuntime {
         }
       });
       wrapper.add(model);
+      // Flat single-quad artwork (z-thickness ~0) gets a beveled backing body
+      // sized to the normalized model bounds in wrapper space.
+      if (size.z < 0.02 * max) {
+        const localBox = new THREE.Box3().setFromObject(model);
+        const localSize = new THREE.Vector3();
+        localBox.getSize(localSize);
+        addBackingPlate(localSize.x, localSize.y, localBox.min.z);
+      }
     };
     if (obj.model?.src) {
       const cached = modelCache.get(obj.model.src);

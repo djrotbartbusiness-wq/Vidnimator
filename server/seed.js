@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 10;
+const SEED_VERSION = 15;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1859,6 +1859,220 @@ const OFFICIAL = [];
     tags: 'dj,neon,equalizer,audio-reactive,plasma',
     description: 'A twelve-bar neon equalizer dances to your track under a glowing FREQUENCY title while a plasma orb carves a magic trail across frame.',
     thumbnail: '/thumbs/neon-frequency.svg', views: 15930, likes: 331, featured: 0, weight: 94, data,
+  });
+}
+
+// 33. METAL RIG 3D EMBLEM - user GLB artwork converted to an aligned 3D rig --
+// The GLB is one flat textured quad (1672x929). Normalized in the runtime to
+// 1.6 wide and scaled 7.4 here, so the artwork spans 11.84 x 6.578 world
+// units. Every overlay below is positioned by mapping artwork texture
+// fractions (u, v measured from the top-left of the reference image) through
+// ex()/ey(), and parented to the rig group so sway moves them together.
+{
+  const EW = 11.84;
+  const EH = 6.578;
+  const ex = (u) => (u - 0.5) * EW;
+  const ey = (v) => (0.5 - v) * EH; // rig-local Y (rig origin = artwork centre)
+
+  const rig = O('group', 'Emblem Rig', {
+    id: 'emblem_rig',
+    transform: { position: [0, 2.05, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+  });
+  T(rig, 'transform.rotation.y', [kf(0, -0.16, 'easeInOut'), kf(4, 0.16), kf(8, -0.16)]);
+  T(rig, 'transform.position.y', [kf(0, 2.02), kf(2, 2.14), kf(4, 2.02), kf(6, 2.14), kf(8, 2.02)]);
+  M(rig, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: 0.018, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
+  M(rig, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: 0.018, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
+
+  const emblem = O('model', 'DJ Emblem Rig', {
+    id: 'dj_emblem_rig', parentId: 'emblem_rig',
+    model: { src: '/models/dj-emblem-metal.glb', depth: 0.045, bevel: 0.018 },
+    transform: { position: [0, 0, 0], scale: [7.4, 7.4, 7.4] },
+    appearance: { color: '#ffffff', metalness: 0.28, roughness: 0.42, emissive: '#000000', emissiveIntensity: 0 },
+  });
+
+  // Dark stage podium the emblem bottom edge rests on.
+  const podium = O('shape', 'Dark Stage Base', {
+    id: 'emblem_podium', parentId: 'emblem_rig', shape: { kind: 'cube' },
+    transform: { position: [0, ey(1) + 0.14, 0.15], scale: [7.6, 0.28, 1.5] },
+    appearance: { color: '#0b0e13', metalness: 0.85, roughness: 0.35, reflectivity: 1.1, emissive: '#000000', emissiveIntensity: 0 },
+  });
+
+  // Gray gunmetal 3D titles raised on the two brushed-steel plates.
+  // Plate centres in the artwork: top v=0.458, bottom v=0.675.
+  const plateText = (id, name, content, v, size) => txt3d(name, content, {
+    id, parentId: 'emblem_rig',
+    text: { content, size, extrude: 0.16, bevel: 0.035, bevelSize: 0.02, bevelSegments: 3, outline: 0.035, outlineColor: '#07090c', font: 'helvetiker-bold' },
+    transform: { position: [0, ey(v), 0.17] },
+    appearance: { color: '#6a747f', metalness: 0.62, roughness: 0.42, reflectivity: 0.95, emissive: '#14171b', emissiveIntensity: 0.55, glow: 0.2 },
+    material: { preset: 'standard' },
+  });
+  const plateTopText = plateText('txt_metal_top', 'Metal Wall Title', 'METAL RIG', 0.458, 0.76);
+  const plateBottomText = plateText('txt_metal_bottom', 'Metal Wall Subtitle', 'DJ EMBLEM', 0.675, 0.58);
+  T(plateBottomText, 'appearance.glow', [kf(0, 0.2), kf(2, 0.6), kf(4, 0.2), kf(6, 0.6), kf(8, 0.2)]);
+
+  // Speaker overlays centred exactly on the speakers painted in the artwork:
+  // black surround disk + chrome rim + red cone + dust cap, pumping to bass.
+  const speakerAt = (id, name, u, v, rimR, coneR, ellipse = 1) => {
+    const x = ex(u); const y = ey(v);
+    const diskR = rimR * 0.88;
+    const coneDepth = coneR * 0.4;
+    const coneSX = coneR / 0.6;
+    const coneSY = coneDepth / 1.2;
+    const coneZ = 0.06 + coneDepth / 2;
+    const surround = O('shape', `${name} Surround`, {
+      id: `${id}_sur`, parentId: 'emblem_rig', shape: { kind: 'ring' },
+      transform: { position: [x, y, 0.03], rotation: [0, 0, 0], scale: [diskR / 0.62, (diskR * ellipse) / 0.62, 1] },
+      appearance: { color: '#0a0b0e', metalness: 0.5, roughness: 0.72, emissive: '#000000', emissiveIntensity: 0 },
+    });
+    const cone = O('shape', `${name} Cone`, {
+      id: `${id}_cone`, parentId: 'emblem_rig', shape: { kind: 'cone' },
+      transform: { position: [x, y, coneZ], rotation: [Math.PI / 2, 0, 0], scale: [coneSX, coneSY, coneSX * ellipse] },
+      appearance: { color: '#b30f22', metalness: 0.45, roughness: 0.3, reflectivity: 1.1, emissive: '#d90429', emissiveIntensity: 0.45, glow: 0.5 },
+    });
+    const capR = coneR * 0.42;
+    const cap = O('shape', `${name} Cap`, {
+      id: `${id}_cap`, parentId: 'emblem_rig', shape: { kind: 'sphere' },
+      transform: { position: [x, y, coneZ + coneDepth / 2 - 0.01], scale: [capR / 0.62, (capR * ellipse) / 0.62, (capR * 0.55) / 0.62] },
+      appearance: { color: '#0b0d10', metalness: 0.55, roughness: 0.35, emissive: '#1a0508', emissiveIntensity: 0.4 },
+    });
+    // Pump: cone thrusts along its axis (local Y after the X-rotation) and
+    // breathes slightly wider; the rim pulses with it.
+    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: coneSY * 0.65, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: coneSX * 0.07, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
+    M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.3, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.09, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    return [surround, cone, cap];
+  };
+  const speakers = [
+    ...speakerAt('spk_lt', 'Left Top Tweeter', 0.185, 0.16, 0.4, 0.24, 0.82),
+    ...speakerAt('spk_rt', 'Right Top Tweeter', 0.815, 0.16, 0.4, 0.24, 0.82),
+    ...speakerAt('spk_ml', 'Left Main Speaker', 0.087, 0.477, 0.95, 0.58),
+    ...speakerAt('spk_mr', 'Right Main Speaker', 0.913, 0.477, 0.95, 0.58),
+    ...speakerAt('spk_ll', 'Left Lower Speaker', 0.123, 0.726, 0.68, 0.4),
+    ...speakerAt('spk_lr', 'Right Lower Speaker', 0.877, 0.726, 0.68, 0.4),
+    ...speakerAt('spk_bl', 'Bottom Left Speaker', 0.409, 0.824, 0.37, 0.21),
+    ...speakerAt('spk_bc', 'Centre Bottom Speaker', 0.5, 0.824, 0.5, 0.29),
+    ...speakerAt('spk_br', 'Bottom Right Speaker', 0.591, 0.824, 0.37, 0.21),
+  ];
+
+  // Dark visualizer bars anchored on the podium front, pumping upward.
+  const vizBands = ['subBass', 'bass', 'lowMid', 'mid', 'highMid', 'treble'];
+  const vizColors = ['#0090b3', '#be123c', '#5b21b6', '#0090b3', '#b45309', '#be123c'];
+  const vizBaseY = ey(1) + 0.28; // rig-local top of the podium
+  const VIZ_MIN = 0.14; const VIZ_MAX = 1.25;
+  const vizBars = [];
+  for (let i = 0; i < 18; i++) {
+    const band = vizBands[i % vizBands.length];
+    const bar = O('shape', `Viz Bar ${i + 1}`, {
+      id: `viz_${i}`, parentId: 'emblem_rig', shape: { kind: 'cube' },
+      transform: { position: [-2.72 + i * 0.32, vizBaseY + VIZ_MIN / 2, 0.55], scale: [0.19, VIZ_MIN, 0.19] },
+      appearance: { color: '#05070a', metalness: 0.4, roughness: 0.4, emissive: vizColors[i % vizColors.length], emissiveIntensity: 1.05, glow: 0.7 },
+    });
+    M(bar, band, 'transform.scale.y', { mode: 'set', min: VIZ_MIN, max: VIZ_MAX, sensitivity: 1.6, threshold: 0.05, curve: 1.35 });
+    M(bar, band, 'transform.position.y', { mode: 'add', min: 0, max: (VIZ_MAX - VIZ_MIN) / 2, sensitivity: 1.6, threshold: 0.05, curve: 1.35 });
+    M(bar, vizBands[(i + 2) % vizBands.length], 'appearance.glow', { mode: 'add', min: 0.15, max: 1.2, sensitivity: 1.3, threshold: 0.1, curve: 1.4 });
+    vizBars.push(bar);
+  }
+
+  // Blue LED dots aligned with the LED row painted along the artwork base.
+  const leds = [];
+  for (let i = 0; i < 9; i++) {
+    const u = 0.36 + i * 0.035;
+    const led = O('shape', `LED ${i + 1}`, {
+      id: `led_${i}`, parentId: 'emblem_rig', shape: { kind: 'sphere' },
+      transform: { position: [ex(u), ey(0.915), 0.14], scale: [0.15, 0.15, 0.15] },
+      appearance: { color: '#04070c', metalness: 0.3, roughness: 0.4, emissive: '#2f7bff', emissiveIntensity: 2, glow: 1 },
+    });
+    const ph = (i % 3) * 0.5;
+    led.tracks['appearance.glow'] = [
+      kf(0, 0.35), kf(0.5 + ph * 0.2, 1.7), kf(1 + ph * 0.2, 0.35), kf(1.5 + ph * 0.2, 1.7),
+      kf(2 + ph * 0.2, 0.35), kf(2.5 + ph * 0.2, 1.7), kf(3 + ph * 0.2, 0.35), kf(3.5 + ph * 0.2, 1.7),
+      kf(4 + ph * 0.2, 0.35), kf(4.5 + ph * 0.2, 1.7), kf(5 + ph * 0.2, 0.35), kf(5.5 + ph * 0.2, 1.7),
+      kf(6 + ph * 0.2, 0.35), kf(6.5 + ph * 0.2, 1.7), kf(7 + ph * 0.2, 0.35), kf(7.5 + ph * 0.2, 1.7), kf(8, 0.6),
+    ];
+    leds.push(led);
+  }
+
+  // Background spotlight rays: additive cones behind the emblem, apex at the
+  // fixture, base spreading over the artwork. Colour must ride in
+  // appearance.color too (unlit basic material ignores emissive).
+  const spotRays = [];
+  const rayDefs = [
+    { apex: [-5.6, 6.4, -2.6], base: [-2.6, 1.1, -1.3], r: 1.7, color: '#38bdf8' },
+    { apex: [5.6, 6.4, -2.6], base: [2.6, 1.1, -1.3], r: 1.7, color: '#fb7185' },
+    { apex: [0, 7.2, -3.2], base: [0, 0.7, -1.5], r: 2.1, color: '#fbbf24' },
+  ];
+  rayDefs.forEach((d, i) => {
+    const mid = [(d.apex[0] + d.base[0]) / 2, (d.apex[1] + d.base[1]) / 2, (d.apex[2] + d.base[2]) / 2];
+    const dir = [d.apex[0] - mid[0], d.apex[1] - mid[1], d.apex[2] - mid[2]];
+    const len = Math.hypot(...dir);
+    const a = dir.map((c) => c / len);
+    const height = len * 2 * 0.96;
+    const ray = O('shape', `Spotlight Ray ${i + 1}`, {
+      id: `spotray_${i}`, shape: { kind: 'cone' },
+      transform: {
+        position: mid,
+        rotation: [Math.atan2(a[2], a[1]), 0, -Math.atan2(a[0], a[1])],
+        scale: [d.r / 0.6, height / 1.2, d.r / 0.6],
+      },
+      appearance: { color: d.color, emissive: d.color, emissiveIntensity: 0.8, opacity: 0.09, glow: 0.2, blendMode: 'additive', unlit: true },
+    });
+    ray.tracks['appearance.opacity'] = [kf(0, 0.07), kf(2, 0.13), kf(4, 0.07), kf(6, 0.13), kf(8, 0.09)];
+    spotRays.push(ray);
+  });
+
+  const rimLight = lightObj('Back Rim Light', [0, 3.6, -3.2], '#7dd3fc', 150, 'point');
+  const spotL = lightObj('Spot Left', [-5.6, 6.4, -2.6], '#7dd3fc', 300, 'spot', {
+    light: { angle: 0.45, penumbra: 0.7, target: [5.6, -4.35, 2.6] },
+  });
+  const spotR = lightObj('Spot Right', [5.6, 6.4, -2.6], '#fda4af', 300, 'spot', {
+    light: { angle: 0.45, penumbra: 0.7, target: [-5.6, -4.35, 2.6] },
+  });
+  const keyLight = lightObj('Key Light', [0, 5, 7], '#ffffff', 550, 'directional');
+
+  // Background particle layers behind the emblem.
+  const bgDust = O('particles', 'Background Dust', {
+    id: 'bg_dust',
+    particles: { preset: 'dust', count: 1100, size: 0.055, speed: 0.22, spread: 9, color: '#9fd8ff', color2: '#22d3ee', lifetime: 6, gravity: -0.01, opacity: 0.8, area: [15, 6.5, 3] },
+    transform: { position: [0, 2.4, -3.2] },
+  });
+  const bgSparks = O('particles', 'Background Sparks', {
+    id: 'bg_sparks',
+    particles: { preset: 'energy', count: 650, size: 0.06, speed: 0.5, spread: 6, color: '#ffd88a', color2: '#ff5ce1', lifetime: 3.6, gravity: -0.04, opacity: 0.8, area: [13, 5.5, 3] },
+    transform: { position: [0, 2, -4.4] },
+  });
+
+  // Fast panning camera: whip left -> centre -> right with crash zooms.
+  const cam = camera({ position: [-5.4, 2.8, 11], target: [0.4, 1.85, 0] });
+  T(cam, 'camera.position.x', [kf(0, -5.4, 'easeOut'), kf(1.4, 0.2), kf(2.2, 5, 'easeOut'), kf(3.4, 0), kf(4.6, -4.8, 'easeOut'), kf(6, 0.4), kf(8, -1.2)]);
+  T(cam, 'camera.position.z', [kf(0, 11, 'easeOut'), kf(1.4, 8), kf(2.2, 11.4), kf(3.4, 9), kf(4.6, 11), kf(6, 8.2), kf(8, 9.8)]);
+  T(cam, 'camera.position.y', [kf(0, 2.8, 'easeOut'), kf(1.4, 2), kf(3.4, 2.5), kf(6, 2.1), kf(8, 2.4)]);
+  T(cam, 'camera.target.x', [kf(0, 1.6, 'easeOut'), kf(1.4, 0), kf(2.2, -1.6), kf(4.6, 1.4), kf(8, 0)]);
+  T(cam, 'camera.target.y', [kf(0, 1.95), kf(3.4, 1.8), kf(8, 1.9)]);
+  T(cam, 'camera.fov', [kf(0, 52, 'easeOut'), kf(1.4, 38), kf(2.2, 50), kf(3.4, 40), kf(6, 44), kf(8, 42)]);
+
+  const data = project({
+    name: 'Metal Rig 3D Emblem - DJ',
+    width: 1920, height: 1080, fps: 30, duration: 8,
+    background: { type: 'gradient', color: '#05060a', color2: '#180a12', fog: { enabled: true, color: '#0a060c', near: 16, far: 48 } },
+    environment: { preset: 'studio', intensity: 1.15 },
+    camera: cam,
+    audio: { name: 'Pulse Demo (120 BPM)', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    objects: [rig, emblem, podium, plateTopText, plateBottomText, ...speakers, ...vizBars, ...leds, ...spotRays, spotL, spotR, rimLight, keyLight, bgDust, bgSparks],
+    effects: effects({
+      bloom: { enabled: true, strength: 0.35, radius: 0.5, threshold: 0.72 },
+      motionBlur: { enabled: true, amount: 0.45 },
+      chromatic: { enabled: true, amount: 0.0012 },
+      vignette: { enabled: true, amount: 0.65 },
+      grade: { enabled: true, contrast: 1.1, saturation: 1.12, temperature: 0.02 },
+    }),
+    meta: { category: 'DJ Intros', tags: ['dj', '3d-model', 'metal', 'speakers', 'audio-visualizer', 'spotlight'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-dj-emblem-3d', title: 'Metal Rig 3D Emblem - DJ', kind: 'demo', category: 'DJ Intros',
+    tags: 'dj,3d-model,metal,emblem,speakers,visualizer',
+    description: 'Your flat DJ emblem as a real beveled 3D rig: extruded dark-metal backing, gray gunmetal titles raised on both steel plates, speaker cones aligned to the artwork pumping to the bass, a dark pumping visualizer on the stage base, background spotlight rays, vignette and drifting background particles under a fast whip-pan camera. Ships with demo audio - swap in your track.',
+    thumbnail: '/thumbs/dj-emblem-3d.svg', views: 22480, likes: 486, featured: 1, weight: 112, data,
   });
 }
 
