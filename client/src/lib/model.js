@@ -286,6 +286,14 @@ export const MATERIALS = [
   { id: 'lava-shader', name: 'Molten Shader', group: 'Shader', swatch: '#ff5a1a', shader: 'lava', texture: { src: '/media/tex/lava.png', repeat: [2, 2], animate: true, speed: 0.02 }, appearance: { color: '#ffffff', metalness: 0.1, roughness: 0.45, emissive: '#ff4400', emissiveIntensity: 0.7, glow: 0.8 } },
   { id: 'plasma', name: 'Energy Plasma', group: 'Shader', swatch: '#c084fc', shader: 'plasma', appearance: { color: '#1b0530', metalness: 0.4, roughness: 0.3, emissive: '#7c3aed', emissiveIntensity: 0.9, glow: 1.1 } },
   { id: 'tex-carbon', name: 'Carbon Fiber Texture', group: 'Texture', swatch: '#23272d', texture: { src: '/media/tex/carbon.png', repeat: [3, 2] }, appearance: { color: '#ffffff', metalness: 0.45, roughness: 0.38, reflectivity: 0.9, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-concrete', name: 'Concrete Texture', group: 'Texture', swatch: '#8a8d90', texture: { src: '/media/tex/concrete.jpg', repeat: [2, 2], normalMap: '/media/tex/concrete-n.png', roughnessMap: '/media/tex/concrete-r.png' }, appearance: { color: '#ffffff', metalness: 0.02, roughness: 0.94, reflectivity: 0.25, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-earth', name: 'Earth / Soil Texture', group: 'Texture', swatch: '#6e4b2e', texture: { src: '/media/tex/earth.jpg', repeat: [3, 3], normalMap: '/media/tex/earth-n.png', roughnessMap: '/media/tex/earth-r.png' }, appearance: { color: '#ffffff', metalness: 0, roughness: 0.96, reflectivity: 0.18, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-rust', name: 'Rusted Metal Texture', group: 'Texture', swatch: '#7a4a26', texture: { src: '/media/tex/rust.jpg', repeat: [2, 2], normalMap: '/media/tex/rust-n.png', roughnessMap: '/media/tex/rust-r.png' }, appearance: { color: '#ffffff', metalness: 0.55, roughness: 0.62, reflectivity: 0.7, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-diamondplate', name: 'Diamond Plate Texture', group: 'Texture', swatch: '#5a626b', texture: { src: '/media/tex/diamond-plate.jpg', repeat: [3, 3], normalMap: '/media/tex/diamond-plate-n.png', roughnessMap: '/media/tex/diamond-plate-r.png' }, appearance: { color: '#ffffff', metalness: 0.9, roughness: 0.42, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-wood', name: 'Wood Planks Texture', group: 'Texture', swatch: '#7a5230', texture: { src: '/media/tex/wood.jpg', repeat: [2, 2], normalMap: '/media/tex/wood-n.png', roughnessMap: '/media/tex/wood-r.png' }, appearance: { color: '#ffffff', metalness: 0, roughness: 0.72, reflectivity: 0.5, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-brick', name: 'Brick Wall Texture', group: 'Texture', swatch: '#8a4a38', texture: { src: '/media/tex/brick.jpg', repeat: [2, 2], normalMap: '/media/tex/brick-n.png', roughnessMap: '/media/tex/brick-r.png' }, appearance: { color: '#ffffff', metalness: 0.02, roughness: 0.9, reflectivity: 0.25, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-sand', name: 'Sand Texture', group: 'Texture', swatch: '#c8a06a', texture: { src: '/media/tex/sand.jpg', repeat: [3, 3], normalMap: '/media/tex/sand-n.png', roughnessMap: '/media/tex/sand-r.png' }, appearance: { color: '#ffffff', metalness: 0, roughness: 0.98, reflectivity: 0.12, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'tex-galvanized', name: 'Galvanized Metal Texture', group: 'Texture', swatch: '#a8b2ba', texture: { src: '/media/tex/galvanized.jpg', repeat: [2, 2], normalMap: '/media/tex/galvanized-n.png', roughnessMap: '/media/tex/galvanized-r.png' }, appearance: { color: '#ffffff', metalness: 0.85, roughness: 0.45, reflectivity: 1.1, emissive: '#000000', emissiveIntensity: 0 } },
   { id: 'brushed-shader', name: 'Brushed Metal Shader', group: 'Shader', swatch: '#aeb9c4', shader: 'brushed', appearance: { color: '#aeb9c4', metalness: 0.95, roughness: 0.34, reflectivity: 1.25, emissive: '#000000', emissiveIntensity: 0 } },
   { id: 'carbon-shader', name: 'Carbon Weave Shader', group: 'Shader', swatch: '#23272d', shader: 'carbon', appearance: { color: '#2b3038', metalness: 0.5, roughness: 0.42, reflectivity: 0.9, emissive: '#000000', emissiveIntensity: 0 } },
   { id: 'cinematic-chrome', name: 'Cinematic Chrome', group: 'Shader', swatch: '#d9e4ee', shader: 'cinematic', appearance: { color: '#d9e4ee', metalness: 1, roughness: 0.16, reflectivity: 1.5, emissive: '#0a1218', emissiveIntensity: 0.3, glow: 0.2 } },
@@ -1221,8 +1229,10 @@ export function applyMaterial(obj, material) {
       offset: [0, 0],
       animate: Boolean(mat.texture.animate),
       speed: Number(mat.texture.speed) || 0,
-      normalMap: out.material?.texture?.normalMap || null,
-      bumpMap: out.material?.texture?.bumpMap || null,
+      normalMap: mat.texture.normalMap || out.material?.texture?.normalMap || null,
+      roughnessMap: mat.texture.roughnessMap || out.material?.texture?.roughnessMap || null,
+      bumpMap: mat.texture.bumpMap || out.material?.texture?.bumpMap || null,
+      bumpScale: mat.texture.bumpScale ?? out.material?.texture?.bumpScale ?? 0.02,
     };
   } else if (out.material?.texture) {
     out.material.texture = { ...out.material.texture, animate: false, speed: 0 };

@@ -625,7 +625,7 @@ export class SceneRuntime {
       light: obj.light || null,
       materialPreset: obj.material?.preset || null,
       texture: {
-        src: t.src || null, normalMap: t.normalMap || null, bumpMap: t.bumpMap || null,
+        src: t.src || null, normalMap: t.normalMap || null, roughnessMap: t.roughnessMap || null, bumpMap: t.bumpMap || null,
         repeat: t.repeat || null, offset: t.offset || null, rotation: t.rotation || 0,
         wrapS: t.wrapS || null, wrapT: t.wrapT || null, filtering: t.filtering || null, bumpScale: t.bumpScale ?? null,
       },
@@ -815,11 +815,17 @@ export class SceneRuntime {
 
   applyTexture(material, obj, slot = 'map') {
     const t = obj.material?.texture || {};
-    const url = slot === 'map' ? t.src : slot === 'normalMap' ? t.normalMap : t.bumpMap;
+    const url = slot === 'map' ? t.src
+      : slot === 'normalMap' ? t.normalMap
+      : slot === 'roughnessMap' ? t.roughnessMap
+      : t.bumpMap;
     if (!url) return;
     const apply = (base) => {
       if (!base) return;
       const map = cloneTexture(base);
+      // Data maps (normal/roughness/bump) must stay linear - only the
+      // albedo map is sRGB. Wrong colorspace here washes out light response.
+      map.colorSpace = slot === 'map' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       map.wrapS = t.wrapS === 'clamp' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
       map.wrapT = t.wrapT === 'clamp' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
       map.repeat.set(Number(t.repeat?.[0]) || 1, Number(t.repeat?.[1]) || 1);
@@ -873,6 +879,7 @@ export class SceneRuntime {
       node.materials.push(mat);
       this.applyTexture(mat, obj, 'map');
       this.applyTexture(mat, obj, 'normalMap');
+      this.applyTexture(mat, obj, 'roughnessMap');
       this.applyTexture(mat, obj, 'bumpMap');
 
       const makeGeo = (value) => {
