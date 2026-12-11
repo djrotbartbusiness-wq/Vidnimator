@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 35;
+const SEED_VERSION = 36;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1923,6 +1923,7 @@ const OFFICIAL = [];
     transform: { position: [0, 0.5, 0.4] },
     appearance: { color: '#e8b64c', metalness: 1, roughness: 0.16, reflectivity: 1.7, emissive: '#3a2400', emissiveIntensity: 0.25, glow: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.22 },
     material: { preset: 'gold' },
+    fx: { glare: { enabled: true, intensity: 0.5, size: 3.4, color: '#ffd9a0', offset: [0.4, 0.1] } },
   });
   T(mainText, 'appearance.glow', [kf(0, 0.4), kf(2, 0.85), kf(4, 0.4), kf(6, 0.85), kf(8, 0.45)]);
   const subText = txt3d('Subtext Script', 'DJ Emblem', {
@@ -1931,6 +1932,7 @@ const OFFICIAL = [];
     transform: { position: [0, -0.78, 0.42] },
     appearance: { color: '#f2d492', metalness: 1, roughness: 0.2, reflectivity: 1.6, emissive: '#2c1c00', emissiveIntensity: 0.25, glow: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.25 },
     material: { preset: 'gold' },
+    fx: { glare: { enabled: true, intensity: 0.32, size: 2.4, color: '#ffe9b8', offset: [0.2, 0] } },
   });
   T(subText, 'appearance.glow', [kf(0, 0.45), kf(2, 0.9), kf(4, 0.45), kf(6, 0.9), kf(8, 0.5)]);
 
@@ -1989,7 +1991,8 @@ const OFFICIAL = [];
       { color: '#1a0206', metalness: 0.2, roughness: 0.4, emissive: '#ff1e3c', emissiveIntensity: 0.9, glow: 0.7, blendMode: 'additive', opacity: 0.85 }));
     const rimS = R / 0.78;
     parts.push(shape(`${gid}_rim`, `${name} Chrome Rim`, 'torus', gid,
-      { position: [0, 0, 0.12], scale: [rimS, rimS, rimS * 0.65] }, CHROME, { material: { preset: 'chrome' } }));
+      { position: [0, 0, 0.12], scale: [rimS, rimS, rimS * 0.65] }, CHROME,
+      { material: { preset: 'chrome' }, fx: { glare: { enabled: true, intensity: 0.16, size: 1.5, color: '#fff2d8' } } }));
     const cone = shape(`${gid}_cone`, `${name} Cone`, 'cone', gid,
       { position: [0, 0, coneZ], rotation: [PI / 2, 0, 0], scale: [coneR / 0.6, coneDepth / 1.2, coneR / 0.6] },
       { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.15, glow: 0.5 });
@@ -2192,6 +2195,9 @@ const OFFICIAL = [];
   const ledBlue = lightObj('Blue LED Glow Top', [0, 4.2, 2.0], '#2f7bff', 110, 'point', { light: { castShadow: false, distance: 15 } });
   const keyLight = lightObj('Key Light', [-6, 7, 6], '#fff1dd', 540, 'directional', { light: { target: [0, 1.8, 0] } });
   const rimDir = lightObj('Blue Rim Light', [6, 4.5, -6], '#7dd3fc', 420, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
+  const frontKey = lightObj('Front Key Light', [3, 5, 16], '#fff4e0', 300, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
+  const frontSpot = lightObj('Front Spot', [0, 6.5, 12], '#ffffff', 200, 'spot', { light: { angle: 0.5, penumbra: 0.85, castShadow: false, distance: 34, target: [0, 2.0, 0] } });
+  const frontFill = lightObj('Front Fill', [0, 2.4, 5.5], '#ffe8c8', 160, 'point', { light: { castShadow: false, distance: 13 } });
 
   const bgDust = O('particles', 'Background Dust', {
     id: 'bg_dust',
@@ -2220,7 +2226,7 @@ const OFFICIAL = [];
     environment: { preset: 'studio', intensity: 1.15 },
     camera: cam,
     audio: { name: 'Pulse Demo (120 BPM)', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
-    objects: [rig, chassis, trimT, trimB, ...plateParts, mainText, subText, ...speakers, ...cabinets, ...shards, ...towers, ...phones, ...ledStrips, stripRed, stripBlue, ...leds, podium, ...vizBars, ...spotRays, spotL, spotR, ledRedL, ledRedR, ledBlue, rimLight, keyLight, rimDir, bgDust, bgSparks],
+    objects: [rig, chassis, trimT, trimB, ...plateParts, mainText, subText, ...speakers, ...cabinets, ...shards, ...towers, ...phones, ...ledStrips, stripRed, stripBlue, ...leds, podium, ...vizBars, ...spotRays, spotL, spotR, ledRedL, ledRedR, ledBlue, rimLight, keyLight, rimDir, frontKey, frontSpot, frontFill, bgDust, bgSparks],
     effects: effects({
       bloom: { enabled: true, strength: 0.22, radius: 0.32, threshold: 0.85 },
       motionBlur: { enabled: true, amount: 0.3 },
