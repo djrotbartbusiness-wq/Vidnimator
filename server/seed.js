@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 36;
+const SEED_VERSION = 37;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -2195,18 +2195,23 @@ const OFFICIAL = [];
   const ledBlue = lightObj('Blue LED Glow Top', [0, 4.2, 2.0], '#2f7bff', 110, 'point', { light: { castShadow: false, distance: 15 } });
   const keyLight = lightObj('Key Light', [-6, 7, 6], '#fff1dd', 540, 'directional', { light: { target: [0, 1.8, 0] } });
   const rimDir = lightObj('Blue Rim Light', [6, 4.5, -6], '#7dd3fc', 420, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
-  const frontKey = lightObj('Front Key Light', [3, 5, 16], '#fff4e0', 300, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
-  const frontSpot = lightObj('Front Spot', [0, 6.5, 12], '#ffffff', 200, 'spot', { light: { angle: 0.5, penumbra: 0.85, castShadow: false, distance: 34, target: [0, 2.0, 0] } });
-  const frontFill = lightObj('Front Fill', [0, 2.4, 5.5], '#ffe8c8', 160, 'point', { light: { castShadow: false, distance: 13 } });
+  const frontKey = lightObj('Front Key Light', [3, 5, 16], '#fff4e0', 170, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
+  const frontSpot = lightObj('Front Spot', [0, 6.5, 12], '#ffffff', 110, 'spot', { light: { angle: 0.5, penumbra: 0.85, castShadow: false, distance: 34, target: [0, 2.0, 0] } });
+  const frontFill = lightObj('Front Fill', [0, 2.4, 5.5], '#ffe8c8', 80, 'point', { light: { castShadow: false, distance: 13 } });
+  // Looping light sweep: a warm spotlight travels across the front and back,
+  // so highlights periodically reveal across the gold text and chrome.
+  const sweepLight = lightObj('Sweep Light', [-7, 3.4, 6], '#fff2d8', 280, 'spot', { light: { angle: 0.38, penumbra: 0.9, castShadow: false, distance: 32, target: [0, 2.0, 0] } });
+  T(sweepLight, 'transform.position.x', [kf(0, -7, 'easeInOut'), kf(4, 7, 'easeInOut'), kf(8, -7, 'easeInOut')]);
+  T(sweepLight, 'transform.position.z', [kf(0, 6), kf(4, 7.5), kf(8, 6)]);
 
   const bgDust = O('particles', 'Background Dust', {
     id: 'bg_dust',
-    particles: { preset: 'dust', count: 700, size: 0.055, speed: 0.22, spread: 9, color: '#9fd8ff', color2: '#22d3ee', lifetime: 6, gravity: -0.01, opacity: 0.8, area: [15, 6.5, 3] },
+    particles: { preset: 'dust', count: 1600, size: 0.09, speed: 0.22, spread: 9, color: '#9fd8ff', color2: '#22d3ee', lifetime: 6, gravity: -0.01, opacity: 0.8, area: [15, 6.5, 3] },
     transform: { position: [0, 2.4, -3.2] },
   });
   const bgSparks = O('particles', 'Background Sparks', {
     id: 'bg_sparks',
-    particles: { preset: 'energy', count: 400, size: 0.06, speed: 0.5, spread: 6, color: '#ffd88a', color2: '#ff5ce1', lifetime: 3.6, gravity: -0.04, opacity: 0.8, area: [13, 5.5, 3] },
+    particles: { preset: 'energy', count: 900, size: 0.09, speed: 0.5, spread: 6, color: '#ffd88a', color2: '#ff5ce1', lifetime: 3.6, gravity: -0.04, opacity: 0.8, area: [13, 5.5, 3] },
     transform: { position: [0, 2, -4.4] },
   });
 
@@ -2222,16 +2227,16 @@ const OFFICIAL = [];
   const data = project({
     name: 'Metal Rig 3D Emblem - DJ',
     width: 1920, height: 1080, fps: 30, duration: 8,
-    background: { type: 'gradient', color: '#05060a', color2: '#180a12', fog: { enabled: true, color: '#0a060c', near: 16, far: 48 } },
+    background: { type: 'gradient', color: '#0b0d10', color2: '#101318', fog: { enabled: true, color: '#0b0d10', near: 16, far: 48 } },
     environment: { preset: 'studio', intensity: 1.15 },
     camera: cam,
     audio: { name: 'Pulse Demo (120 BPM)', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
-    objects: [rig, chassis, trimT, trimB, ...plateParts, mainText, subText, ...speakers, ...cabinets, ...shards, ...towers, ...phones, ...ledStrips, stripRed, stripBlue, ...leds, podium, ...vizBars, ...spotRays, spotL, spotR, ledRedL, ledRedR, ledBlue, rimLight, keyLight, rimDir, frontKey, frontSpot, frontFill, bgDust, bgSparks],
+    objects: [rig, chassis, trimT, trimB, ...plateParts, mainText, subText, ...speakers, ...cabinets, ...shards, ...towers, ...phones, ...ledStrips, stripRed, stripBlue, ...leds, podium, ...vizBars, ...spotRays, spotL, spotR, ledRedL, ledRedR, ledBlue, rimLight, keyLight, rimDir, frontKey, frontSpot, frontFill, sweepLight, bgDust, bgSparks],
     effects: effects({
       bloom: { enabled: true, strength: 0.22, radius: 0.32, threshold: 0.85 },
       motionBlur: { enabled: true, amount: 0.3 },
       chromatic: { enabled: true, amount: 0.0012 },
-      vignette: { enabled: true, amount: 0.6 },
+      vignette: { enabled: true, amount: 0.75 },
       grade: { enabled: true, contrast: 1.18, saturation: 1.08, temperature: 0.03 },
     }),
     meta: { category: 'DJ Intros', tags: ['dj', 'metal-rig', 'speakers', 'headphones', 'chrome', 'carbon-fiber', 'editable-text'] },

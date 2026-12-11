@@ -229,9 +229,16 @@ export const FONT_OPTIONS_3D = [
   { id: 'gentilis-bold', label: 'Gentilis Bold', url: '/fonts/gentilis-bold.json' },
   { id: 'segoe-script-bold', label: 'Segoe Script Bold (Cursive)', url: '/fonts/segoe-script-bold.json' },
   { id: 'freestyle-script', label: 'Freestyle Script (Brush)', url: '/fonts/freestyle-script.json' },
+  { id: 'impact', label: 'Impact', url: '/fonts/impact.json' },
+  { id: 'stencil', label: 'Stencil', url: '/fonts/stencil.json' },
+  { id: 'arial-black', label: 'Arial Black', url: '/fonts/arial-black.json' },
+  { id: 'gabriola', label: 'Gabriola', url: '/fonts/gabriola.json' },
+  { id: 'courier-bold', label: 'Courier Bold', url: '/fonts/courier-bold.json' },
+  { id: 'segoe-print-bold', label: 'Segoe Print Bold', url: '/fonts/segoe-print-bold.json' },
+  { id: 'franklin-gothic', label: 'Franklin Gothic', url: '/fonts/franklin-gothic.json' },
 ];
 
-export const FONT_OPTIONS_2D = ['Bahnschrift', 'Segoe UI', 'Georgia', 'Times New Roman', 'Arial', 'Impact', 'Courier New', 'Verdana', 'Trebuchet MS', 'Consolas'];
+export const FONT_OPTIONS_2D = ['Bahnschrift', 'Segoe UI', 'Georgia', 'Times New Roman', 'Arial', 'Impact', 'Courier New', 'Verdana', 'Trebuchet MS', 'Consolas', 'Arial Black', 'Franklin Gothic Medium', 'Stencil', 'Gabriola', 'Segoe Print', 'Segoe Script', 'Freestyle Script', 'Brush Script MT'];
 
 export const MATERIALS = [
   { id: 'standard', name: 'Matte Standard', group: 'Basic', swatch: '#9fb3c8', appearance: { color: '#dce8f2', metalness: 0.2, roughness: 0.48, emissive: '#000000', emissiveIntensity: 0 } },
