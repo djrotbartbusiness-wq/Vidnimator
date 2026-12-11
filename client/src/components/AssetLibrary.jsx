@@ -3,7 +3,7 @@ import {
   Aperture, AudioLines, Bot, Boxes, Camera, Car, CaseSensitive, ChevronRight, Circle, CircleDot, Clapperboard,
   Cloud, Crown, Disc3, Download, Film, Flame, FolderOpen, Heart, Image as ImageIcon, Layers3, Lightbulb,
   MessageSquare, Music, Orbit, Package, Palette, PanelBottom, Plus, Rocket, Search, Shapes, Sparkles, Star, Sun,
-  TreePine, Type, Upload, Volume2, Wand2, Wallpaper, X, Trash2,
+  TreePine, Type, Upload, Volume2, Wand2, Wallpaper, X, Trash2, FileUp, Link2,
 } from 'lucide-react';
 import { useStore } from '../store.js';
 import {
@@ -74,31 +74,111 @@ export default function AssetLibrary() {
   const q = assetSearch.trim().toLowerCase();
   const hasSelection = selection.length > 0 || selectedId;
   const filtered = (label) => !q || label.toLowerCase().includes(q);
+  const addSfx = useStore((s) => s.addSfx);
+  const [importUrl, setImportUrl] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
 
   const uploadTile = () => fileRef.current?.click();
 
+  const kindForFile = (file) => {
+    const ext = String(file?.name || '').split('.').pop()?.toLowerCase() || '';
+    const mime = String(file?.type || '').toLowerCase();
+    if (['mp3', 'wav', 'ogg', 'm4a', 'aac'].includes(ext) || mime.startsWith('audio/')) return 'audio';
+    if (['mp4', 'webm', 'mov', 'm4v'].includes(ext) || mime.startsWith('video/')) return 'video';
+    if (['glb', 'gltf', 'bin'].includes(ext)) return 'model';
+    if (['ttf', 'otf', 'woff', 'woff2'].includes(ext) || mime.startsWith('font/')) return 'font';
+    if (ext === 'json' || mime === 'application/json') return 'font';
+    if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'avif'].includes(ext) || mime.startsWith('image/')) return 'image';
+    return null;
+  };
+
+  const insertImported = async (asset, kind) => {
+    if (kind === 'audio') {
+      let duration = 0;
+      try {
+        const el = document.createElement('audio');
+        el.preload = 'metadata';
+        el.src = asset.url;
+        duration = await new Promise((resolve) => {
+          el.onloadedmetadata = () => resolve(el.duration || 0);
+          el.onerror = () => resolve(0);
+          setTimeout(() => resolve(el.duration || 0), 2500);
+        });
+      } catch { /* duration stays 0; analyzer will decode on use */ }
+      setAudio({ name: asset.name, src: asset.url, duration });
+      toast(`Audio imported: ${asset.name}`, 'success');
+    } else if (kind === 'video') {
+      addObject('video', { name: asset.name, video: { src: asset.url } });
+      toast(`Video added to timeline: ${asset.name}`, 'success');
+    } else if (kind === 'model') {
+      addObject('model', { name: asset.name, model: { src: asset.url } });
+      toast(`3D model added: ${asset.name}`, 'success');
+    } else if (kind === 'font') {
+      toast('Font file saved to your assets — open Text → Import font to activate it.', 'info');
+    } else {
+      addObject('image', { name: asset.name, image: { src: asset.url, fit: 'contain' } });
+      toast(`Image added: ${asset.name}`, 'success');
+    }
+  };
+
   const handleFiles = async (files, forcedKind = '') => {
-    const list = [...files];
+    const list = [...files].filter(Boolean);
     if (!list.length) return;
     setBusy(true);
+    const errors = [];
+    let imported = 0;
     try {
       for (const file of list) {
-        const ext = file.name.split('.').pop()?.toLowerCase();
-        const kind = forcedKind || (/^(png|jpe?g|webp|svg|gif)$/.test(ext) ? 'image' : /^(mp4|webm|mov|m4v)$/.test(ext) ? 'video' : /^(mp3|wav|ogg|m4a|aac)$/.test(ext) ? 'audio' : /^(glb|gltf)$/.test(ext) ? 'model' : /^(ttf|otf|woff2?|json)$/.test(ext) ? 'font' : 'image');
-        const asset = await uploadMedia(file, kind);
-        if (kind === 'audio') setAudio({ name: asset.name, src: asset.url, duration: 0 });
-        else if (kind === 'font') {
-          await useStore.getState().importFont(file);
-        } else if (kind === 'video') addObject('video', { name: asset.name, video: { src: asset.url } });
-        else if (kind === 'model') addObject('model', { name: asset.name, model: { src: asset.url } });
-        else addObject('image', { name: asset.name, image: { src: asset.url } });
+        try {
+          const kind = forcedKind === 'audio' && kindForFile(file) === 'audio' ? 'audio'
+            : forcedKind === 'video' && kindForFile(file) === 'video' ? 'video'
+              : forcedKind || kindForFile(file);
+          if (!kind) {
+            errors.push(`${file.name}: unsupported type — use images, audio (MP3/WAV/OGG/M4A), video (MP4/WebM/MOV), GLB/GLTF models or TTF/OTF fonts.`);
+            continue;
+          }
+          if (kind === 'font') {
+            await useStore.getState().importFont(file);
+            imported += 1;
+            continue;
+          }
+          const asset = await uploadMedia(file, kind);
+          await insertImported(asset, kind);
+          imported += 1;
+        } catch (error) {
+          errors.push(`${file.name}: ${error.message}`);
+        }
       }
-      toast(`${list.length} asset${list.length > 1 ? 's' : ''} imported.`, 'success');
-    } catch (error) {
-      toast(error.message, 'error');
+      if (imported) toast(`Imported ${imported} file${imported > 1 ? 's' : ''}.`, 'success');
+      if (errors.length) toast(errors.join('\n'), 'error');
     } finally {
       setBusy(false);
       setOver(false);
+    }
+  };
+
+  const insertByUrl = async (event) => {
+    event.preventDefault();
+    const url = importUrl.trim();
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url)) { toast('Paste a full https:// link to an image, audio, video or GLB file.', 'error'); return; }
+    setImportBusy(true);
+    try {
+      const res = await fetch(url, { mode: 'cors' });
+      if (!res.ok) throw new Error(`Link returned ${res.status}. The host may block hotlinking — download the file and drop it here instead.`);
+      const name = decodeURIComponent(url.split(/[#?]/)[0].split('/').pop() || 'imported-file');
+      const blob = await res.blob();
+      const file = new File([blob], name.includes('.') ? name : `${name}.bin`, { type: blob.type || 'application/octet-stream' });
+      const kind = kindForFile(file);
+      if (!kind) throw new Error('That link does not look like an image, audio, video, GLB model or font file.');
+      if (kind === 'font') throw new Error('Fonts from links are not supported — download the font file and drop it in the Text tab.');
+      const asset = await uploadMedia(file, kind);
+      await insertImported(asset, kind);
+      setImportUrl('');
+    } catch (error) {
+      toast(`Could not import link: ${error.message}`, 'error');
+    } finally {
+      setImportBusy(false);
     }
   };
 
@@ -166,11 +246,29 @@ export default function AssetLibrary() {
 
   const myAiElements = (aiElements || []).filter((e) => !user || e.userId === user.id || e.username === user.username);
 
-  const instantiateAsset = (asset) => {
-    if (asset.type === 'audio') setAudio({ name: asset.name, src: asset.url, duration: 0 });
+  const instantiateAsset = async (asset) => {
+    if (asset.type === 'audio') {
+      setAudio({ name: asset.name, src: asset.url, duration: 0 });
+      try {
+        const el = document.createElement('audio');
+        el.preload = 'metadata';
+        el.src = asset.url;
+        el.onloadedmetadata = () => setAudio({ name: asset.name, src: asset.url, duration: el.duration || 0 });
+      } catch { /* analyzer will decode on use */ }
+    }
     else if (asset.type === 'video') addObject('video', { name: asset.name, video: { src: asset.url } });
     else if (asset.type === 'model') addObject('model', { name: asset.name, model: { src: asset.url } });
     else addObject('image', { name: asset.name, image: { src: asset.url } });
+  };
+
+  const addAudioAsSfx = async (asset) => {
+    if (!asset?.url) return;
+    try {
+      await addSfx({ name: asset.name, src: asset.url, start: useStore.getState().time || 0 });
+      toast(`Sound FX added at playhead: ${asset.name}`, 'success');
+    } catch (error) {
+      toast(error.message, 'error');
+    }
   };
 
   const imageAssets = (assets || []).filter((a) => a.type === 'image' && filtered(a.name));
@@ -225,10 +323,31 @@ export default function AssetLibrary() {
           type="file"
           multiple
           hidden
-          accept={assetTab === 'audio' ? 'audio/*,video/*' : assetTab === 'videos' ? 'video/*' : assetTab === 'objects' ? '.glb,.gltf,image/*' : assetTab === 'text' ? '.ttf,.otf,.woff,.woff2,.json' : 'image/*,video/*,audio/*,.glb,.gltf'}
-          onChange={(e) => { handleFiles(e.target.files, assetTab === 'audio' ? 'audio' : assetTab === 'videos' ? 'video' : ''); e.target.value = ''; }}
+          accept="image/*,video/*,audio/*,.glb,.gltf,.ttf,.otf,.woff,.woff2,.json,.bin"
+          onChange={(e) => { handleFiles(e.target.files, ''); e.target.value = ''; }}
         />
-        {over ? <div className="dropzone over"><Upload />Drop files to import</div> : null}
+        <div className="asset-import-card">
+          <button type="button" className="btn primary block" onClick={uploadTile} disabled={busy}>
+            {busy ? <Spinner small /> : <FileUp />}Import files to workspace
+          </button>
+          <div className="tiny dim" style={{ marginTop: 4 }}>
+            Images, sounds/music, video, GLB/GLTF 3D models and fonts — or drag &amp; drop anywhere here. Files upload to the server and are added to your timeline + Assets.
+          </div>
+          <form className="row" style={{ gap: 5, marginTop: 8 }} onSubmit={insertByUrl}>
+            <input
+              type="url"
+              value={importUrl}
+              onChange={(e) => setImportUrl(e.target.value)}
+              placeholder="…or paste an https:// file link"
+              aria-label="Import file from link"
+              style={{ flex: 1, minWidth: 0 }}
+            />
+            <button type="submit" className="btn sm" disabled={importBusy || !importUrl.trim()}>
+              {importBusy ? <Spinner small /> : <Link2 />}Import link
+            </button>
+          </form>
+        </div>
+        {over ? <div className="dropzone over"><Upload />Drop files to import — images, audio, video, GLB models, fonts</div> : null}
         {busy ? <div className="row" style={{ padding: 6, gap: 8 }}><Spinner small /><span className="tiny dim">Uploading and importing…</span></div> : null}
 
         {assetTab === 'stock' ? (
@@ -328,6 +447,9 @@ export default function AssetLibrary() {
             </div>
             <div className="asset-section">
               <div className="asset-section-title"><span>Imported models</span><span className="tiny dim">GLB / GLTF</span></div>
+              <div className="dropzone" onClick={uploadTile} style={{ cursor: 'pointer', marginBottom: 8 }}>
+                <Boxes /><div><b>Import 3D model</b></div><div className="tiny dim">GLB / GLTF from your device — added to the timeline instantly</div>
+              </div>
               <div className="asset-grid">
                 <button type="button" className="asset-tile" onClick={uploadTile}><Upload /><span>Load model</span><em>.glb</em></button>
                 {modelAssets.map((a) => (
@@ -425,7 +547,16 @@ export default function AssetLibrary() {
                   </button>
                 ))}
                 {audioAssets.map((a) => (
-                  <button key={a.id} type="button" className="asset-tile" onClick={() => instantiateAsset(a)}><AudioLines /><span className="nowrap">{a.name}</span><em>uploaded</em></button>
+                  <div key={a.id} className="asset-tile" style={{ cursor: 'default' }}>
+                    <AudioLines />
+                    <span className="nowrap" style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</span>
+                    <em>uploaded</em>
+                    <div className="row" style={{ gap: 4, justifyContent: 'center', marginTop: 5, flexWrap: 'wrap' }}>
+                      <button type="button" className="btn sm primary" onClick={() => instantiateAsset(a)}>Use as track</button>
+                      <button type="button" className="btn sm" onClick={() => addAudioAsSfx(a)}>Add as SFX</button>
+                      <button type="button" className="iconbtn sm danger" title="Remove asset" onClick={() => removeUploadedAsset(a.id)}><Trash2 /></button>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>

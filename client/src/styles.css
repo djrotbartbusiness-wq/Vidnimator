@@ -1400,6 +1400,13 @@ button.chip { font-family: inherit; }
 .messages-compose input { flex: 1; }
 .messages-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 30px; }
 
+.asset-import-card {
+  border: 1px solid var(--cyan-dim);
+  background: linear-gradient(180deg, rgba(34, 211, 238, 0.08), rgba(7, 11, 16, 0.55));
+  padding: 10px; margin-bottom: 10px;
+}
+.asset-import-card .btn svg { width: 14px; height: 14px; }
+
 @media (max-width: 1024px) {
   .detail-hero { grid-template-columns: 1fr; }
   .project-detail-modal .detail-hero { grid-template-columns: 1fr; }
