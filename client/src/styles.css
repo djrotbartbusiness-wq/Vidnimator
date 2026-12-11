@@ -390,7 +390,10 @@ body.panel-resizing, body.panel-resizing * { cursor: col-resize !important; user
 .qr-input { flex: 1; min-width: 0; height: 28px; font-size: 12px; }
 .qr-thumb { width: 34px; height: 24px; flex: none; object-fit: cover; border-radius: 3px; border: 1px solid var(--line); background: #05080c; }
 .qr-icon { display: flex; align-items: center; justify-content: center; color: var(--ink-3); }
-.qr-size { width: 52px; flex: none; height: 28px; font-size: 11px; }
+.qr-row .qr-size { width: 46px; flex: none; height: 28px; font-size: 11px; }
+.qr-textrow { display: flex; flex-direction: column; gap: 4px; }
+.qr-row2 { padding-left: 2px; flex-wrap: wrap; }
+.qr-font { flex: 1 1 120px; min-width: 104px; height: 28px; font-size: 11px; }
 .qr-tex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
 .qr-tex { cursor: pointer; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #05080c; padding: 0; text-align: left; }
 .qr-tex:hover { border-color: var(--cyan-dim); }

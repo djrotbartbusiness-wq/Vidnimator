@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { FileAudio, Film, Image as ImageIcon, RefreshCw, Type, Upload, Video } from 'lucide-react';
 import { useStore } from '../store.js';
-import { MATERIALS } from '../lib/model.js';
+import { FONT_OPTIONS_2D, FONT_OPTIONS_3D, MATERIALS } from '../lib/model.js';
 
 // Quick Replace: a template-user friendly panel (right side, above the
 // Inspector). It surfaces every replaceable thing in the current project -
@@ -27,6 +27,7 @@ export default function QuickReplace() {
   const uploadMedia = useStore((s) => s.uploadMedia);
   const toast = useStore((s) => s.toast);
   const select = useStore((s) => s.select);
+  const setObjectProp = useStore((s) => s.setObjectProp);
   const selectedId = useStore((s) => s.selectedId);
   const fileRef = useRef(null);
   const pendingRef = useRef(null);
@@ -38,11 +39,23 @@ export default function QuickReplace() {
   const sfxClips = project.sfx || [];
   const hasAudio = Boolean(project.audio?.src);
 
-  const setText = (id, value) => {
-    updateProject((p) => {
-      const o = p.objects.find((x) => x.id === id);
-      if (o?.text) o.text.content = value;
-    });
+  // Same proven edit path as the Inspector's Text panel, so typing replaces
+  // the 3D text live (geometry rebuilds from the changed signature).
+  const setText = (id, value) => setObjectProp(id, 'text.content', value, { label: 'Edit text' });
+
+  const focusTextInput = (id) => {
+    select(id);
+    const el = document.getElementById(`qr-text-${id}`);
+    if (el) { el.focus(); el.select(); }
+  };
+
+  const fontOptionsFor = (o) => {
+    const is3d = o.type === 'text3d';
+    const base = is3d ? FONT_OPTIONS_3D : FONT_OPTIONS_2D.map((f) => ({ id: f, label: f }));
+    const custom = (project.fonts || [])
+      .filter((f) => (is3d ? f.type === 'typeface' : true))
+      .map((f) => ({ id: f.family, label: `${f.family} • custom` }));
+    return [...base, ...custom];
   };
 
   const setTextScale = (id, axis, value) => {
@@ -131,40 +144,68 @@ export default function QuickReplace() {
         <div className="qr-section">
           <div className="qr-title"><Type size={11} /> Text ({texts.length})</div>
           {texts.map((o) => (
-            <div className="qr-row" key={o.id}>
-              <span className="qr-label" title={o.name} onClick={() => select(o.id)}>{o.name}</span>
-              <input
-                className="qr-input"
-                value={o.text.content ?? ''}
-                placeholder="Type here…"
-                onChange={(e) => setText(o.id, e.target.value)}
-                aria-label={`Replace text: ${o.name}`}
-              />
-              <input
-                className="qr-size"
-                type="number"
-                min="0.1"
-                max="4"
-                step="0.1"
-                value={Number(o.transform?.scale?.[0] ?? 1)}
-                onChange={(e) => setTextScale(o.id, 0, e.target.value)}
-                title="Text width size"
-                aria-label={`Text width: ${o.name}`}
-              />
-              <input
-                className="qr-size"
-                type="number"
-                min="0.1"
-                max="4"
-                step="0.1"
-                value={Number(o.transform?.scale?.[1] ?? 1)}
-                onChange={(e) => setTextScale(o.id, 1, e.target.value)}
-                title="Text height size"
-                aria-label={`Text height: ${o.name}`}
-              />
+            <div className="qr-textrow" key={o.id}>
+              <div className="qr-row">
+                <span className="qr-label" title={`${o.name} — click to edit text`} onClick={() => focusTextInput(o.id)}>{o.name}</span>
+                <input
+                  id={`qr-text-${o.id}`}
+                  className="qr-input"
+                  value={o.text.content ?? ''}
+                  placeholder="Type here…"
+                  onClick={(e) => select(o.id)}
+                  onChange={(e) => setText(o.id, e.target.value)}
+                  aria-label={`Replace text: ${o.name}`}
+                />
+              </div>
+              <div className="qr-row qr-row2">
+                <span className="qr-label" title="Font">Font</span>
+                <select
+                  className="qr-font"
+                  value={o.text.font || ''}
+                  onChange={(e) => setObjectProp(o.id, 'text.font', e.target.value, { history: true, label: 'Change font' })}
+                  aria-label={`Font: ${o.name}`}
+                >
+                  {fontOptionsFor(o).map((f) => (
+                    <option key={f.id} value={f.id}>{f.label}</option>
+                  ))}
+                </select>
+                <input
+                  className="qr-size"
+                  type="number"
+                  min="0.1"
+                  max="4"
+                  step="0.05"
+                  value={Number(o.text.size ?? 1)}
+                  onChange={(e) => setObjectProp(o.id, 'text.size', Number(e.target.value) || 1)}
+                  title="Font size"
+                  aria-label={`Font size: ${o.name}`}
+                />
+                <input
+                  className="qr-size"
+                  type="number"
+                  min="0.1"
+                  max="4"
+                  step="0.1"
+                  value={Number(o.transform?.scale?.[0] ?? 1)}
+                  onChange={(e) => setTextScale(o.id, 0, e.target.value)}
+                  title="Width size (1 = normal)"
+                  aria-label={`Text width: ${o.name}`}
+                />
+                <input
+                  className="qr-size"
+                  type="number"
+                  min="0.1"
+                  max="4"
+                  step="0.1"
+                  value={Number(o.transform?.scale?.[1] ?? 1)}
+                  onChange={(e) => setTextScale(o.id, 1, e.target.value)}
+                  title="Height size (1 = normal)"
+                  aria-label={`Text height: ${o.name}`}
+                />
+              </div>
             </div>
           ))}
-          <div className="tiny dim">W / H boxes resize the text (1.0 = normal).</div>
+          <div className="tiny dim">Type to replace the text live — font, size, W and H update the scene instantly.</div>
         </div>
       ) : null}
 
