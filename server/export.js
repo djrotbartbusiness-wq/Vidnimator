@@ -32,8 +32,8 @@ function resolveEncoder(format, encoder) {
 // frames to the server and encoding them, so defaults favour fast encodes
 // with only a small quality trade-off. "Maximum" keeps the slow path.
 const QUALITY = {
-  draft: { crf: 30, preset: 'ultrafast', audio: '128k' },
-  standard: { crf: 24, preset: 'ultrafast', audio: '160k' },
+  draft: { crf: 30, preset: 'ultrafast', tune: 'zerolatency', audio: '128k' },
+  standard: { crf: 24, preset: 'ultrafast', tune: 'zerolatency', audio: '160k' },
   high: { crf: 20, preset: 'superfast', audio: '192k' },
   maximum: { crf: 17, preset: 'fast', audio: '256k' },
 };
@@ -260,6 +260,7 @@ function ffmpegArgs(job, { applyWatermark } = {}) {
     if (audio) args.push('-c:a', 'aac', '-b:a', job.audioBitrate || q.audio);
   } else if (encoder === 'h265') {
     args.push('-c:v', 'libx265', '-preset', q.preset, '-crf', String(q.crf), '-pix_fmt', 'yuv420p');
+    if (q.tune) args.push('-tune', q.tune);
     if (job.bitrate) args.push('-maxrate', job.bitrate, '-bufsize', job.bitrate);
     if (job.format === 'mp4') args.push('-tag:v', 'hvc1', '-movflags', '+faststart');
     if (audio) args.push('-c:a', 'aac', '-b:a', job.audioBitrate || q.audio);
@@ -272,6 +273,7 @@ function ffmpegArgs(job, { applyWatermark } = {}) {
   } else {
     // h264 default
     args.push('-c:v', 'libx264', '-preset', q.preset, '-crf', String(q.crf), '-pix_fmt', 'yuv420p');
+    if (q.tune) args.push('-tune', q.tune);
     if (job.bitrate) args.push('-maxrate', job.bitrate, '-bufsize', job.bitrate);
     if (job.format === 'mp4') args.push('-movflags', '+faststart');
     if (audio) args.push('-c:a', job.format === 'avi' ? 'libmp3lame' : 'aac', '-b:a', job.audioBitrate || q.audio);

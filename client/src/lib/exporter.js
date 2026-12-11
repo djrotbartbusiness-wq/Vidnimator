@@ -142,7 +142,7 @@ export async function exportVideo({
   const totalFrames = Math.max(1, Math.round(duration * Number(fps)));
   const png = container === 'png-sequence' || container === 'png-transparent';
   const frameType = png ? 'png' : 'jpg';
-  const frameQuality = quality === 'maximum' ? 0.95 : quality === 'high' ? 0.9 : quality === 'draft' ? 0.8 : 0.85;
+  const frameQuality = quality === 'maximum' ? 0.95 : quality === 'high' ? 0.9 : quality === 'draft' ? 0.7 : 0.82;
   const hasAudio = Boolean(project.audio?.src || (project.sfx || []).some((c) => c.src)) && includeAudio && !container.includes('sequence') && container !== 'gif';
   let jobId = null;
 

@@ -39,7 +39,7 @@ const FORMATS = [
 
 const EXPORT_TIPS = [
   'Tip: 480p and 720p export dramatically faster — most of the wait is pixels, not effects.',
-  'Tip: Fast mode uses quick server presets. Switch to High Quality only for final masters.',
+  'Tip: Low export mode is fastest — ultrafast encode and smaller frames. Save Super High for final masters.',
   'Tip: Drag sound effects on the timeline SFX lane to line hits up with your cuts.',
   'Tip: A preview thumbnail is captured automatically when you publish your project.',
   'Tip: Middle-mouse drag orbits the 3D view — right-drag pans, the wheel zooms.',
@@ -76,10 +76,10 @@ export default function ExportModal() {
   const [width, setWidth] = useState(project.width);
   const [height, setHeight] = useState(project.height);
   const [fps, setFps] = useState(project.fps);
-  const [exportMode, setExportMode] = useState('fast');
+  const [exportMode, setExportMode] = useState('med');
   const [watermark, setWatermark] = useState(true);
   const [tipIndex, setTipIndex] = useState(0);
-  const quality = exportMode === 'hq' ? 'maximum' : 'standard';
+  const quality = { low: 'draft', med: 'standard', high: 'high', super: 'maximum' }[exportMode] || 'standard';
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(project.duration);
   const [includeAudio, setIncludeAudio] = useState(true);
@@ -254,8 +254,10 @@ export default function ExportModal() {
           <div className="field">
             <label>Export mode</label>
             <div className="row" style={{ gap: 4 }}>
-              <button type="button" className={`btn sm grow ${exportMode === 'fast' ? 'primary' : ''}`} disabled={isGlb} onClick={() => setExportMode('fast')} title="Fast server presets, smaller frames — best for drafts and socials"><Zap />Fast</button>
-              <button type="button" className={`btn sm grow ${exportMode === 'hq' ? 'primary' : ''}`} disabled={isGlb} onClick={() => setExportMode('hq')} title="Maximum quality encoding — slower, for final masters"><CheckCircle2 />High quality</button>
+              <button type="button" className={`btn sm grow ${exportMode === 'low' ? 'primary' : ''}`} disabled={isGlb} onClick={() => setExportMode('low')} title="Fastest export: ultrafast encode, smaller frames — drafts and previews"><Zap />Low</button>
+              <button type="button" className={`btn sm grow ${exportMode === 'med' ? 'primary' : ''}`} disabled={isGlb} onClick={() => setExportMode('med')} title="Balanced speed and quality — everyday exports"><Zap />Medium</button>
+              <button type="button" className={`btn sm grow ${exportMode === 'high' ? 'primary' : ''}`} disabled={isGlb} onClick={() => setExportMode('high')} title="High quality frames and encode — slower, for finals"><CheckCircle2 />High</button>
+              <button type="button" className={`btn sm grow ${exportMode === 'super' ? 'primary' : ''}`} disabled={isGlb} onClick={() => setExportMode('super')} title="Super high: maximum frame quality and slowest encode — masters only"><CheckCircle2 />Super High</button>
             </div>
           </div>
         </div>

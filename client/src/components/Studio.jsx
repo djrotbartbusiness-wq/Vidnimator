@@ -8,6 +8,7 @@ import Layers from './Layers.jsx';
 import Viewport from './Viewport.jsx';
 import Inspector from './Inspector.jsx';
 import Timeline from './Timeline.jsx';
+import QuickReplace from './QuickReplace.jsx';
 
 function isTyping(target) {
   if (!target) return false;
@@ -222,7 +223,7 @@ export default function Studio() {
       <TopBar />
       <div className="studio-body" ref={bodyRef}>
         <div className="panel" style={{ borderRight: '1px solid var(--line)' }}>
-          <div style={{ display: 'grid', gridTemplateRows: 'minmax(0, 1fr) 228px', height: '100%', minHeight: 0 }}>
+          <div style={{ display: 'grid', gridTemplateRows: 'minmax(0, 1fr) minmax(0, 1fr)', height: '100%', minHeight: 0 }}>
             <AssetLibrary />
             <Layers />
           </div>
@@ -262,6 +263,7 @@ export default function Studio() {
           }}
         />
         <div className="panel inspector-panel">
+          <QuickReplace />
           <Inspector />
         </div>
       </div>
