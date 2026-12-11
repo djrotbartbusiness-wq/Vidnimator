@@ -149,7 +149,10 @@ export async function exportVideo({
   // Watermark: a pre-rendered "Created with VIDNIMATOR" pill stamped onto
   // every captured frame on a 2D canvas (cheap: one extra draw + encode).
   let watermarkState = null;
-  if (watermark) {
+  // Video containers get the watermark from the server (FFmpeg drawtext) so
+  // the browser never pays a second encode; image sequences still stamp
+  // per-frame on the snapshot before encoding.
+  if (watermark && png) {
     try {
       const scale = Math.max(0.55, Math.min(2.2, Math.min(width, height) / 640));
       const overlay = document.createElement('canvas');
@@ -225,6 +228,7 @@ export async function exportVideo({
     totalFrames,
     quality,
     includeAudio: hasAudio,
+    watermark: Boolean(watermark && !png),
     trimStart: Number(project.audio?.trimStart) || 0,
     bitrate: bitrate || undefined,
     audioBitrate: audioBitrate || undefined,
@@ -274,10 +278,8 @@ export async function exportVideo({
       inflight.add(task);
       task.finally(() => inflight.delete(task));
     };
-    const queueEncode = (snap, index) => {
-      const task = new Promise((resolve) => {
-        snap.toBlob(resolve, png ? 'image/png' : 'image/jpeg', frameQuality);
-      }).then((blob) => {
+    const queueEncode = (blobPromise, index) => {
+      const task = Promise.resolve(blobPromise).then((blob) => {
         if (!blob) throw new Error(`Frame ${index + 1} encode failed.`);
         chunk.push({ index, blob });
         if (chunk.length >= CHUNK_FRAMES) flushChunk();
@@ -285,12 +287,17 @@ export async function exportVideo({
       pendingEncodes.add(task);
       task.finally(() => pendingEncodes.delete(task));
     };
+    // Video containers: encode straight off the GL canvas (no snapshot
+    // copy, no await) - encodes overlap subsequent renders. Sequences keep
+    // the snapshot path so the watermark can be stamped pre-encode.
+    const useDirectBlob = !png;
+    const MAX_PENDING = useDirectBlob ? 4 : MAX_PENDING_ENCODERS;
 
     for (let index = 0; index < totalFrames; index++) {
       checkCancel();
       if (uploadError) throw new Error(`Upload failed near frame ${index + 1}/${totalFrames}: ${uploadError.message}`);
       if (encodeError) throw new Error(`Encode failed near frame ${index + 1}/${totalFrames}: ${encodeError.message}`);
-      if (pendingEncodes.size >= MAX_PENDING_ENCODERS) await Promise.race(pendingEncodes);
+      if (pendingEncodes.size >= MAX_PENDING) await Promise.race(pendingEncodes);
       if (inflight.size >= MAX_INFLIGHT) await Promise.race(inflight);
       const t = Number(start) + index / fps;
       runtime.sync(project, t, {
@@ -301,11 +308,15 @@ export async function exportVideo({
         followCamera: true,
         selection: false,
       });
-      const snap = runtime.captureSnapshot();
-      if (watermarkState) {
-        try { snap.getContext('2d').drawImage(watermarkState.overlay, 0, 0); } catch { watermarkState = null; }
+      if (useDirectBlob) {
+        queueEncode(runtime.captureFrameAsync({ type: frameType, quality: frameQuality }), index);
+      } else {
+        const snap = runtime.captureSnapshot();
+        if (watermarkState) {
+          try { snap.getContext('2d').drawImage(watermarkState.overlay, 0, 0); } catch { watermarkState = null; }
+        }
+        queueEncode(new Promise((resolve) => snap.toBlob(resolve, 'image/png', frameQuality)), index);
       }
-      queueEncode(snap, index);
       report({
         stage: 'render',
         progress: (((index + 1) / totalFrames) * 0.62 + (uploaded / totalFrames) * 0.2),

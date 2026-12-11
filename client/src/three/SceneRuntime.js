@@ -2028,6 +2028,23 @@ export class SceneRuntime {
     return blob;
   }
 
+  // Direct-encode capture: render once, then start the canvas encode and
+  // return its promise immediately. Browsers snapshot the bitmap at toBlob
+  // call time, so the caller can render the next frame while this encode
+  // runs - no drawImage readback stall per frame.
+  captureFrameAsync({ type = 'jpeg', quality = 0.9 } = {}) {
+    this.captureMode = true;
+    this.transparentCapture = this.project?.background?.type === 'transparent' && type === 'png';
+    this.applyEffects(this.project || {});
+    this.render();
+    const mime = type === 'png' ? 'image/png' : 'image/jpeg';
+    const promise = new Promise((resolve) => {
+      this.canvas.toBlob((b) => resolve(b), mime, quality);
+    });
+    this.captureMode = false;
+    return promise;
+  }
+
   // Fast-path capture for video export: render once and copy the WebGL
   // canvas into a 2D snapshot in the same task. Encoding (toBlob) and
   // watermarking then happen on the snapshot, overlapped with subsequent

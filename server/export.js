@@ -4,11 +4,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
 import yazl from 'yazl';
 import JSZip from 'jszip';
 import ffmpegPath from 'ffmpeg-static';
 import { EXPORT_DIR } from './db.js';
 
+const WATERMARK_FONT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets', 'watermark-font.ttf');
 const jobs = new Map();
 const MAX_CONCURRENT = Number(process.env.MAX_CONCURRENT_EXPORTS || 2);
 const JOB_TTL_MS = 1000 * 60 * 60 * 6;
@@ -103,6 +105,7 @@ export function createJob(opts = {}) {
     id, dir, format, encoder, width, height, fps, totalFrames,
     frameIndex: 0, framesReceived: 0, received: new Set(),
     quality: QUALITY[opts.quality] ? opts.quality : 'standard',
+    watermark: opts.watermark === true,
     bitrate: opts.bitrate ? String(opts.bitrate) : '',
     audioBitrate: opts.audioBitrate ? String(opts.audioBitrate) : '',
     includeAudio: opts.includeAudio !== false,
@@ -211,7 +214,14 @@ export async function writeAudio(job, buffer, contentType) {
   return { ok: true, bytes: buffer.length, ext };
 }
 
-function ffmpegArgs(job) {
+function watermarkFilter(job) {
+  const fs = Math.max(12, Math.min(64, Math.round(Math.min(job.width, job.height) * 0.033)));
+  const pad = Math.max(6, Math.round(fs * 0.5));
+  const font = WATERMARK_FONT.replace(/\\/g, '/').replace(/:/g, '\\:');
+  return `drawtext=fontfile='${font}':text='Created with VIDNIMATOR':fontsize=${fs}:fontcolor=white@0.42:borderw=2:bordercolor=black@0.45:x=w-tw-${pad}:y=h-th-${pad}:box=1:boxcolor=black@0.28:boxborderw=${pad}`;
+}
+
+function ffmpegArgs(job, { applyWatermark } = {}) {
   const framesDir = path.join(job.dir, 'frames');
   const ext = job.frameExt || (['png-sequence', 'png-transparent'].includes(job.format) ? 'png' : 'jpg');
   const input = path.join(framesDir, `frame_%06d.${ext}`);
@@ -231,13 +241,16 @@ function ffmpegArgs(job) {
   const out = path.join(job.dir, `render.${extByFormat[job.format] || 'mp4'}`);
   const encoder = job.encoder || resolveEncoder(job.format, '');
 
+  const useWatermark = (applyWatermark === undefined ? job.watermark === true : applyWatermark) && !job.format.includes('sequence');
   if (job.format === 'gif' || encoder === 'gif') {
     // Single-pass palette GIF at 15fps for a sane file size, looping forever.
-    const filter = `[0:v]fps=15,scale=${job.width}:${job.height}:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3`;
+    const wm = useWatermark ? `,${watermarkFilter(job)}` : '';
+    const filter = `[0:v]fps=15,scale=${job.width}:${job.height}:flags=lanczos${wm},split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3`;
     args.push('-filter_complex', filter, '-loop', '0', '-an');
     args.push(out);
     return { args, out };
   }
+  if (useWatermark) args.push('-vf', watermarkFilter(job));
 
   if (encoder === 'vp9' || encoder === 'vp8') {
     args.push('-c:v', encoder === 'vp9' ? 'libvpx-vp9' : 'libvpx', '-crf', String(q.crf + 6), '-b:v', job.bitrate || '0', '-row-mt', '1', '-deadline', 'realtime', '-cpu-used', encoder === 'vp9' ? '5' : '4');
@@ -317,13 +330,29 @@ export async function finishJob(job) {
       try {
         await runFfmpeg(args);
       } catch (error) {
+        // Watermark drawtext is the most likely optional failure (missing
+        // font/libfreetype) - retry once without it before giving up on
+        // the requested encoder.
+        if (job.watermark) {
+          try {
+            const retryWm = ffmpegArgs(job, { applyWatermark: false });
+            await runFfmpeg(retryWm.args);
+            job.output = retryWm.out;
+            const stat = await fsp.stat(job.output);
+            job.bytesOut = stat.size;
+            job.state = 'done';
+            job.message = 'Export complete';
+            job.finishedAt = Date.now();
+            return publicJob(job);
+          } catch { /* fall through to encoder fallback */ }
+        }
         // If an exotic encoder is missing from this FFmpeg build, retry once
         // with the safe default for the container instead of failing outright.
         const fallback = job.format === 'webm' ? 'vp9' : 'h264';
         if (job.format === 'gif' || job.encoder === fallback) throw error;
         job.message = `Encoder unavailable, retrying with ${fallback}…`;
         job.encoder = fallback;
-        const retry = ffmpegArgs(job);
+        const retry = ffmpegArgs(job, { applyWatermark: false });
         await runFfmpeg(retry.args);
         job.output = retry.out;
         job.bytesOut = 0;
