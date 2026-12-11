@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, CheckCircle2, Download, Film, Info, Lightbulb, MonitorPlay,
+  AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Download, Film, Info, Lightbulb, MonitorPlay,
   PartyPopper, Play, Save, Square, Users, XCircle, Zap,
 } from 'lucide-react';
 import { useStore } from '../store.js';
@@ -90,7 +90,17 @@ export default function ExportModal() {
   const [logs, setLogs] = useState([]);
   const [done, setDone] = useState(null);
   const [error, setError] = useState(null);
+  const [logsOpen, setLogsOpen] = useState(false);
   const cancelRef = useRef(false);
+  const logRef = useRef(null);
+  const stickLogsRef = useRef(true);
+
+  // Keep the log pinned to the latest line while the user is at the bottom;
+  // once they scroll up to read history, stop yanking them back down.
+  useEffect(() => {
+    const el = logRef.current;
+    if (el && stickLogsRef.current) el.scrollTop = el.scrollHeight;
+  }, [logs, logsOpen]);
 
   // Rotate creator tips while an export is running.
   useEffect(() => {
@@ -128,7 +138,7 @@ export default function ExportModal() {
   const pushLog = (message, kind = 'info') => {
     setLogs((prev) => {
       if (prev.length && prev[prev.length - 1].message === message) return prev;
-      return [...prev.slice(-39), { message, kind, at: Date.now() }];
+      return [...prev.slice(-119), { message, kind, at: Date.now() }];
     });
   };
 
@@ -164,8 +174,13 @@ export default function ExportModal() {
         bitrate,
         audioBitrate,
         onProgress: (p) => {
-          setProgress(p);
-          if (p.message) pushLog(p.message, p.stage === 'done' ? 'ok' : 'info');
+          // Throttle render-stage updates: re-rendering the modal and
+          // appending a log line for every frame competes with capture.
+          const isRender = p.stage === 'render' && p.frame;
+          if (!isRender || p.frame % 3 === 0 || p.frame === p.totalFrames) setProgress(p);
+          if (p.message && (!isRender || p.frame % 12 === 0 || p.frame === p.totalFrames)) {
+            pushLog(p.message, p.stage === 'done' ? 'ok' : 'info');
+          }
         },
         shouldCancel: () => cancelRef.current,
       });
@@ -174,7 +189,13 @@ export default function ExportModal() {
         pushLog('GLB downloaded.', 'ok');
       } else {
         setDone(result);
-        pushLog(`Finished · ${humanBytes(result.bytes)} · ready to download.`, 'ok');
+        pushLog(`Finished · ${humanBytes(result.bytes)} · downloading automatically.`, 'ok');
+        try {
+          downloadUrl(result.downloadUrl, result.filename || `${project.name}.${FORMAT_EXT[container] || 'mp4'}`);
+          pushLog('Download started automatically.', 'ok');
+        } catch {
+          pushLog('Auto-download was blocked by the browser — use the Download button.', 'err');
+        }
       }
       pushLog('Export complete.', 'ok');
       toast('Export finished.', 'success');
@@ -295,6 +316,14 @@ export default function ExportModal() {
             <div className="spread tiny">
               <span className="mono" style={{ letterSpacing: '0.06em' }}>{stageLabel} {busy ? `· ${pct}%` : ''}</span>
               <span className="dim">{progress?.message || ''}</span>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => { stickLogsRef.current = true; setLogsOpen((v) => !v); }}
+                title={logsOpen ? 'Collapse log' : 'Show log'}
+              >
+                {logsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}Logs ({logs.length})
+              </button>
             </div>
             <div className="export-progress"><div className="bar" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>
             {busy ? (
@@ -303,9 +332,18 @@ export default function ExportModal() {
                 <span>{EXPORT_TIPS[tipIndex % EXPORT_TIPS.length]}</span>
               </div>
             ) : null}
-            <div className="export-log">
-              {logs.map((log, i) => <div key={`${log.at}-${i}`} className={log.kind}>{log.message}</div>)}
-            </div>
+            {logsOpen ? (
+              <div
+                className="export-log"
+                ref={logRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  stickLogsRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+                }}
+              >
+                {logs.map((log, i) => <div key={`${log.at}-${i}`} className={log.kind}>{log.message}</div>)}
+              </div>
+            ) : null}
           </div>
         ) : null}
 

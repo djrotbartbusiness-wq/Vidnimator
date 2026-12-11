@@ -1644,7 +1644,23 @@ export class SceneRuntime {
     for (const obj of project.objects || []) {
       keep.add(obj.id);
       let node = this.nodes.get(obj.id);
-      const sig = this.signature(obj);
+      // During export capture the project object is frozen frame-to-frame,
+      // so cache build signatures by id instead of re-stringifying every
+      // object on every frame. Preview sync (no _exportCapture) is unchanged.
+      let sig;
+      if (this._exportCapture) {
+        if (this._captureProject !== project) {
+          this._captureProject = project;
+          this._captureSigCache = new Map();
+        }
+        sig = this._captureSigCache.get(obj.id);
+        if (!sig) {
+          sig = this.signature(obj);
+          this._captureSigCache.set(obj.id, sig);
+        }
+      } else {
+        sig = this.signature(obj);
+      }
       if (!node || node.sig !== sig || node.pendingRebuild || (this.rebuildFlag && (obj.type === 'image' || obj.type === 'model' || obj.type === 'text3d'))) {
         if (node) this.disposeNode(node);
         node = this.createNode(obj);
@@ -2049,6 +2065,9 @@ export class SceneRuntime {
   endCapture() {
     this.captureMode = false;
     this._exportCapture = false;
+    this._captureProject = null;
+    this._captureSigCache?.clear();
+    this._captureSigCache = null;
     this.transparentCapture = false;
     const w = this._previewWidth || this.width;
     const h = this._previewHeight || this.height;
