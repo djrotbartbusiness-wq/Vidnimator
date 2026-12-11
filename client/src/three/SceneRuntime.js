@@ -159,6 +159,7 @@ const FINAL_SHADER = {
     uKaleido: { value: 0 },
     uNeon: { value: 0 },
     uThermal: { value: 0 },
+    uOpaque: { value: 1 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -167,7 +168,7 @@ const FINAL_SHADER = {
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform float uTime, uChromatic, uVignette, uGrain, uContrast, uSaturation, uTemperature, uDistortion, uFlare;
-    uniform float uScanline, uGlitch, uPixel, uKaleido, uNeon, uThermal;
+    uniform float uScanline, uGlitch, uPixel, uKaleido, uNeon, uThermal, uOpaque;
     uniform vec3 uFlareColor;
     uniform vec2 uResolution, uFlarePos;
     varying vec2 vUv;
@@ -245,6 +246,14 @@ const FINAL_SHADER = {
         float sl = 0.5 + 0.5 * sin(vUv.y * uResolution.y * 3.14159);
         col.rgb *= 1.0 - uScanline * 0.32 * sl;
       }
+      // Contrast around a 0.5 pivot drives near-black linear values
+      // negative; the ACES curve in OutputPass wraps those back to a
+      // mid-gray wash over every dark background. Clamp before output.
+      col.rgb = max(col.rgb, vec3(0.0));
+      // Bloom/afterimage passes can attenuate alpha in dark areas; for
+      // opaque-background projects force alpha so the page backdrop never
+      // bleeds through as a gray wash (transparent projects keep alpha).
+      col.a = mix(col.a, 1.0, uOpaque);
       gl_FragColor = col;
     }
   `,
@@ -492,6 +501,7 @@ export class SceneRuntime {
     u.uChromatic.value = fx.chromatic?.enabled ? Number(fx.chromatic.amount ?? 0.0015) * 800 : 0;
     u.uVignette.value = fx.vignette?.enabled ? Number(fx.vignette.amount ?? 0.45) : 0;
     u.uGrain.value = fx.grain?.enabled ? Number(fx.grain.amount ?? 0.05) : 0;
+    if (u.uOpaque) u.uOpaque.value = project.background?.type === 'transparent' ? 0 : 1;
     u.uContrast.value = fx.grade?.enabled ? Number(fx.grade.contrast ?? 1) : 1;
     u.uSaturation.value = fx.grade?.enabled ? Number(fx.grade.saturation ?? 1) : 1;
     u.uTemperature.value = fx.grade?.enabled ? Number(fx.grade.temperature ?? 0) : 0;
@@ -594,6 +604,7 @@ export class SceneRuntime {
       },
       buildAppearance: {
         blendMode: a.blendMode || 'normal', side: a.side || 'front', unlit: Boolean(a.unlit),
+        clearcoat: Number(a.clearcoat) || 0,
         shader: a.shader || null,
         glowMode: a.glowMode && a.glowMode !== 'all' ? a.glowMode : null,
       },
@@ -641,13 +652,23 @@ export class SceneRuntime {
     };
     const wantsGlowShader = a.glowMode && a.glowMode !== 'all';
     if ((unlit || a.unlit) && !wantsGlowShader) return new THREE.MeshBasicMaterial(common);
-    const mat = new THREE.MeshStandardMaterial({
+    const clearcoat = Math.max(0, Math.min(1, Number(a.clearcoat) || 0));
+    const mat = clearcoat > 0 ? new THREE.MeshPhysicalMaterial({
       ...common,
       metalness: Math.max(0, Math.min(1, a.metalness ?? 0.35)),
       roughness: Math.max(0.01, Math.min(1, a.roughness ?? 0.32)),
       emissive: new THREE.Color(a.emissive || '#000000'),
       emissiveIntensity: Math.max(0, a.emissiveIntensity ?? 1),
-      envMapIntensity: Math.min(1.0, Math.max(0, Number(a.reflectivity ?? 0.6) * 0.55)),
+      envMapIntensity: Math.min(1.4, Math.max(0, Number(a.reflectivity ?? 0.6) * 0.55)),
+      clearcoat,
+      clearcoatRoughness: Math.max(0, Math.min(1, Number(a.clearcoatRoughness ?? 0.25))),
+    }) : new THREE.MeshStandardMaterial({
+      ...common,
+      metalness: Math.max(0, Math.min(1, a.metalness ?? 0.35)),
+      roughness: Math.max(0.01, Math.min(1, a.roughness ?? 0.32)),
+      emissive: new THREE.Color(a.emissive || '#000000'),
+      emissiveIntensity: Math.max(0, a.emissiveIntensity ?? 1),
+      envMapIntensity: Math.min(1.4, Math.max(0, Number(a.reflectivity ?? 0.6) * 0.55)),
     });
     if (a.shader && ['iridescent', 'lava', 'plasma', 'brushed', 'carbon', 'cinematic'].includes(a.shader)) {
       this.applyPremiumShader(mat, a.shader);
@@ -1525,14 +1546,27 @@ export class SceneRuntime {
     if (light.shadow) {
       // Point-light shadows are six-pass cube renders - keep them cheap;
       // the key directional/spot shadows carry the scene definition.
-      const px = l.lightType === 'point' ? 512 : 1024;
+      const px = l.lightType === 'point' ? 512 : l.lightType === 'directional' ? 2048 : 1024;
       light.shadow.mapSize.set(px, px);
       light.shadow.bias = -0.0008;
+      light.shadow.normalBias = 0.02;
+      if (light.shadow.camera && l.lightType !== 'point') {
+        // Cover full emblem-scale scenes; three's default ±5 ortho box clips
+        // shadows at the edges of wide rigs.
+        const cam = light.shadow.camera;
+        cam.left = -10; cam.right = 10; cam.top = 10; cam.bottom = -10;
+        cam.near = 1; cam.far = 40;
+        cam.updateProjectionMatrix();
+      }
     }
     if (l.lightType === 'directional' || l.lightType === 'spot') {
+      // Targets are world-space: parenting the target to the light's own
+      // root made the default [0,0,0] target coincide with the light
+      // position, giving directionals a degenerate (zero) direction.
       const target = new THREE.Object3D();
       target.position.set(...(Array.isArray(l.target) ? l.target : [0, 0, 0]));
-      node.root.add(target);
+      this.scene.add(target);
+      node.targetObj = target;
       light.target = target;
     }
     node.meshes.push(light);
@@ -1686,7 +1720,7 @@ export class SceneRuntime {
         }
         if (material.metalness !== undefined) material.metalness = Math.max(0, Math.min(1, state.metalness));
         if (material.roughness !== undefined) material.roughness = Math.max(0.01, Math.min(1, state.roughness));
-        if (material.envMapIntensity !== undefined) material.envMapIntensity = Math.min(1.0, Math.max(0, Number(obj.appearance?.reflectivity ?? 0.6) * 0.55));
+        if (material.envMapIntensity !== undefined) material.envMapIntensity = Math.min(1.4, Math.max(0, Number(obj.appearance?.reflectivity ?? 0.6) * 0.55));
         if (material.opacity !== undefined) {
           material.opacity = node.obj.type === 'particles' ? material.opacity : Math.max(0, Math.min(1, state.opacity));
           material.transparent = material.opacity < 1 || node.obj.appearance?.blendMode === 'additive';
@@ -2033,6 +2067,8 @@ export class SceneRuntime {
       }
     });
     node.root.removeFromParent();
+    node.targetObj?.removeFromParent?.();
+    node.targetObj = null;
     if (node.tailPoints) {
       this.scene.remove(node.tailPoints);
       node.tailPoints.geometry?.dispose?.();

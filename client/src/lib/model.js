@@ -228,6 +228,7 @@ export const FONT_OPTIONS_3D = [
   { id: 'optimer-bold', label: 'Optimer Bold', url: '/fonts/optimer-bold.json' },
   { id: 'gentilis-bold', label: 'Gentilis Bold', url: '/fonts/gentilis-bold.json' },
   { id: 'segoe-script-bold', label: 'Segoe Script Bold (Cursive)', url: '/fonts/segoe-script-bold.json' },
+  { id: 'freestyle-script', label: 'Freestyle Script (Brush)', url: '/fonts/freestyle-script.json' },
 ];
 
 export const FONT_OPTIONS_2D = ['Bahnschrift', 'Segoe UI', 'Georgia', 'Times New Roman', 'Arial', 'Impact', 'Courier New', 'Verdana', 'Trebuchet MS', 'Consolas'];
