@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { FileAudio, Film, Image as ImageIcon, RefreshCw, Type, Upload, Video } from 'lucide-react';
 import { useStore } from '../store.js';
+import { MATERIALS } from '../lib/model.js';
 
 // Quick Replace: a template-user friendly panel (right side, above the
 // Inspector). It surfaces every replaceable thing in the current project -
@@ -26,6 +27,7 @@ export default function QuickReplace() {
   const uploadMedia = useStore((s) => s.uploadMedia);
   const toast = useStore((s) => s.toast);
   const select = useStore((s) => s.select);
+  const selectedId = useStore((s) => s.selectedId);
   const fileRef = useRef(null);
   const pendingRef = useRef(null);
   const [busyKey, setBusyKey] = useState(null);
@@ -41,6 +43,35 @@ export default function QuickReplace() {
       const o = p.objects.find((x) => x.id === id);
       if (o?.text) o.text.content = value;
     });
+  };
+
+  const setTextScale = (id, axis, value) => {
+    const v = Math.max(0.1, Math.min(4, Number(value) || 1));
+    updateProject((p) => {
+      const o = p.objects.find((x) => x.id === id);
+      if (!o) return;
+      o.transform.scale = o.transform.scale || [1, 1, 1];
+      o.transform.scale[axis] = v;
+    });
+  };
+
+  const selectedObj = selectedId && selectedId !== '__camera'
+    ? objects.find((o) => o.id === selectedId)
+    : null;
+  const texTemplates = MATERIALS.filter((m) => m.texture?.src);
+  const applyTexTemplate = (tex) => {
+    if (!selectedObj) {
+      toast('Select a layer first, then pick a texture template.', 'error');
+      return;
+    }
+    updateProject((p) => {
+      const t = p.objects.find((x) => x.id === selectedObj.id);
+      if (!t) return;
+      t.material = t.material || {};
+      t.material.preset = tex.id;
+      t.material.texture = { ...(t.material.texture || {}), src: tex.texture.src, repeat: tex.texture.repeat || [2, 2] };
+    });
+    toast(`Texture "${tex.name}" applied to ${selectedObj.name}.`, 'success');
   };
 
   const pick = (key, kind, accept, apply) => {
@@ -109,8 +140,31 @@ export default function QuickReplace() {
                 onChange={(e) => setText(o.id, e.target.value)}
                 aria-label={`Replace text: ${o.name}`}
               />
+              <input
+                className="qr-size"
+                type="number"
+                min="0.1"
+                max="4"
+                step="0.1"
+                value={Number(o.transform?.scale?.[0] ?? 1)}
+                onChange={(e) => setTextScale(o.id, 0, e.target.value)}
+                title="Text width size"
+                aria-label={`Text width: ${o.name}`}
+              />
+              <input
+                className="qr-size"
+                type="number"
+                min="0.1"
+                max="4"
+                step="0.1"
+                value={Number(o.transform?.scale?.[1] ?? 1)}
+                onChange={(e) => setTextScale(o.id, 1, e.target.value)}
+                title="Text height size"
+                aria-label={`Text height: ${o.name}`}
+              />
             </div>
           ))}
+          <div className="tiny dim">W / H boxes resize the text (1.0 = normal).</div>
         </div>
       ) : null}
 
@@ -188,6 +242,21 @@ export default function QuickReplace() {
           })}
         </div>
       ) : null}
+
+      <div className="qr-section">
+        <div className="qr-title"><ImageIcon size={11} /> Texture templates</div>
+        <div className="tiny dim">
+          {selectedObj ? `Click a texture to apply it to "${selectedObj.name}".` : 'Select a layer, then click a texture to apply it.'}
+        </div>
+        <div className="qr-tex-grid">
+          {texTemplates.map((tex) => (
+            <button key={tex.id} type="button" className="qr-tex" title={`Apply ${tex.name}`} onClick={() => applyTexTemplate(tex)}>
+              <img src={tex.texture.src} alt="" />
+              <span>{tex.name.replace(/ Texture$/, '').replace(/ Shader$/, '')}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
       {!texts.length && !mediaObjects.length && !hasAudio && !sfxClips.length ? (
         <div className="tiny dim" style={{ padding: '2px 2px 6px' }}>

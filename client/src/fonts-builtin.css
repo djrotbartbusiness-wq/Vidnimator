@@ -1,0 +1,21 @@
+/* Built-in display fonts (subsetted TTFs for 2D canvas text; 3D text uses the matching typeface JSON in /fonts). */
+@font-face { font-family: 'Orbitron'; src: url('/fonts/ttf/orbitron.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Audiowide'; src: url('/fonts/ttf/audiowide.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Michroma'; src: url('/fonts/ttf/michroma.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Syncopate'; src: url('/fonts/ttf/syncopate.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Wallpoet'; src: url('/fonts/ttf/wallpoet.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Russo One'; src: url('/fonts/ttf/russo-one.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Saira Stencil One'; src: url('/fonts/ttf/saira-stencil-one.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Faster One'; src: url('/fonts/ttf/faster-one.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Electrolize'; src: url('/fonts/ttf/electrolize.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Aldrich'; src: url('/fonts/ttf/aldrich.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Share Tech Mono'; src: url('/fonts/ttf/share-tech-mono.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'VT323'; src: url('/fonts/ttf/vt323.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Press Start 2P'; src: url('/fonts/ttf/press-start-2p.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Bungee'; src: url('/fonts/ttf/bungee.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Luckiest Guy'; src: url('/fonts/ttf/luckiest-guy.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Archivo Black'; src: url('/fonts/ttf/archivo-black.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Zen Dots'; src: url('/fonts/ttf/zen-dots.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Monofett'; src: url('/fonts/ttf/monofett.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Codystar'; src: url('/fonts/ttf/codystar.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Black Ops One'; src: url('/fonts/ttf/black-ops-one.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }

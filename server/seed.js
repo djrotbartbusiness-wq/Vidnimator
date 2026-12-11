@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 40;
+const SEED_VERSION = 41;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1920,7 +1920,7 @@ const OFFICIAL = [];
   // -- Editable 3D titles (independent text objects, never baked) ------------
   const mainText = txt3d('Main Title Text', 'METAL RIG', {
     id: 'txt_metal_top', parentId: 'emblem_rig',
-    text: { content: 'METAL RIG', font: 'helvetiker-bold', size: 0.92, extrude: 0.24, bevel: 0.035, bevelSize: 0.02, bevelSegments: 3, outline: 0.055, outlineColor: '#4a0d14' },
+    text: { content: 'METAL RIG', font: 'helvetiker-bold', size: 0.92, extrude: 0.24, bevel: 0.035, bevelSize: 0.02, bevelSegments: 3, outline: 0.055, outlineColor: '#4a0d14', fitWidth: 6.1 },
     transform: { position: [0, 0.5, 0.4] },
     appearance: { color: '#e8b64c', metalness: 1, roughness: 0.16, reflectivity: 1.35, emissive: '#3a2400', emissiveIntensity: 0.25, glow: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.22 },
     material: { preset: 'gold' },
@@ -1929,7 +1929,7 @@ const OFFICIAL = [];
   T(mainText, 'appearance.glow', [kf(0, 0.4), kf(2, 0.85), kf(4, 0.4), kf(6, 0.85), kf(8, 0.45)]);
   const subText = txt3d('Subtext Script', 'DJ Emblem', {
     id: 'txt_metal_bottom', parentId: 'emblem_rig',
-    text: { content: 'DJ Emblem', font: 'freestyle-script', size: 1.05, extrude: 0.16, bevel: 0.025, bevelSize: 0.014, bevelSegments: 2, outline: 0.04, outlineColor: '#131a22' },
+    text: { content: 'DJ Emblem', font: 'freestyle-script', size: 1.05, extrude: 0.16, bevel: 0.025, bevelSize: 0.014, bevelSegments: 2, outline: 0.04, outlineColor: '#131a22', fitWidth: 4.5 },
     transform: { position: [0, -0.78, 0.42] },
     appearance: { color: '#f2d492', metalness: 1, roughness: 0.2, reflectivity: 1.3, emissive: '#2c1c00', emissiveIntensity: 0.25, glow: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.25 },
     material: { preset: 'gold' },

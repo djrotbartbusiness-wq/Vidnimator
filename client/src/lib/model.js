@@ -236,9 +236,29 @@ export const FONT_OPTIONS_3D = [
   { id: 'courier-bold', label: 'Courier Bold', url: '/fonts/courier-bold.json' },
   { id: 'segoe-print-bold', label: 'Segoe Print Bold', url: '/fonts/segoe-print-bold.json' },
   { id: 'franklin-gothic', label: 'Franklin Gothic', url: '/fonts/franklin-gothic.json' },
+  { id: 'orbitron', label: 'Orbitron (Techno)', url: '/fonts/orbitron.json' },
+  { id: 'audiowide', label: 'Audiowide', url: '/fonts/audiowide.json' },
+  { id: 'michroma', label: 'Michroma', url: '/fonts/michroma.json' },
+  { id: 'syncopate', label: 'Syncopate', url: '/fonts/syncopate.json' },
+  { id: 'wallpoet', label: 'Wallpoet', url: '/fonts/wallpoet.json' },
+  { id: 'black-ops-one', label: 'Black Ops One (Military)', url: '/fonts/black-ops-one.json' },
+  { id: 'russo-one', label: 'Russo One', url: '/fonts/russo-one.json' },
+  { id: 'saira-stencil-one', label: 'Saira Stencil One', url: '/fonts/saira-stencil-one.json' },
+  { id: 'faster-one', label: 'Faster One (Racing)', url: '/fonts/faster-one.json' },
+  { id: 'electrolize', label: 'Electrolize', url: '/fonts/electrolize.json' },
+  { id: 'aldrich', label: 'Aldrich', url: '/fonts/aldrich.json' },
+  { id: 'share-tech-mono', label: 'Share Tech Mono', url: '/fonts/share-tech-mono.json' },
+  { id: 'vt323', label: 'VT323 (Terminal)', url: '/fonts/vt323.json' },
+  { id: 'press-start-2p', label: 'Press Start 2P (Pixel)', url: '/fonts/press-start-2p.json' },
+  { id: 'bungee', label: 'Bungee', url: '/fonts/bungee.json' },
+  { id: 'luckiest-guy', label: 'Luckiest Guy', url: '/fonts/luckiest-guy.json' },
+  { id: 'archivo-black', label: 'Archivo Black', url: '/fonts/archivo-black.json' },
+  { id: 'zen-dots', label: 'Zen Dots', url: '/fonts/zen-dots.json' },
+  { id: 'monofett', label: 'Monofett', url: '/fonts/monofett.json' },
+  { id: 'codystar', label: 'Codystar', url: '/fonts/codystar.json' },
 ];
 
-export const FONT_OPTIONS_2D = ['Bahnschrift', 'Segoe UI', 'Georgia', 'Times New Roman', 'Arial', 'Impact', 'Courier New', 'Verdana', 'Trebuchet MS', 'Consolas', 'Arial Black', 'Franklin Gothic Medium', 'Stencil', 'Gabriola', 'Segoe Print', 'Segoe Script', 'Freestyle Script', 'Brush Script MT'];
+export const FONT_OPTIONS_2D = ['Bahnschrift', 'Segoe UI', 'Georgia', 'Times New Roman', 'Arial', 'Impact', 'Courier New', 'Verdana', 'Trebuchet MS', 'Consolas', 'Arial Black', 'Franklin Gothic Medium', 'Stencil', 'Gabriola', 'Segoe Print', 'Segoe Script', 'Freestyle Script', 'Brush Script MT', 'Orbitron', 'Audiowide', 'Michroma', 'Syncopate', 'Wallpoet', 'Black Ops One', 'Russo One', 'Saira Stencil One', 'Faster One', 'Electrolize', 'Aldrich', 'Share Tech Mono', 'VT323', 'Press Start 2P', 'Bungee', 'Luckiest Guy', 'Archivo Black', 'Zen Dots', 'Monofett', 'Codystar'];
 
 export const MATERIALS = [
   { id: 'standard', name: 'Matte Standard', group: 'Basic', swatch: '#9fb3c8', appearance: { color: '#dce8f2', metalness: 0.2, roughness: 0.48, emissive: '#000000', emissiveIntensity: 0 } },

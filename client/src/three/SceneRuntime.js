@@ -935,6 +935,11 @@ export class SceneRuntime {
         node.width = total;
         node.splitTokenCount = geos.length;
       }
+      // Optional auto-fit: shrink (never grow) the text group so its width
+      // fits text.fitWidth - replaced titles stay on their plate instead of
+      // overflowing onto neighboring hardware.
+      const fitW = Number(text.fitWidth) || 0;
+      if (fitW > 0 && node.width > fitW) group.scale.x = fitW / node.width;
       node.textGroup = group;
       group.userData.size = size;
       node.root.add(group);
