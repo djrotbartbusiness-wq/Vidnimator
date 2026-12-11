@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 39;
+const SEED_VERSION = 40;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -401,7 +401,7 @@ const OFFICIAL = [];
     name: 'Gold Standard DJ Intro', duration: 8,
     background: { color: '#030506', color2: '#132229', fog: { near: 12, far: 38 } },
     environment: { preset: 'studio', intensity: 1.1 },
-    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.wav', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
     camera: camera({
       position: [0, 2.7, 11], target: [0, 1.5, 0], fov: 42,
       tracks: {
@@ -1795,7 +1795,7 @@ const OFFICIAL = [];
     name: 'Warehouse Nights — DJ Intro', duration: 8,
     background: { type: 'gradient', color: '#05080c', color2: '#0c1a22' },
     camera: cam,
-    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.wav', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
     objects: [gL, cabL, ringTL, ringLL, gR, cabR, ringTR, ringLR, title, sub, dust, keyLight],
     effects: effects({ bloom: { enabled: true, strength: 0.7, radius: 0.6, threshold: 0.62 }, vignette: { enabled: true, amount: 0.55 }, chromatic: { enabled: true, amount: 0.001 } }),
     meta: { category: 'DJ Intros', tags: ['dj', 'warehouse', 'speaker', 'audio-reactive', 'whip-pan'] },
@@ -1850,7 +1850,7 @@ const OFFICIAL = [];
     name: 'Neon Frequency — DJ Title', duration: 8,
     background: { type: 'gradient', color: '#0d0218', color2: '#2a0a45' },
     camera: cam,
-    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.wav', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
     objects: [title, ...bars, orb, keyLight],
     effects: effects({ bloom: { enabled: true, strength: 0.85, radius: 0.65, threshold: 0.58 }, neon: { enabled: true, amount: 0.55 }, vignette: { enabled: true, amount: 0.55 } }),
     meta: { category: 'DJ Intros', tags: ['dj', 'neon', 'equalizer', 'audio-reactive', 'plasma'] },
@@ -1878,7 +1878,7 @@ const OFFICIAL = [];
   M(rig, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: 0.018, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
   M(rig, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: 0.018, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
 
-  const CHROME = { color: '#d9e4ee', metalness: 1, roughness: 0.16, reflectivity: 1.9, emissive: '#0a1218', emissiveIntensity: 0.3, glow: 0.2, shader: 'cinematic' };
+  const CHROME = { color: '#d9e4ee', metalness: 1, roughness: 0.16, reflectivity: 1.35, emissive: '#0a1218', emissiveIntensity: 0.3, glow: 0.2, shader: 'cinematic' };
   const DARK_METAL = { color: '#15181d', metalness: 0.85, roughness: 0.38, reflectivity: 1.1, emissive: '#000000', emissiveIntensity: 0 };
   const GLOSS_BLACK = { color: '#0e1013', metalness: 0.6, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 };
   const shape = (id, name, kind, parentId, transform, appearance, extra = {}) =>
@@ -1922,7 +1922,7 @@ const OFFICIAL = [];
     id: 'txt_metal_top', parentId: 'emblem_rig',
     text: { content: 'METAL RIG', font: 'helvetiker-bold', size: 0.92, extrude: 0.24, bevel: 0.035, bevelSize: 0.02, bevelSegments: 3, outline: 0.055, outlineColor: '#4a0d14' },
     transform: { position: [0, 0.5, 0.4] },
-    appearance: { color: '#e8b64c', metalness: 1, roughness: 0.16, reflectivity: 1.7, emissive: '#3a2400', emissiveIntensity: 0.25, glow: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.22 },
+    appearance: { color: '#e8b64c', metalness: 1, roughness: 0.16, reflectivity: 1.35, emissive: '#3a2400', emissiveIntensity: 0.25, glow: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.22 },
     material: { preset: 'gold' },
     fx: { glare: { enabled: true, intensity: 0.5, size: 3.4, color: '#ffd9a0', offset: [0.4, 0.1] } },
   });
@@ -1931,7 +1931,7 @@ const OFFICIAL = [];
     id: 'txt_metal_bottom', parentId: 'emblem_rig',
     text: { content: 'DJ Emblem', font: 'freestyle-script', size: 1.05, extrude: 0.16, bevel: 0.025, bevelSize: 0.014, bevelSegments: 2, outline: 0.04, outlineColor: '#131a22' },
     transform: { position: [0, -0.78, 0.42] },
-    appearance: { color: '#f2d492', metalness: 1, roughness: 0.2, reflectivity: 1.6, emissive: '#2c1c00', emissiveIntensity: 0.25, glow: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.25 },
+    appearance: { color: '#f2d492', metalness: 1, roughness: 0.2, reflectivity: 1.3, emissive: '#2c1c00', emissiveIntensity: 0.25, glow: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.25 },
     material: { preset: 'gold' },
     fx: { glare: { enabled: true, intensity: 0.32, size: 2.4, color: '#ffe9b8', offset: [0.2, 0] } },
   });
@@ -1984,19 +1984,21 @@ const OFFICIAL = [];
     parts.push(shape(`${gid}_case`, `${name} Red Casing`, 'cylinder', gid,
       { position: [0, 0, -0.1], rotation: [PI / 2, 0, 0], scale: [R * 2.18, 0.22, R * 2.18] },
       { color: '#6e0a15', metalness: 0.5, roughness: 0.4, reflectivity: 1.0, emissive: '#200206', emissiveIntensity: 0.6 }));
-    parts.push(shape(`${gid}_sur`, `${name} Surround Ring`, 'ring', gid,
+    const surround = shape(`${gid}_sur`, `${name} Surround Ring`, 'ring', gid,
       { position: [0, 0, 0.06], scale: [(R * 0.9) / 0.62, (R * 0.9) / 0.62, 1] },
-      { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 }));
+      { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 });
+    parts.push(surround);
     parts.push(shape(`${gid}_glow`, `${name} LED Ring`, 'ring', gid,
       { position: [0, 0, 0.09], scale: [(R * 1.04) / 0.62, (R * 1.04) / 0.62, 1] },
       { color: '#1a0206', metalness: 0.2, roughness: 0.4, emissive: '#ff1e3c', emissiveIntensity: 0.9, glow: 0.7, blendMode: 'additive', opacity: 0.85 }));
     const rimS = R / 0.78;
-    parts.push(shape(`${gid}_rim`, `${name} Chrome Rim`, 'torus', gid,
+    const rim = shape(`${gid}_rim`, `${name} Chrome Rim`, 'torus', gid,
       { position: [0, 0, 0.12], scale: [rimS, rimS, rimS * 0.65] }, CHROME,
-      { material: { preset: 'chrome' }, fx: { glare: { enabled: true, intensity: 0.16, size: 1.5, color: '#fff2d8' } } }));
+      { material: { preset: 'chrome' }, fx: { glare: { enabled: true, intensity: 0.16, size: 1.5, color: '#fff2d8' } } });
+    parts.push(rim);
     const cone = shape(`${gid}_cone`, `${name} Cone`, 'cone', gid,
       { position: [0, 0, coneZ], rotation: [PI / 2, 0, 0], scale: [coneR / 0.6, coneDepth / 1.2, coneR / 0.6] },
-      { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.15, glow: 0.5 });
+      { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.3, glow: 0.5 });
     parts.push(cone);
     const capR = coneR * 0.5;
     const cap = shape(`${gid}_cap`, `${name} Dust Cap`, 'cylinder', gid,
@@ -2011,9 +2013,16 @@ const OFFICIAL = [];
           { color: '#8b98a6', metalness: 1, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 }));
       }
     }
+    // Bass pumping: cone pistons forward/back, cap disk travels with it,
+    // surround and rim breathe - visible motion without a bloated silhouette.
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.5, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
-    M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.3, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.045, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.075, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
+    M(surround, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
+    M(rim, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
+    M(rim, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
     return parts;
   };
   const speakers = [
@@ -2059,7 +2068,7 @@ const OFFICIAL = [];
       { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 }));
     const tcone = shape(`${gid}_cone`, `${sname} Cone`, 'cone', gid,
       { position: [0, 1.38, 0], rotation: [0, 0, 0], scale: [0.42 / 0.6, 0.16 / 1.2, 0.42 / 0.6] },
-      { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.15, glow: 0.5 });
+      { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.3, glow: 0.5 });
     towers.push(tcone);
     const tcap = shape(`${gid}_cap`, `${sname} Dust Cap`, 'cylinder', gid,
       { position: [0, 1.47, 0], scale: [0.36, 0.045, 0.36] },
@@ -2068,8 +2077,9 @@ const OFFICIAL = [];
     towers.push(shape(`${gid}_base`, `${sname} Base Cap`, 'cylinder', gid,
       { position: [0, -1.2, 0], scale: [1.14, 0.14, 1.14] }, DARK_METAL));
     M(tcone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: 0.1, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
-    M(tcone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.3, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(tcap, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.04, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(tcone, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.05, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(tcone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
+    M(tcap, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.06, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
   });
 
   // -- DJ headphones: padded band, yokes, ear cups with cushions -------------
@@ -2194,14 +2204,14 @@ const OFFICIAL = [];
   const ledRedL = lightObj('Red LED Glow Left', [-4.2, 1.2, 2.2], '#ff2d55', 90, 'point', { light: { castShadow: false, distance: 13 } });
   const ledRedR = lightObj('Red LED Glow Right', [4.2, 1.2, 2.2], '#ff2d55', 90, 'point', { light: { castShadow: false, distance: 13 } });
   const ledBlue = lightObj('Blue LED Glow Top', [0, 4.2, 2.0], '#2f7bff', 110, 'point', { light: { castShadow: false, distance: 15 } });
-  const keyLight = lightObj('Key Light', [-6, 7, 6], '#fff1dd', 540, 'directional', { light: { target: [0, 1.8, 0] } });
+  const keyLight = lightObj('Key Light', [-6, 7, 6], '#fff1dd', 480, 'directional', { light: { target: [0, 1.8, 0] } });
   const rimDir = lightObj('Blue Rim Light', [6, 4.5, -6], '#7dd3fc', 420, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
-  const frontKey = lightObj('Front Key Light', [3, 5, 16], '#fff4e0', 170, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
-  const frontSpot = lightObj('Front Spot', [0, 6.5, 12], '#ffffff', 110, 'spot', { light: { angle: 0.5, penumbra: 0.85, castShadow: false, distance: 34, target: [0, 2.0, 0] } });
-  const frontFill = lightObj('Front Fill', [0, 2.4, 5.5], '#ffe8c8', 80, 'point', { light: { castShadow: false, distance: 13 } });
+  const frontKey = lightObj('Front Key Light', [3, 5, 16], '#fff4e0', 110, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
+  const frontSpot = lightObj('Front Spot', [0, 6.5, 12], '#ffffff', 70, 'spot', { light: { angle: 0.5, penumbra: 0.85, castShadow: false, distance: 34, target: [0, 2.0, 0] } });
+  const frontFill = lightObj('Front Fill', [0, 2.4, 5.5], '#ffe8c8', 50, 'point', { light: { castShadow: false, distance: 13 } });
   // Looping light sweep: a warm spotlight travels across the front and back,
   // so highlights periodically reveal across the gold text and chrome.
-  const sweepLight = lightObj('Sweep Light', [-7, 3.4, 6], '#fff2d8', 280, 'spot', { light: { angle: 0.38, penumbra: 0.9, castShadow: false, distance: 32, target: [0, 2.0, 0] } });
+  const sweepLight = lightObj('Sweep Light', [-7, 3.4, 6], '#fff2d8', 210, 'spot', { light: { angle: 0.38, penumbra: 0.9, castShadow: false, distance: 32, target: [0, 2.0, 0] } });
   T(sweepLight, 'transform.position.x', [kf(0, -7, 'easeInOut'), kf(4, 7, 'easeInOut'), kf(8, -7, 'easeInOut')]);
   T(sweepLight, 'transform.position.z', [kf(0, 6), kf(4, 7.5), kf(8, 6)]);
 
@@ -2217,13 +2227,15 @@ const OFFICIAL = [];
   });
 
   // Fast panning camera: whip left -> centre -> right with crash zooms.
-  const cam = camera({ position: [-5.4, 2.8, 11], target: [0.4, 1.85, 0] });
-  T(cam, 'camera.position.x', [kf(0, -5.4, 'easeOut'), kf(1.4, 0.2), kf(2.2, 5, 'easeOut'), kf(3.4, 0), kf(4.6, -4.8, 'easeOut'), kf(6, 0.4), kf(8, -1.2)]);
-  T(cam, 'camera.position.z', [kf(0, 11, 'easeOut'), kf(1.4, 8), kf(2.2, 11.4), kf(3.4, 9), kf(4.6, 11), kf(6, 8.2), kf(8, 9.8)]);
-  T(cam, 'camera.position.y', [kf(0, 2.8, 'easeOut'), kf(1.4, 2), kf(3.4, 2.5), kf(6, 2.1), kf(8, 2.4)]);
-  T(cam, 'camera.target.x', [kf(0, 1.6, 'easeOut'), kf(1.4, 0), kf(2.2, -1.6), kf(4.6, 1.4), kf(8, 0)]);
-  T(cam, 'camera.target.y', [kf(0, 1.95), kf(3.4, 1.8), kf(8, 1.9)]);
-  T(cam, 'camera.fov', [kf(0, 52, 'easeOut'), kf(1.4, 38), kf(2.2, 50), kf(3.4, 40), kf(6, 44), kf(8, 42)]);
+  const cam = camera({ position: [-6.8, 3.0, 11.5], target: [0.4, 1.85, 0] });
+  // Choreography: FAST whip-in -> SLOW drift right/low -> FAST whip left
+  // crash zoom -> SLOW push-in on the title -> FAST whip right -> settle.
+  T(cam, 'camera.position.x', [kf(0, -6.8, 'easeOut'), kf(1.2, 0.3, 'easeInOut'), kf(3.0, 4.6, 'easeInOut'), kf(4.2, -4.8, 'easeOut'), kf(6.0, -0.6, 'easeInOut'), kf(6.8, 2.8, 'easeOut'), kf(8, 0.6, 'easeInOut')]);
+  T(cam, 'camera.position.z', [kf(0, 11.5, 'easeOut'), kf(1.2, 7.8, 'easeInOut'), kf(3.0, 10.5, 'easeInOut'), kf(4.2, 7.2, 'easeOut'), kf(6.0, 8.6, 'easeInOut'), kf(6.8, 10.8, 'easeOut'), kf(8, 9.6, 'easeInOut')]);
+  T(cam, 'camera.position.y', [kf(0, 3.0, 'easeOut'), kf(1.2, 1.9, 'easeInOut'), kf(3.0, 1.5, 'easeInOut'), kf(4.2, 2.6, 'easeOut'), kf(6.0, 2.2, 'easeInOut'), kf(8, 2.1, 'easeInOut')]);
+  T(cam, 'camera.target.x', [kf(0, 1.8, 'easeOut'), kf(1.2, 0, 'easeInOut'), kf(3.0, -1.2, 'easeInOut'), kf(4.2, 1.0, 'easeOut'), kf(6.0, 0, 'easeInOut'), kf(8, 0, 'easeInOut')]);
+  T(cam, 'camera.target.y', [kf(0, 2.0, 'easeOut'), kf(3.0, 1.7, 'easeInOut'), kf(4.2, 2.1, 'easeOut'), kf(8, 1.9, 'easeInOut')]);
+  T(cam, 'camera.fov', [kf(0, 56, 'easeOut'), kf(1.2, 36, 'easeInOut'), kf(3.0, 48, 'easeInOut'), kf(4.2, 34, 'easeOut'), kf(6.0, 42, 'easeInOut'), kf(6.8, 52, 'easeOut'), kf(8, 44, 'easeInOut')]);
 
   const data = project({
     name: 'Metal Rig 3D Emblem - DJ',
@@ -2231,14 +2243,14 @@ const OFFICIAL = [];
     background: { type: 'gradient', color: '#0b0d10', color2: '#101318', fog: { enabled: true, color: '#0b0d10', near: 16, far: 48 } },
     environment: { preset: 'studio', intensity: 1.15 },
     camera: cam,
-    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.wav', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
     objects: [rig, chassis, trimT, trimB, ...plateParts, mainText, subText, ...speakers, ...cabinets, ...shards, ...towers, ...phones, ...ledStrips, stripRed, stripBlue, ...leds, podium, ...vizBars, ...spotRays, spotL, spotR, ledRedL, ledRedR, ledBlue, rimLight, keyLight, rimDir, frontKey, frontSpot, frontFill, sweepLight, bgDust, bgSparks],
     effects: effects({
       bloom: { enabled: true, strength: 0.22, radius: 0.32, threshold: 0.85 },
       motionBlur: { enabled: true, amount: 0.3 },
       chromatic: { enabled: true, amount: 0.0012 },
       vignette: { enabled: true, amount: 0.75 },
-      grade: { enabled: true, contrast: 1.18, saturation: 1.08, temperature: 0.03 },
+      grade: { enabled: true, contrast: 1.08, saturation: 1.08, temperature: 0.03 },
     }),
     meta: { category: 'DJ Intros', tags: ['dj', 'metal-rig', 'speakers', 'headphones', 'chrome', 'carbon-fiber', 'editable-text'] },
   });

@@ -379,7 +379,7 @@ export const BUILTIN_MEDIA = [
 ];
 
 export const BUILTIN_AUDIO = [
-  { id: 'vidnimator-sample', name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.wav', duration: 16.03 },
+  { id: 'vidnimator-sample', name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03 },
   { id: 'pulse', name: 'Pulse Demo (120 BPM)', src: '/audio/pulse-demo.wav', duration: 10 },
   { id: 'ambient', name: 'Ambient Pad', src: '/audio/ambient-demo.wav', duration: 10 },
 ];

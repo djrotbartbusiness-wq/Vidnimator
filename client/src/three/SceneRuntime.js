@@ -299,7 +299,7 @@ export class SceneRuntime {
     renderer.setSize(this.width, this.height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = 0.95;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.localClippingEnabled = true;
@@ -388,7 +388,7 @@ export class SceneRuntime {
       panel(20, 3.5, [0, 22, -5], [1, 1, 1], 3.2);        // top strip
       panel(3, 16, [-22, 3, -7], [0.35, 0.75, 1], 1.8);   // blue side strip
       panel(3, 16, [22, 3, -7], [1, 0.55, 0.45], 1.5);    // rose side strip
-      panel(24, 12, [0, 6, 24], [0.9, 0.95, 1], 1.9);     // frontal fill (camera-facing reflections)
+      panel(24, 12, [0, 6, 24], [0.9, 0.95, 1], 1.35);    // frontal fill (camera-facing reflections)
       this.envTexture = pmrem.fromScene(envScene, 0.06).texture;
     } catch {
       this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
