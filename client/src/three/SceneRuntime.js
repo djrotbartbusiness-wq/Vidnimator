@@ -940,6 +940,7 @@ export class SceneRuntime {
       // overflowing onto neighboring hardware.
       const fitW = Number(text.fitWidth) || 0;
       if (fitW > 0 && node.width > fitW) group.scale.x = fitW / node.width;
+      node.textHeight = node.splitTokenCount ? (group.children[0]?.geometry?.userData?.height || 0) : (group.children[0]?.geometry?.userData?.height || 0);
       node.textGroup = group;
       group.userData.size = size;
       node.root.add(group);
@@ -1862,6 +1863,46 @@ export class SceneRuntime {
           node.materials[0].opacity = Math.max(0, Math.min(1, state.opacity));
           node.materials[0].transparent = node.materials[0].opacity < 1;
         }
+      }
+    }
+    // Linked plates follow their text: a text object with text.fitPlate
+    // '<prefix>' drives the plate named '<prefix>_body' (+ trims/screws),
+    // rescaling it around its centre to the text's measured bounds plus a
+    // margin - so replaced titles stay perfectly framed by the metal wall
+    // behind them at any content, font, or W/H size.
+    for (const obj of project.objects || []) {
+      const prefix = obj.type === 'text3d' ? obj.text?.fitPlate : null;
+      if (!prefix) continue;
+      const textNode = this.nodes.get(obj.id);
+      const plateNode = this.nodes.get(`${prefix}_body`);
+      if (!textNode?.width || !plateNode) continue;
+      const textW = textNode.width * textNode.root.scale.x * (textNode.textGroup?.scale.x || 1);
+      const textH = (textNode.textHeight || 0) * textNode.root.scale.y * (textNode.textGroup?.scale.y || 1);
+      const plateObj = plateNode.obj;
+      const baseW = Number(plateObj.transform?.scale?.[0]) || 1;
+      const baseH = Number(plateObj.transform?.scale?.[1]) || 1;
+      const desiredW = Math.max(2.0, Math.min(9.6, textW + 0.9));
+      const desiredH = Math.max(0.7, Math.min(2.2, textH + 0.55));
+      const ratioX = plateNode.root.scale.x / baseW;
+      const ratioY = plateNode.root.scale.y / baseH;
+      plateNode.root.scale.x = desiredW * ratioX;
+      plateNode.root.scale.y = desiredH * ratioY;
+      const cy = Number(plateObj.transform?.position?.[1]) || 0;
+      for (const suffix of ['_trim_t', '_trim_b']) {
+        const trim = this.nodes.get(prefix + suffix);
+        if (!trim) continue;
+        const tBaseW = Number(trim.obj.transform?.scale?.[0]) || baseW;
+        trim.root.scale.x = desiredW * (trim.root.scale.x / tBaseW);
+        trim.root.position.y = cy + (suffix.endsWith('_t') ? 1 : -1) * (desiredH / 2);
+      }
+      for (let i = 0; i < 4; i++) {
+        const screw = this.nodes.get(`${prefix}_screw_${i}`);
+        if (!screw) continue;
+        const authored = screw.obj.transform?.position || [0, cy, 0];
+        const signX = Math.sign(Number(authored[0])) || 1;
+        const signY = Math.sign((Number(authored[1]) || 0) - cy) || 1;
+        screw.root.position.x = signX * Math.max(0.25, desiredW / 2 - 0.2);
+        screw.root.position.y = cy + signY * Math.max(0.15, desiredH / 2 - 0.2);
       }
     }
     this.rebuildFlag = false;
