@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 37;
+const SEED_VERSION = 38;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -280,7 +280,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'demo-bass-pulse', title: 'Bassline Speaker Pulse', kind: 'demo', category: 'Music Visualizers',
     tags: 'audio-reactive,speakers,bass,gold', description: 'Two stacks of speaker cabinets pump to the low end while a gold title floats and glows on treble. Import your own track in the audio panel.',
-    thumbnail: '/thumbs/bass-pulse.svg', views: 18420, likes: 342, featured: 1, weight: 100, data,
+    thumbnail: '/thumbs/demo-bass-pulse.jpg', views: 18420, likes: 342, featured: 1, weight: 100, data,
   });
 }
 
@@ -352,7 +352,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'sample-camera-flyby', title: 'Cinematic Camera Fly-By', kind: 'sample', category: '3D Typography',
     tags: 'camera,flyby,cinematic,chrome', description: 'A 4-shot camera move that sweeps past chrome typography, a gold torus knot and reflective floor. All camera keys are editable in the timeline.',
-    thumbnail: '/thumbs/camera-flyby.svg', views: 14230, likes: 288, featured: 1, weight: 95, data,
+    thumbnail: '/thumbs/sample-camera-flyby.jpg', views: 14230, likes: 288, featured: 1, weight: 95, data,
   });
 }
 
@@ -427,7 +427,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'demo-gold-dj', title: 'Gold Standard DJ Intro', kind: 'demo', category: 'DJ Intros',
     tags: 'gold,dj,intro,3d-title', description: 'Premium gold extrusion, a rotating chrome halo and a punchy camera push. Swap the name and material in two clicks.',
-    thumbnail: '/thumbs/gold-dj.svg', views: 22140, likes: 421, featured: 1, weight: 110, data,
+    thumbnail: '/thumbs/demo-gold-dj.jpg', views: 22140, likes: 421, featured: 1, weight: 110, data,
   });
 }
 
@@ -487,7 +487,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'preset-neon-lower-third', title: 'Neon Lower Third', kind: 'preset', category: 'Lower Thirds',
     tags: 'neon,lower-third,transparent,broadcast', description: 'A crisp broadcast lower third with transparent background, animated accent bars and editable 2D type. Export a transparent PNG sequence for overlays.',
-    thumbnail: '/thumbs/neon-lower-third.svg', views: 9860, likes: 201, featured: 0, weight: 80, data,
+    thumbnail: '/thumbs/preset-neon-lower-third.jpg', views: 9860, likes: 201, featured: 0, weight: 80, data,
   });
 }
 
@@ -545,7 +545,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'sample-wedding', title: 'Eternal Bloom — Wedding Titles', kind: 'sample', category: 'Wedding Titles',
     tags: 'wedding,floral,gold,elegant', description: 'Soft serif typography, drifting golden dust and a hand-drawn floral backdrop. Change the names, date and venue in the inspector.',
-    thumbnail: '/thumbs/wedding.svg', views: 11230, likes: 264, featured: 0, weight: 75, data,
+    thumbnail: '/thumbs/sample-wedding.jpg', views: 11230, likes: 264, featured: 0, weight: 75, data,
   });
 }
 
@@ -604,7 +604,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'demo-birthday', title: 'Neon Birthday Bash', kind: 'demo', category: 'Birthday Greetings',
     tags: 'birthday,neon,confetti,celebration', description: 'Two stacked neon titles, a confetti storm and a rolling camera. Set the name and age, then export a 9:16 version.',
-    thumbnail: '/thumbs/birthday.svg', views: 13560, likes: 310, featured: 0, weight: 70, data,
+    thumbnail: '/thumbs/demo-birthday.jpg', views: 13560, likes: 310, featured: 0, weight: 70, data,
   });
 }
 
@@ -663,7 +663,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'sample-corporate', title: 'Corporate Momentum', kind: 'sample', category: 'Corporate Intros',
     tags: 'corporate,business,intro,blue', description: 'A restrained corporate opener with a chrome wordmark, kinetic accent bar and floating glass plates. Replace the wordmark and logo in under a minute.',
-    thumbnail: '/thumbs/corporate.svg', views: 8720, likes: 143, featured: 0, weight: 60, data,
+    thumbnail: '/thumbs/sample-corporate.jpg', views: 8720, likes: 143, featured: 0, weight: 60, data,
   });
 }
 
@@ -727,7 +727,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'demo-gaming', title: 'Ascend — Esports Opener', kind: 'demo', category: 'Gaming Intros',
     tags: 'gaming,esports,intro,glitch', description: 'Aggressive red metal type, floating debris and a hostile glitch grade. Duplicate it for team intros and swap the accent color per player.',
-    thumbnail: '/thumbs/gaming.svg', views: 16780, likes: 356, featured: 0, weight: 72, data,
+    thumbnail: '/thumbs/demo-gaming.jpg', views: 16780, likes: 356, featured: 0, weight: 72, data,
   });
 }
 
@@ -796,7 +796,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'demo-logo-reveal', title: 'RTBRT Logo Reveal', kind: 'demo', category: 'Logo Reveals',
     tags: 'logo,reveal,brand,intro', description: 'A clean cyan logo reveal with orbital halos and a precision signature line. Replace the imported logo and its animation is preserved.',
-    thumbnail: '/thumbs/logo-reveal.svg', views: 20140, likes: 398, featured: 1, weight: 90, data,
+    thumbnail: '/thumbs/demo-logo-reveal.jpg', views: 20140, likes: 398, featured: 1, weight: 90, data,
   });
 }
 
@@ -857,7 +857,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'demo-visualizer', title: 'Spectrum Music Visualizer', kind: 'demo', category: 'Music Visualizers',
     tags: 'audio-reactive,visualizer,music,bars', description: '17 GPU bars driven by the pre-analysed FFT spectrum of the timeline audio. Swap the track and the visuals follow automatically.',
-    thumbnail: '/thumbs/visualizer.svg', views: 24380, likes: 512, featured: 1, weight: 115, data,
+    thumbnail: '/thumbs/demo-visualizer.jpg', views: 24380, likes: 512, featured: 1, weight: 115, data,
   });
 }
 
@@ -912,7 +912,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'sample-youtube', title: 'Subscribe — YouTube Intro', kind: 'sample', category: 'YouTube Intros',
     tags: 'youtube,subscribe,intro,social', description: 'A five-second subscribe sting with a kinetic red plate and cursor burst. Perfect for channel outros and vertical edits.',
-    thumbnail: '/thumbs/youtube-intro.svg', views: 7240, likes: 122, featured: 0, weight: 55, data,
+    thumbnail: '/thumbs/sample-youtube.jpg', views: 7240, likes: 122, featured: 0, weight: 55, data,
   });
 }
 
@@ -944,7 +944,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'preset-chrome', title: 'Chrome Reflection Title', kind: 'preset', category: 'Presets',
     tags: 'chrome,metal,material,preset', description: 'A drop-in chrome material preset with deep extrusion, bevelled edges and studio strip lights. Apply it to any 3D title.',
-    thumbnail: '/thumbs/chrome-title.svg', views: 6450, likes: 98, featured: 0, weight: 40, data,
+    thumbnail: '/thumbs/preset-chrome.jpg', views: 6450, likes: 98, featured: 0, weight: 40, data,
   });
 }
 
@@ -991,7 +991,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'preset-hologram', title: 'Hologram Title Preset', kind: 'preset', category: 'Presets',
     tags: 'hologram,sci-fi,futuristic,preset', description: 'Translucent holographic type with a scanning beam, data motes and chromatic bleed. A one-click sci-fi look for any scene.',
-    thumbnail: '/thumbs/hologram-title.svg', views: 7810, likes: 134, featured: 0, weight: 45, data,
+    thumbnail: '/thumbs/preset-hologram.jpg', views: 7810, likes: 134, featured: 0, weight: 45, data,
   });
 }
 
@@ -1040,7 +1040,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'sample-particle-storm', title: 'Particle Storm', kind: 'sample', category: 'VFX Samples',
     tags: 'particles,storm,fire,vfx', description: 'Three layered particle systems — sparks, smoke and falling ash — with a camera that pushes through the storm. Audio scatters the frame.',
-    thumbnail: '/thumbs/particle-storm.svg', views: 9310, likes: 176, featured: 0, weight: 62, data,
+    thumbnail: '/thumbs/sample-particle-storm.jpg', views: 9310, likes: 176, featured: 0, weight: 62, data,
   });
 }
 
@@ -1096,7 +1096,7 @@ const OFFICIAL = [];
   OFFICIAL.push({
     id: 'sample-product-promo', title: 'Nova One — Product Promo', kind: 'sample', category: 'Promotional Videos',
     tags: 'product,promo,3d,commercial', description: 'A studio product spot with an orbiting camera, chrome wordmark and a pedestal lit in cyan. Drop in a GLB product model to replace the capsule.',
-    thumbnail: '/thumbs/product-promo.svg', views: 10420, likes: 189, featured: 0, weight: 65, data,
+    thumbnail: '/thumbs/sample-product-promo.jpg', views: 10420, likes: 189, featured: 0, weight: 65, data,
   });
 }
 
@@ -1137,7 +1137,7 @@ const OFFICIAL = [];
     id: 'demo-meteor-title', title: 'Meteor Title Chase', kind: 'demo', category: '3D Typography',
     tags: 'meteor,asteroid-trail,metal-texture,title',
     description: 'A brushed-metal 3D title chased by a spinning meteor with a hot asteroid trail. Swap the texture map or retime the meteor path.',
-    thumbnail: '/thumbs/meteor-title.svg', views: 13940, likes: 286, featured: 1, weight: 88, data,
+    thumbnail: '/thumbs/demo-meteor-title.jpg', views: 13940, likes: 286, featured: 1, weight: 88, data,
   });
 }
 
@@ -1168,7 +1168,7 @@ const OFFICIAL = [];
     id: 'sample-ocean-title', title: 'Ocean Wave Title', kind: 'sample', category: 'Water & Nature',
     tags: 'ocean,water-texture,title,animated',
     description: 'A living water texture flows across chunky 3D letters while bubbles rise around them. The texture animates itself - no keyframes needed for the flow.',
-    thumbnail: '/thumbs/ocean-title.svg', views: 9870, likes: 204, featured: 0, weight: 78, data,
+    thumbnail: '/thumbs/sample-ocean-title.jpg', views: 9870, likes: 204, featured: 0, weight: 78, data,
   });
 }
 
@@ -1216,7 +1216,7 @@ const OFFICIAL = [];
     id: 'sample-volcano-intro', title: 'Volcano Eruption Intro', kind: 'sample', category: 'VFX Samples',
     tags: 'volcano,lava,shader,physics,eruption',
     description: 'Molten shader letters erupt over rock-textured boulders while a physics debris chunk arcs through the air trailing asteroid fire.',
-    thumbnail: '/thumbs/volcano-intro.svg', views: 12180, likes: 257, featured: 0, weight: 82, data,
+    thumbnail: '/thumbs/sample-volcano-intro.jpg', views: 12180, likes: 257, featured: 0, weight: 82, data,
   });
 }
 
@@ -1254,7 +1254,7 @@ const OFFICIAL = [];
     id: 'preset-fairy-maker', title: 'Fairy Dust Tail Maker', kind: 'preset', category: 'Presets',
     tags: 'fairy-tail,iridescent,shader,trail',
     description: 'An iridescent prism knot loops through the frame streaming fairy dust. Attach the tail to any layer and it follows your motion.',
-    thumbnail: '/thumbs/fairy-maker.svg', views: 15320, likes: 318, featured: 1, weight: 90, data,
+    thumbnail: '/thumbs/preset-fairy-maker.jpg', views: 15320, likes: 318, featured: 1, weight: 90, data,
   });
 }
 
@@ -1287,7 +1287,7 @@ const OFFICIAL = [];
     id: 'preset-smoke-signal', title: 'Smoke Signal Title', kind: 'preset', category: 'Presets',
     tags: 'smoke,smoke-tail,rock-texture,title',
     description: 'A stone-textured title drifts through frame dragging a soft smoke trail behind it. Swap the tail type for fire, magic or fairy dust.',
-    thumbnail: '/thumbs/smoke-signal.svg', views: 8640, likes: 171, featured: 0, weight: 72, data,
+    thumbnail: '/thumbs/preset-smoke-signal.jpg', views: 8640, likes: 171, featured: 0, weight: 72, data,
   });
 }
 
@@ -1331,7 +1331,7 @@ const OFFICIAL = [];
     id: 'demo-gravity-play', title: 'Gravity Playground', kind: 'demo', category: 'VFX Samples',
     tags: 'physics,gravity,bounce,land-texture,sample',
     description: 'Five physics balls drop, spin and bounce over a land-textured ground - zero keyframes. Tweak gravity, bounce or wind and replay.',
-    thumbnail: '/thumbs/gravity-play.svg', views: 11860, likes: 243, featured: 0, weight: 84, data,
+    thumbnail: '/thumbs/demo-gravity-play.jpg', views: 11860, likes: 243, featured: 0, weight: 84, data,
   });
 }
 
@@ -1370,7 +1370,7 @@ const OFFICIAL = [];
     id: 'demo-aurora-title', title: 'Aurora Borealis Title', kind: 'demo', category: '3D Typography',
     tags: 'aurora,iridescent,kaleidoscope,magic-tail',
     description: 'Iridescent shader letters shimmer under a drifting magic orb. Enable the Kaleidoscope filter in FX to mirror the whole sky.',
-    thumbnail: '/thumbs/aurora-title.svg', views: 17420, likes: 361, featured: 1, weight: 96, data,
+    thumbnail: '/thumbs/demo-aurora-title.jpg', views: 17420, likes: 361, featured: 1, weight: 96, data,
   });
 }
 
@@ -1414,7 +1414,7 @@ const OFFICIAL = [];
     id: 'sample-chrome-city', title: 'Chrome City Flythrough', kind: 'sample', category: '3D Typography',
     tags: 'city,flythrough,chrome,camera-move',
     description: 'A dolly ride past brushed-metal towers under a chrome wordmark. Swap in your own skyline shapes or retime the camera tracks.',
-    thumbnail: '/thumbs/chrome-city.svg', views: 11040, likes: 219, featured: 0, weight: 80, data,
+    thumbnail: '/thumbs/sample-chrome-city.jpg', views: 11040, likes: 219, featured: 0, weight: 80, data,
   });
 }
 
@@ -1454,7 +1454,7 @@ const OFFICIAL = [];
     id: 'preset-neon-vortex', title: 'Neon Vortex Loop', kind: 'preset', category: 'Presets',
     tags: 'neon,plasma-shader,loop,vortex',
     description: 'A plasma-shader knot spins inside a neon ring with a magic swirl trail. Loops cleanly for stream intros and outros.',
-    thumbnail: '/thumbs/neon-vortex.svg', views: 14260, likes: 298, featured: 0, weight: 86, data,
+    thumbnail: '/thumbs/preset-neon-vortex.jpg', views: 14260, likes: 298, featured: 0, weight: 86, data,
   });
 }
 
@@ -1497,7 +1497,7 @@ const OFFICIAL = [];
     id: 'sample-story-intro', title: 'Vertical Story Intro', kind: 'sample', category: 'Social & Vertical',
     tags: 'vertical,story,1080x1920,mobile',
     description: 'A portrait 1080x1920 intro built for stories and reels: glowing plasma orb, fairy trail and big readable type.',
-    thumbnail: '/thumbs/story-intro.svg', views: 16890, likes: 342, featured: 1, weight: 92, data,
+    thumbnail: '/thumbs/sample-story-intro.jpg', views: 16890, likes: 342, featured: 1, weight: 92, data,
   });
 }
 
@@ -1536,7 +1536,7 @@ const OFFICIAL = [];
     id: 'sample-tiktok-loop', title: 'TikTok Loop Title', kind: 'sample', category: 'Social & Vertical',
     tags: 'vertical,tiktok,1080x1920,loop',
     description: 'A seamless portrait loop: water-textured LOOP letters over a spinning neon ring with a fairy-dust trail. Made for short-form video.',
-    thumbnail: '/thumbs/tiktok-loop.svg', views: 13570, likes: 271, featured: 0, weight: 83, data,
+    thumbnail: '/thumbs/sample-tiktok-loop.jpg', views: 13570, likes: 271, featured: 0, weight: 83, data,
   });
 }
 
@@ -1587,7 +1587,7 @@ const OFFICIAL = [];
     id: 'action-rogue-protocol', title: 'Rogue Protocol — Action Title', kind: 'demo', category: 'Action Trailers',
     tags: 'action,trailer,whip-pan,glitch,explosion',
     description: 'A metal title slams in as the camera whips and crash-zooms through a physics debris burst. Pure trailer energy — swap the words and go.',
-    thumbnail: '/thumbs/rogue-protocol.svg', views: 19640, likes: 412, featured: 1, weight: 104, data,
+    thumbnail: '/thumbs/action-rogue-protocol.jpg', views: 19640, likes: 412, featured: 1, weight: 104, data,
   });
 }
 
@@ -1635,7 +1635,7 @@ const OFFICIAL = [];
     id: 'action-deadline', title: 'Deadline — Action Trailer', kind: 'sample', category: 'Action Trailers',
     tags: 'action,trailer,crash-zoom,slam,title',
     description: 'Slam-zoom title hits with a streaking neon comet and whip-fast camera cuts. Built for game and movie trailers.',
-    thumbnail: '/thumbs/deadline.svg', views: 15180, likes: 304, featured: 0, weight: 91, data,
+    thumbnail: '/thumbs/action-deadline.jpg', views: 15180, likes: 304, featured: 0, weight: 91, data,
   });
 }
 
@@ -1691,7 +1691,7 @@ const OFFICIAL = [];
     id: 'esports-champions-clash', title: 'Champions Clash — Esports Opener', kind: 'demo', category: 'Gaming Intros',
     tags: 'esports,versus,clash,trophy,snap-zoom',
     description: 'Two neon teams slam into frame around a spinning gold trophy while the camera snaps between angles. Swap the team names and go live.',
-    thumbnail: '/thumbs/champions-clash.svg', views: 20830, likes: 447, featured: 1, weight: 108, data,
+    thumbnail: '/thumbs/esports-champions-clash.jpg', views: 20830, likes: 447, featured: 1, weight: 108, data,
   });
 }
 
@@ -1735,7 +1735,7 @@ const OFFICIAL = [];
     id: 'esports-victory-royale', title: 'Victory Royale — Ranked Intro', kind: 'sample', category: 'Gaming Intros',
     tags: 'esports,victory,plasma,confetti,ranked',
     description: 'A plasma-shader VICTORY slam with a orbiting gold crown and confetti cannons. Crash-zoom camera included — trim it to your match length.',
-    thumbnail: '/thumbs/victory-royale.svg', views: 18220, likes: 386, featured: 0, weight: 97, data,
+    thumbnail: '/thumbs/esports-victory-royale.jpg', views: 18220, likes: 386, featured: 0, weight: 97, data,
   });
 }
 
@@ -1803,7 +1803,7 @@ const OFFICIAL = [];
     id: 'dj-warehouse-nights', title: 'Warehouse Nights — DJ Intro', kind: 'demo', category: 'DJ Intros',
     tags: 'dj,warehouse,speakers,audio-reactive,whip-pan',
     description: 'Twin speaker stacks pump to the bass while the camera whips between them under a brushed-metal WAREHOUSE title. Ships with demo audio.',
-    thumbnail: '/thumbs/warehouse-nights.svg', views: 20110, likes: 428, featured: 1, weight: 106, data,
+    thumbnail: '/thumbs/dj-warehouse-nights.jpg', views: 20110, likes: 428, featured: 1, weight: 106, data,
   });
 }
 
@@ -1858,7 +1858,7 @@ const OFFICIAL = [];
     id: 'dj-neon-frequency', title: 'Neon Frequency — DJ Title', kind: 'sample', category: 'DJ Intros',
     tags: 'dj,neon,equalizer,audio-reactive,plasma',
     description: 'A twelve-bar neon equalizer dances to your track under a glowing FREQUENCY title while a plasma orb carves a magic trail across frame.',
-    thumbnail: '/thumbs/neon-frequency.svg', views: 15930, likes: 331, featured: 0, weight: 94, data,
+    thumbnail: '/thumbs/dj-neon-frequency.jpg', views: 15930, likes: 331, featured: 0, weight: 94, data,
   });
 }
 
@@ -2245,7 +2245,7 @@ const OFFICIAL = [];
     id: 'demo-dj-emblem-3d', title: 'Metal Rig 3D Emblem - DJ', kind: 'demo', category: 'DJ Intros',
     tags: 'dj,metal-rig,speakers,headphones,chrome,carbon,editable-text',
     description: 'Scratch-built premium DJ audio rig - no model file: carbon-fiber chassis, polished chrome speaker rings with bolts, glowing red cones, angled tower speakers, studio headphones, blue LED bars and brushed-steel plates. The polished gold main title and champagne cursive subtext, on dark shard plates with spiked corners, are separate editable 3D text objects - rename them freely without touching the hardware. Ships with demo audio - swap in your track.',
-    thumbnail: '/thumbs/dj-emblem-3d.svg', views: 22480, likes: 486, featured: 1, weight: 112, data,
+    thumbnail: '/thumbs/demo-dj-emblem-3d.jpg', views: 22480, likes: 486, featured: 1, weight: 112, data,
   });
 }
 
