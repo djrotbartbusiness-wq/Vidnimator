@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 38;
+const SEED_VERSION = 39;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -401,6 +401,7 @@ const OFFICIAL = [];
     name: 'Gold Standard DJ Intro', duration: 8,
     background: { color: '#030506', color2: '#132229', fog: { near: 12, far: 38 } },
     environment: { preset: 'studio', intensity: 1.1 },
+    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.wav', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
     camera: camera({
       position: [0, 2.7, 11], target: [0, 1.5, 0], fov: 42,
       tracks: {
@@ -1794,7 +1795,7 @@ const OFFICIAL = [];
     name: 'Warehouse Nights — DJ Intro', duration: 8,
     background: { type: 'gradient', color: '#05080c', color2: '#0c1a22' },
     camera: cam,
-    audio: { name: 'Pulse Demo (120 BPM)', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.wav', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
     objects: [gL, cabL, ringTL, ringLL, gR, cabR, ringTR, ringLR, title, sub, dust, keyLight],
     effects: effects({ bloom: { enabled: true, strength: 0.7, radius: 0.6, threshold: 0.62 }, vignette: { enabled: true, amount: 0.55 }, chromatic: { enabled: true, amount: 0.001 } }),
     meta: { category: 'DJ Intros', tags: ['dj', 'warehouse', 'speaker', 'audio-reactive', 'whip-pan'] },
@@ -1849,7 +1850,7 @@ const OFFICIAL = [];
     name: 'Neon Frequency — DJ Title', duration: 8,
     background: { type: 'gradient', color: '#0d0218', color2: '#2a0a45' },
     camera: cam,
-    audio: { name: 'Pulse Demo (120 BPM)', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.wav', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
     objects: [title, ...bars, orb, keyLight],
     effects: effects({ bloom: { enabled: true, strength: 0.85, radius: 0.65, threshold: 0.58 }, neon: { enabled: true, amount: 0.55 }, vignette: { enabled: true, amount: 0.55 } }),
     meta: { category: 'DJ Intros', tags: ['dj', 'neon', 'equalizer', 'audio-reactive', 'plasma'] },
@@ -2230,7 +2231,7 @@ const OFFICIAL = [];
     background: { type: 'gradient', color: '#0b0d10', color2: '#101318', fog: { enabled: true, color: '#0b0d10', near: 16, far: 48 } },
     environment: { preset: 'studio', intensity: 1.15 },
     camera: cam,
-    audio: { name: 'Pulse Demo (120 BPM)', src: '/audio/pulse-demo.wav', duration: 10, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.wav', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
     objects: [rig, chassis, trimT, trimB, ...plateParts, mainText, subText, ...speakers, ...cabinets, ...shards, ...towers, ...phones, ...ledStrips, stripRed, stripBlue, ...leds, podium, ...vizBars, ...spotRays, spotL, spotR, ledRedL, ledRedR, ledBlue, rimLight, keyLight, rimDir, frontKey, frontSpot, frontFill, sweepLight, bgDust, bgSparks],
     effects: effects({
       bloom: { enabled: true, strength: 0.22, radius: 0.32, threshold: 0.85 },
