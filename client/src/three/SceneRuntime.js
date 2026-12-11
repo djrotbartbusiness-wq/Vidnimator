@@ -86,6 +86,7 @@ export function getModel(url) {
   if (!gltfLoader) gltfLoader = new GLTFLoader();
   const promise = gltfLoader.loadAsync(url).catch((error) => {
     console.warn('[model]', error?.message || error);
+    modelCache.delete(url); // do not cache failures - next rebuild retries
     return null;
   });
   modelCache.set(url, promise);
