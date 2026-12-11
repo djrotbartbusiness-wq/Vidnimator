@@ -364,8 +364,35 @@ export class SceneRuntime {
     this.fixed.add(fill);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envScene = new RoomEnvironment();
-    this.envTexture = pmrem.fromScene(envScene, 0.04).texture;
+    try {
+      // Studio softbox environment (Blender-style HDRI): a dark room with
+      // large warm/cool emissive panels, so chrome and gold pick up long,
+      // soft reflections instead of RoomEnvironment's boxy highlights.
+      const envScene = new THREE.Scene();
+      const room = new THREE.Mesh(
+        new THREE.SphereGeometry(50, 16, 12),
+        new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: new THREE.Color(0.015, 0.015, 0.02) }),
+      );
+      envScene.add(room);
+      const panel = (w, h, pos, rgb, gain) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(rgb[0] * gain, rgb[1] * gain, rgb[2] * gain), side: THREE.DoubleSide }),
+        );
+        m.position.set(pos[0], pos[1], pos[2]);
+        m.lookAt(0, 0, 0);
+        envScene.add(m);
+      };
+      panel(16, 9, [-16, 15, 13], [1, 0.92, 0.8], 3.6);  // warm key softbox
+      panel(12, 6, [17, 7, -9], [0.6, 0.78, 1], 2.2);     // cool rim softbox
+      panel(20, 3.5, [0, 22, -5], [1, 1, 1], 3.2);        // top strip
+      panel(3, 16, [-22, 3, -7], [0.35, 0.75, 1], 1.8);   // blue side strip
+      panel(3, 16, [22, 3, -7], [1, 0.55, 0.45], 1.5);    // rose side strip
+      panel(24, 12, [0, 6, 24], [0.9, 0.95, 1], 1.1);     // frontal fill
+      this.envTexture = pmrem.fromScene(envScene, 0.06).texture;
+    } catch {
+      this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    }
     scene.environment = this.envTexture;
     pmrem.dispose();
 

@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 32;
+const SEED_VERSION = 35;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1079,7 +1079,7 @@ const OFFICIAL = [];
   const data = project({
     name: 'Nova One — Product Promo', duration: 8,
     background: { color: '#04070b', color2: '#101c26', fog: { enabled: true, near: 14, far: 40 } },
-    environment: { preset: 'studio', intensity: 0.85 },
+    environment: { preset: 'studio', intensity: 0.75 },
     camera: camera({ position: [0, 1.2, 9], target: [0, 0.7, 0], fov: 38, tracks: {
       'camera.position.x': [kf(0, -4.2), kf(4, 1.2), kf(8, 3.6)],
       'camera.position.y': [kf(0, 2.4), kf(4, 1.1), kf(8, 1.5)],
@@ -1877,7 +1877,7 @@ const OFFICIAL = [];
   M(rig, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: 0.018, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
   M(rig, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: 0.018, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
 
-  const CHROME = { color: '#d9e4ee', metalness: 1, roughness: 0.09, reflectivity: 1.9, emissive: '#0a1218', emissiveIntensity: 0.3, glow: 0.2, shader: 'cinematic' };
+  const CHROME = { color: '#d9e4ee', metalness: 1, roughness: 0.16, reflectivity: 1.9, emissive: '#0a1218', emissiveIntensity: 0.3, glow: 0.2, shader: 'cinematic' };
   const DARK_METAL = { color: '#15181d', metalness: 0.85, roughness: 0.38, reflectivity: 1.1, emissive: '#000000', emissiveIntensity: 0 };
   const GLOSS_BLACK = { color: '#0e1013', metalness: 0.6, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 };
   const shape = (id, name, kind, parentId, transform, appearance, extra = {}) =>
@@ -1975,13 +1975,14 @@ const OFFICIAL = [];
     const g = O('group', name, { id: gid, parentId: 'emblem_rig', transform: { position: [x, y, z] } });
     const parts = [g];
     const coneR = R * 0.62;
-    const coneDepth = coneR * 0.68;
-    const coneZ = 0.09 + coneDepth / 2;
+    const coneDepth = coneR * 0.24;
+    const coneBaseZ = 0.08;
+    const coneZ = coneBaseZ + coneDepth / 2;
     parts.push(shape(`${gid}_case`, `${name} Red Casing`, 'cylinder', gid,
       { position: [0, 0, -0.1], rotation: [PI / 2, 0, 0], scale: [R * 2.18, 0.22, R * 2.18] },
       { color: '#6e0a15', metalness: 0.5, roughness: 0.4, reflectivity: 1.0, emissive: '#200206', emissiveIntensity: 0.6 }));
-    parts.push(shape(`${gid}_sur`, `${name} Surround`, 'cylinder', gid,
-      { position: [0, 0, 0], rotation: [PI / 2, 0, 0], scale: [R * 1.8, 0.14, R * 1.8] },
+    parts.push(shape(`${gid}_sur`, `${name} Surround Ring`, 'ring', gid,
+      { position: [0, 0, 0.06], scale: [(R * 0.9) / 0.62, (R * 0.9) / 0.62, 1] },
       { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 }));
     parts.push(shape(`${gid}_glow`, `${name} LED Ring`, 'ring', gid,
       { position: [0, 0, 0.09], scale: [(R * 1.04) / 0.62, (R * 1.04) / 0.62, 1] },
@@ -1993,10 +1994,10 @@ const OFFICIAL = [];
       { position: [0, 0, coneZ], rotation: [PI / 2, 0, 0], scale: [coneR / 0.6, coneDepth / 1.2, coneR / 0.6] },
       { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.15, glow: 0.5 });
     parts.push(cone);
-    const capR = coneR * 0.44;
-    const cap = shape(`${gid}_cap`, `${name} Dust Cap`, 'sphere', gid,
-      { position: [0, 0, coneZ + coneDepth / 2 - 0.01], scale: [capR / 0.62, capR / 0.62, (capR * 0.55) / 0.62] },
-      { color: '#0b0d10', metalness: 0.25, roughness: 0.48, reflectivity: 0.6, emissive: '#000000', emissiveIntensity: 0 });
+    const capR = coneR * 0.5;
+    const cap = shape(`${gid}_cap`, `${name} Dust Cap`, 'cylinder', gid,
+      { position: [0, 0, coneBaseZ + coneDepth + 0.005], rotation: [PI / 2, 0, 0], scale: [capR * 2, 0.04, capR * 2] },
+      { color: '#0b0d10', metalness: 0.3, roughness: 0.42, reflectivity: 0.7, emissive: '#000000', emissiveIntensity: 0 });
     parts.push(cap);
     if (withScrews) {
       for (let i = 0; i < 6; i++) {
@@ -2006,9 +2007,9 @@ const OFFICIAL = [];
           { color: '#8b98a6', metalness: 1, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 }));
       }
     }
-    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.7, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.5, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.3, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.09, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.045, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     return parts;
   };
   const speakers = [
@@ -2049,24 +2050,22 @@ const OFFICIAL = [];
       towers.push(shape(`${gid}_ring_${i}`, `${sname} Chrome Collar ${i + 1}`, 'cylinder', gid,
         { position: [0, ry, 0], scale: [1.24, 0.22, 1.24] }, CHROME, { material: { preset: 'chrome' } }));
     });
-    towers.push(shape(`${gid}_face`, `${sname} Surround`, 'cylinder', gid,
-      { position: [0, 1.24, 0], scale: [1.08, 0.16, 1.08] },
+    towers.push(shape(`${gid}_face`, `${sname} Surround Ring`, 'ring', gid,
+      { position: [0, 1.3, 0], rotation: [PI / 2, 0, 0], scale: [0.54 / 0.62, 0.54 / 0.62, 1] },
       { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 }));
     const tcone = shape(`${gid}_cone`, `${sname} Cone`, 'cone', gid,
-      { position: [0, 1.38, 0], scale: [0.42 / 0.6, 0.26 / 1.2, 0.42 / 0.6] },
+      { position: [0, 1.38, 0], rotation: [0, 0, 0], scale: [0.42 / 0.6, 0.16 / 1.2, 0.42 / 0.6] },
       { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.15, glow: 0.5 });
     towers.push(tcone);
-    const tcap = shape(`${gid}_cap`, `${sname} Dust Cap`, 'sphere', gid,
-      { position: [0, 1.5, 0], scale: [0.18 / 0.62, (0.18 * 0.55) / 0.62, 0.18 / 0.62] },
-      { color: '#0b0d10', metalness: 0.25, roughness: 0.48, reflectivity: 0.6, emissive: '#000000', emissiveIntensity: 0 });
+    const tcap = shape(`${gid}_cap`, `${sname} Dust Cap`, 'cylinder', gid,
+      { position: [0, 1.47, 0], scale: [0.36, 0.045, 0.36] },
+      { color: '#c8d2dc', metalness: 0.9, roughness: 0.32, reflectivity: 1.1, emissive: '#000000', emissiveIntensity: 0 });
     towers.push(tcap);
-    towers.push(shape(`${gid}_bullet`, `${sname} Silver Bullet`, 'cone', gid,
-      { position: [0, 1.52, 0], scale: [0.15 / 0.6, 0.18 / 1.2, 0.15 / 0.6] }, CHROME, { material: { preset: 'chrome' } }));
     towers.push(shape(`${gid}_base`, `${sname} Base Cap`, 'cylinder', gid,
       { position: [0, -1.2, 0], scale: [1.14, 0.14, 1.14] }, DARK_METAL));
-    M(tcone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: 0.18, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(tcone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: 0.1, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(tcone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.3, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(tcap, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.08, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(tcap, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.04, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
   });
 
   // -- DJ headphones: padded band, yokes, ear cups with cushions -------------
