@@ -227,6 +227,7 @@ export const FONT_OPTIONS_3D = [
   { id: 'helvetiker', label: 'Helvetiker', url: '/fonts/helvetiker.json' },
   { id: 'optimer-bold', label: 'Optimer Bold', url: '/fonts/optimer-bold.json' },
   { id: 'gentilis-bold', label: 'Gentilis Bold', url: '/fonts/gentilis-bold.json' },
+  { id: 'segoe-script-bold', label: 'Segoe Script Bold (Cursive)', url: '/fonts/segoe-script-bold.json' },
 ];
 
 export const FONT_OPTIONS_2D = ['Bahnschrift', 'Segoe UI', 'Georgia', 'Times New Roman', 'Arial', 'Impact', 'Courier New', 'Verdana', 'Trebuchet MS', 'Consolas'];
@@ -256,6 +257,9 @@ export const MATERIALS = [
   { id: 'iridescent', name: 'Iridescent Prism', group: 'Shader', swatch: '#7cf7ff', shader: 'iridescent', appearance: { color: '#bfefff', metalness: 0.65, roughness: 0.12, reflectivity: 1.4, emissive: '#0a2432', emissiveIntensity: 0.35, glow: 0.4 } },
   { id: 'lava-shader', name: 'Molten Shader', group: 'Shader', swatch: '#ff5a1a', shader: 'lava', texture: { src: '/media/tex/lava.png', repeat: [2, 2], animate: true, speed: 0.02 }, appearance: { color: '#ffffff', metalness: 0.1, roughness: 0.45, emissive: '#ff4400', emissiveIntensity: 0.7, glow: 0.8 } },
   { id: 'plasma', name: 'Energy Plasma', group: 'Shader', swatch: '#c084fc', shader: 'plasma', appearance: { color: '#1b0530', metalness: 0.4, roughness: 0.3, emissive: '#7c3aed', emissiveIntensity: 0.9, glow: 1.1 } },
+  { id: 'tex-carbon', name: 'Carbon Fiber Texture', group: 'Texture', swatch: '#23272d', texture: { src: '/media/tex/carbon.png', repeat: [3, 2] }, appearance: { color: '#ffffff', metalness: 0.45, roughness: 0.38, reflectivity: 0.9, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'brushed-shader', name: 'Brushed Metal Shader', group: 'Shader', swatch: '#aeb9c4', shader: 'brushed', appearance: { color: '#aeb9c4', metalness: 0.95, roughness: 0.34, reflectivity: 1.25, emissive: '#000000', emissiveIntensity: 0 } },
+  { id: 'carbon-shader', name: 'Carbon Weave Shader', group: 'Shader', swatch: '#23272d', shader: 'carbon', appearance: { color: '#2b3038', metalness: 0.5, roughness: 0.42, reflectivity: 0.9, emissive: '#000000', emissiveIntensity: 0 } },
 ];
 
 export const SHAPES = [

@@ -645,7 +645,7 @@ export class SceneRuntime {
       emissiveIntensity: Math.max(0, a.emissiveIntensity ?? 1),
       envMapIntensity: Math.min(1.0, Math.max(0, Number(a.reflectivity ?? 0.6) * 0.55)),
     });
-    if (a.shader && ['iridescent', 'lava', 'plasma'].includes(a.shader)) {
+    if (a.shader && ['iridescent', 'lava', 'plasma', 'brushed', 'carbon'].includes(a.shader)) {
       this.applyPremiumShader(mat, a.shader);
     } else if (a.glowMode && a.glowMode !== 'all') {
       this.applyGlowShader(mat, a.glowMode);
@@ -654,11 +654,31 @@ export class SceneRuntime {
   }
 
   // Premium GLSL looks injected into MeshStandardMaterial: fresnel
-  // iridescence, molten lava pulse and energy plasma, all by object-space
-  // position so they move with the surface. uTime is driven from sync().
+  // iridescence, molten lava pulse, energy plasma, plus physically-flavoured
+  // brushed metal (per-streak roughness variation) and carbon weave (tow
+  // shading + split roughness), all by object-space position so they move
+  // with the surface. uTime is driven from sync().
   applyPremiumShader(mat, kind) {
     mat.userData.premiumShader = kind;
     mat.userData.uTime = { value: 0 };
+    const roughSnippets = {
+      brushed: `
+        float brHash = fract(sin(dot(vec2(floor(vObjPos.x * 3.0), floor(vObjPos.y * 240.0)), vec2(12.9898, 78.233))) * 43758.5453);
+        float brHash2 = fract(sin(dot(vec2(floor(vObjPos.x * 9.0 + 40.0), floor(vObjPos.y * 60.0)), vec2(26.651, 41.311))) * 28001.8384);
+        roughnessFactor = clamp(roughnessFactor + (brHash - 0.5) * 0.3 + (brHash2 - 0.5) * 0.14, 0.05, 1.0);`,
+      carbon: `
+        vec2 cbCell = floor(vObjPos.xy * 26.0);
+        float cbChk = mod(cbCell.x + cbCell.y, 2.0);
+        float cbTow = cbChk > 0.5 ? sin(fract(vObjPos.y * 26.0) * 3.14159) : sin(fract(vObjPos.x * 26.0) * 3.14159);
+        roughnessFactor = clamp(roughnessFactor * (0.72 + 0.55 * (1.0 - cbTow)), 0.08, 1.0);`,
+    };
+    const diffuseSnippets = {
+      carbon: `
+        vec2 cwCell = floor(vObjPos.xy * 26.0);
+        float cwChk = mod(cwCell.x + cwCell.y, 2.0);
+        float cwTow = cwChk > 0.5 ? sin(fract(vObjPos.y * 26.0) * 3.14159) : sin(fract(vObjPos.x * 26.0) * 3.14159);
+        diffuseColor.rgb *= 0.5 + 0.85 * cwTow;`,
+    };
     const snippets = {
       iridescent: `
         float fresPow = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2);
@@ -672,6 +692,9 @@ export class SceneRuntime {
         float pw = sin(vObjPos.x * 4.0 + uTime * 2.0) * sin(vObjPos.y * 3.0 - uTime * 1.6) * sin(vObjPos.z * 4.0 + uTime * 1.2);
         vec3 plasmaCol = 0.5 + 0.5 * cos(6.28318 * (pw * 0.35 + vec3(0.0, 0.33, 0.67) + uTime * 0.08));
         totalEmissiveRadiance += plasmaCol * (0.55 + 0.45 * pw) * 1.15;`,
+      brushed: `
+        float brFres = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        totalEmissiveRadiance += vec3(0.32, 0.4, 0.48) * brFres * 0.05;`,
     };
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = mat.userData.uTime;
@@ -679,12 +702,25 @@ export class SceneRuntime {
         '#include <begin_vertex>',
         '#include <begin_vertex>\nvObjPos = position;',
       );
-      shader.fragmentShader = 'varying vec3 vObjPos;\nuniform float uTime;\n' + shader.fragmentShader.replace(
+      let frag = 'varying vec3 vObjPos;\nuniform float uTime;\n' + shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>\n${snippets[kind] || ''}`,
       );
+      if (roughSnippets[kind]) {
+        frag = frag.replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>\n${roughSnippets[kind]}`,
+        );
+      }
+      if (diffuseSnippets[kind]) {
+        frag = frag.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>\n${diffuseSnippets[kind]}`,
+        );
+      }
+      shader.fragmentShader = frag;
     };
-    mat.customProgramCacheKey = () => `premium-${kind}-v1`;
+    mat.customProgramCacheKey = () => `premium-${kind}-v2`;
     mat.needsUpdate = true;
   }
 
