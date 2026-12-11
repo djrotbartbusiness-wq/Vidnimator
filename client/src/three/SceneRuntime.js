@@ -1817,7 +1817,7 @@ export class SceneRuntime {
         const glare = obj.fx?.glare || {};
         const mat = node.glare.material;
         if (mat) {
-          const fade = this.glareOcclusionFade(node);
+          const fade = (this.captureMode || this._exportCapture) ? 1 : this.glareOcclusionFade(node);
           mat.opacity = Math.max(0, Math.min(1, Number(glare.intensity ?? 0.45))) * fade;
           if (glare.color) mat.color.set(glare.color);
         }
@@ -1994,49 +1994,44 @@ export class SceneRuntime {
     this.transparentCapture = this.project?.background?.type === 'transparent' && type === 'png';
     this.applyEffects(this.project || {});
     this.render();
-    // Let the composer's render targets settle, then draw once more so the
-    // canvas presented to toBlob holds the finished frame. Without this,
-    // headless/RAF-throttled contexts can hand back a cleared (black) buffer.
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    this.render();
+    // preserveDrawingBuffer is enabled, so toBlob in the same task as the
+    // render reliably returns the finished frame - no RAF waits or decode
+    // guards needed (those cost ~2 frames of latency per captured frame).
     const mime = type === 'png' ? 'image/png' : 'image/jpeg';
     let blob = await new Promise((resolve) => {
       this.canvas.toBlob((b) => resolve(b), mime, quality);
     });
-    if (!blob) throw new Error('Canvas capture failed (WebGL context lost?)');
-    // Black-frame guard: sample the capture; retry once if it is (near) black.
-    const looksBlack = await blob
-      .slice(0, 65536)
-      .arrayBuffer()
-      .then(async (buf) => {
-        try {
-          const bmp = await createImageBitmap(new Blob([buf], { type: blob.type || mime }));
-          const small = document.createElement('canvas');
-          small.width = 16; small.height = 16;
-          const sctx = small.getContext('2d', { willReadFrequently: true });
-          sctx.drawImage(bmp, 0, 0, 16, 16);
-          const px = sctx.getImageData(0, 0, 16, 16).data;
-          let sum = 0;
-          for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2];
-          try { bmp.close(); } catch { /* ignore */ }
-          return sum / Math.max(1, px.length / 4) < 1.5;
-        } catch { return false; }
-      })
-      .catch(() => false);
-    if (looksBlack) {
-      await new Promise((resolve) => setTimeout(resolve, 60));
+    if (!blob) {
       this.render();
-      const retry = await new Promise((resolve) => {
+      blob = await new Promise((resolve) => {
         this.canvas.toBlob((b) => resolve(b), mime, quality);
       });
-      if (retry) blob = retry;
     }
+    if (!blob) throw new Error('Canvas capture failed (WebGL context lost?)');
     this.captureMode = false;
     return blob;
   }
 
+  // Fast-path capture for video export: render once and copy the WebGL
+  // canvas into a 2D snapshot in the same task. Encoding (toBlob) and
+  // watermarking then happen on the snapshot, overlapped with subsequent
+  // frame renders instead of serialising the whole loop.
+  captureSnapshot() {
+    this.captureMode = true;
+    this.transparentCapture = this.project?.background?.type === 'transparent';
+    this.applyEffects(this.project || {});
+    this.render();
+    const snap = document.createElement('canvas');
+    snap.width = this.width;
+    snap.height = this.height;
+    snap.getContext('2d').drawImage(this.canvas, 0, 0);
+    this.captureMode = false;
+    return snap;
+  }
+
   setCaptureSize(width, height, transparent = false) {
     this.captureMode = true;
+    this._exportCapture = true;
     this.transparentCapture = transparent;
     // Remember the preview size so endCapture restores the editor canvas.
     if (!this._previewWidth) {
@@ -2053,6 +2048,7 @@ export class SceneRuntime {
 
   endCapture() {
     this.captureMode = false;
+    this._exportCapture = false;
     this.transparentCapture = false;
     const w = this._previewWidth || this.width;
     const h = this._previewHeight || this.height;

@@ -30,10 +30,10 @@ function resolveEncoder(format, encoder) {
 // frames to the server and encoding them, so defaults favour fast encodes
 // with only a small quality trade-off. "Maximum" keeps the slow path.
 const QUALITY = {
-  draft: { crf: 29, preset: 'ultrafast', audio: '128k' },
-  standard: { crf: 23, preset: 'superfast', audio: '160k' },
-  high: { crf: 19, preset: 'fast', audio: '192k' },
-  maximum: { crf: 16, preset: 'medium', audio: '256k' },
+  draft: { crf: 30, preset: 'ultrafast', audio: '128k' },
+  standard: { crf: 24, preset: 'ultrafast', audio: '160k' },
+  high: { crf: 20, preset: 'superfast', audio: '192k' },
+  maximum: { crf: 17, preset: 'fast', audio: '256k' },
 };
 
 function activeJobs() {
@@ -265,7 +265,7 @@ function ffmpegArgs(job) {
   }
   if (audio) args.push('-map', '0:v:0', '-map', '1:a:0', '-shortest');
   else args.push('-an');
-  args.push(out);
+  args.push('-threads', '0', out);
   return { args, out };
 }
 
@@ -289,7 +289,7 @@ async function zipSequence(job) {
   const ext = ['png-sequence', 'png-transparent'].includes(job.format) ? 'png' : 'jpg';
   const framesDir = path.join(job.dir, 'frames');
   const files = (await fsp.readdir(framesDir)).filter((f) => f.endsWith(`.${ext}`)).sort();
-  for (const file of files) zipfile.addFile(path.join(framesDir, file), file, { compress: true });
+  for (const file of files) zipfile.addFile(path.join(framesDir, file), file, { compress: false });
   if (job.includeAudio && job.audioPath) zipfile.addFile(job.audioPath, `audio.${job.audioExt || 'wav'}`);
   zipfile.addBuffer(Buffer.from(JSON.stringify({
     format: job.format,

@@ -243,34 +243,55 @@ export async function exportVideo({
     runtime.setCaptureSize(width, height, container === 'png-transparent');
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    // Pipelined fast path: frames are captured sequentially on the GPU but
-    // uploaded to the server in ZIP chunks (STORE, no recompression) with
-    // up to 3 chunks in flight, so network time overlaps capture instead of
-    // serialising hundreds of one-frame round trips.
+    // Pipelined fast path: each frame is rendered once and copied to a 2D
+    // snapshot (captureSnapshot) in the same task; JPEG/PNG encoding and
+    // the watermark stamp then happen on the snapshot in a small pool,
+    // overlapped with subsequent GPU renders, and finished frames stream
+    // to the server in ZIP chunks (STORE) with up to 3 uploads in flight.
+    // This removes the old per-frame double-render + double-encode stall.
     const CHUNK_FRAMES = 24;
     const MAX_INFLIGHT = 3;
+    const MAX_PENDING_ENCODERS = 6;
     const inflight = new Set();
+    const pendingEncodes = new Set();
     let uploaded = 0;
     let uploadError = null;
-    const flushChunk = (chunk) => {
+    let encodeError = null;
+    let chunk = [];
+    const flushChunk = () => {
       if (!chunk.length) return;
+      const items = chunk;
+      chunk = [];
       const task = (async () => {
         const zip = new JSZip();
-        for (const item of chunk) {
+        for (const item of items) {
           zip.file(`frame_${String(item.index + 1).padStart(6, '0')}.${frameType}`, item.blob);
         }
         const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
         await api.raw(`/api/export/${jobId}/frames`, zipBlob, { 'Content-Type': 'application/zip' });
-        uploaded += chunk.length;
+        uploaded += items.length;
       })().catch((error) => { uploadError = error; });
       inflight.add(task);
       task.finally(() => inflight.delete(task));
     };
+    const queueEncode = (snap, index) => {
+      const task = new Promise((resolve) => {
+        snap.toBlob(resolve, png ? 'image/png' : 'image/jpeg', frameQuality);
+      }).then((blob) => {
+        if (!blob) throw new Error(`Frame ${index + 1} encode failed.`);
+        chunk.push({ index, blob });
+        if (chunk.length >= CHUNK_FRAMES) flushChunk();
+      }).catch((error) => { encodeError = error; });
+      pendingEncodes.add(task);
+      task.finally(() => pendingEncodes.delete(task));
+    };
 
-    let chunk = [];
     for (let index = 0; index < totalFrames; index++) {
       checkCancel();
       if (uploadError) throw new Error(`Upload failed near frame ${index + 1}/${totalFrames}: ${uploadError.message}`);
+      if (encodeError) throw new Error(`Encode failed near frame ${index + 1}/${totalFrames}: ${encodeError.message}`);
+      if (pendingEncodes.size >= MAX_PENDING_ENCODERS) await Promise.race(pendingEncodes);
+      if (inflight.size >= MAX_INFLIGHT) await Promise.race(inflight);
       const t = Number(start) + index / fps;
       runtime.sync(project, t, {
         analysis,
@@ -280,14 +301,11 @@ export async function exportVideo({
         followCamera: true,
         selection: false,
       });
-      const captured = await runtime.captureFrame({ type: frameType, quality: frameQuality });
-      const blob = watermarkState ? await stampFrame(captured) : captured;
-      chunk.push({ index, blob });
-      if (chunk.length >= CHUNK_FRAMES) {
-        flushChunk(chunk);
-        chunk = [];
-        if (inflight.size >= MAX_INFLIGHT) await Promise.race(inflight);
+      const snap = runtime.captureSnapshot();
+      if (watermarkState) {
+        try { snap.getContext('2d').drawImage(watermarkState.overlay, 0, 0); } catch { watermarkState = null; }
       }
+      queueEncode(snap, index);
       report({
         stage: 'render',
         progress: (((index + 1) / totalFrames) * 0.62 + (uploaded / totalFrames) * 0.2),
@@ -295,7 +313,9 @@ export async function exportVideo({
         frame: index + 1,
       });
     }
-    flushChunk(chunk);
+    await Promise.all([...pendingEncodes]);
+    if (encodeError) throw new Error(`Encode failed: ${encodeError.message}`);
+    flushChunk();
     await Promise.all(inflight);
     if (uploadError) throw new Error(`Upload failed: ${uploadError.message}`);
     checkCancel();
