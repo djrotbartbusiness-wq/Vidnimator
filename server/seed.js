@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 47;
+const SEED_VERSION = 48;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -2539,19 +2539,17 @@ const OFFICIAL = [];
   const frontKey = lightObj('Front Key Light', [3, 5, 16], '#fff4e0', 110, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
   const frontFill = lightObj('Front Fill', [0, 2.4, 5.5], '#ffe8c8', 50, 'point', { light: { castShadow: false, distance: 13 } });
 
-  // 15s camera choreography: fast whip-in -> slow drift -> fast crash ->
-  // slow push-in -> fast whip -> settle hero (loopable span = duration).
+  // 15s camera choreography (no bass pumping - smooth cinematic moves):
+  // Main 0-5s slow push-in drift, Cam 2 5-9s close lateral pan revealing
+  // the subject side-to-side, Cam 3 9-12.5s top-to-bottom reveal pan,
+  // Main 12.5-15s hero settle. Key times sit on the ~120 BPM beat grid.
   const cam = camera({ position: [-6.8, 3.0, 11.5], target: [0.4, 1.9, 0] });
-  T(cam, 'camera.position.x', [kf(0, -6.8, 'easeOut'), kf(1.5, 0.3, 'easeInOut'), kf(5.0, 4.4, 'easeInOut'), kf(6.0, -4.6, 'easeOut'), kf(10, -0.5, 'easeInOut'), kf(11.0, 3.0, 'easeOut'), kf(15, 0.5, 'easeInOut')]);
-  T(cam, 'camera.position.z', [kf(0, 11.5, 'easeOut'), kf(1.5, 7.8, 'easeInOut'), kf(5.0, 10.6, 'easeInOut'), kf(6.0, 7.0, 'easeOut'), kf(10, 8.8, 'easeInOut'), kf(11.0, 11, 'easeOut'), kf(15, 9.8, 'easeInOut')]);
-  T(cam, 'camera.position.y', [kf(0, 3.0, 'easeOut'), kf(1.5, 1.9, 'easeInOut'), kf(5.0, 1.4, 'easeInOut'), kf(6.0, 2.7, 'easeOut'), kf(10, 2.2, 'easeInOut'), kf(15, 2.1, 'easeInOut')]);
-  T(cam, 'camera.target.x', [kf(0, 1.8, 'easeOut'), kf(1.5, 0, 'easeInOut'), kf(5.0, -1.2, 'easeInOut'), kf(6.0, 1.0, 'easeOut'), kf(10, 0, 'easeInOut'), kf(15, 0, 'easeInOut')]);
-  T(cam, 'camera.target.y', [kf(0, 2.0, 'easeOut'), kf(5.0, 1.7, 'easeInOut'), kf(15, 1.9, 'easeInOut')]);
-  T(cam, 'camera.fov', [kf(0, 56, 'easeOut'), kf(1.5, 36, 'easeInOut'), kf(5.0, 48, 'easeInOut'), kf(6.0, 34, 'easeOut'), kf(10, 42, 'easeInOut'), kf(11.0, 52, 'easeOut'), kf(15, 44, 'easeInOut')]);
-  // Beat punch: camera pushes in and narrows FOV on every bass hit
-  // (sample tempo ~120 BPM, keys above snapped to the 0.5s beat grid).
-  M(cam, 'bass', 'camera.position.z', { mode: 'add', min: 0, max: -0.22, sensitivity: 1.6, threshold: 0.12, curve: 1.3 });
-  M(cam, 'bass', 'camera.fov', { mode: 'add', min: 0, max: -2.5, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
+  T(cam, 'camera.position.x', [kf(0, -6.8, 'easeOut'), kf(1.5, 0.2, 'easeInOut'), kf(5.0, 3.8, 'easeInOut'), kf(12.5, 0.8, 'easeInOut'), kf(15, 0.4, 'easeInOut')]);
+  T(cam, 'camera.position.z', [kf(0, 11.5, 'easeOut'), kf(1.5, 8.2, 'easeInOut'), kf(5.0, 9.8, 'easeInOut'), kf(12.5, 10.2, 'easeInOut'), kf(15, 9.8, 'easeInOut')]);
+  T(cam, 'camera.position.y', [kf(0, 3.0, 'easeOut'), kf(1.5, 2.0, 'easeInOut'), kf(5.0, 1.7, 'easeInOut'), kf(12.5, 2.3, 'easeInOut'), kf(15, 2.1, 'easeInOut')]);
+  T(cam, 'camera.target.x', [kf(0, 1.8, 'easeOut'), kf(1.5, 0, 'easeInOut'), kf(5.0, -0.8, 'easeInOut'), kf(12.5, 0, 'easeInOut'), kf(15, 0, 'easeInOut')]);
+  T(cam, 'camera.target.y', [kf(0, 2.0, 'easeOut'), kf(5.0, 1.9, 'easeInOut'), kf(15, 1.9, 'easeInOut')]);
+  T(cam, 'camera.fov', [kf(0, 56, 'easeOut'), kf(1.5, 40, 'easeInOut'), kf(5.0, 46, 'easeInOut'), kf(12.5, 44, 'easeInOut'), kf(15, 44, 'easeInOut')]);
 
   const data = project({
     name: 'DJ ROTBART Remix',
@@ -2561,29 +2559,33 @@ const OFFICIAL = [];
     camera: cam,
     cameras: {
       cam2: {
-        name: 'Cam 2 Close-Up', type: 'perspective', position: [0.8, 2.4, 5.4], target: [0, 2.1, 0], fov: 38, near: 0.1, far: 300,
+        name: 'Cam 2 Lateral Reveal', type: 'perspective', position: [-3.4, 2.2, 6.9], target: [-2.0, 2.3, 0], fov: 40, near: 0.1, far: 300,
         dof: { enabled: false, focus: 10, aperture: 0.02, maxblur: 0.01 },
         tracks: {
-          'camera.position.z': [kf(5, 5.6), kf(7.5, 4.6), kf(10, 5.2)],
-          'camera.position.x': [kf(5, 0.8), kf(7.5, 0.1), kf(10, -0.6)],
-          'camera.position.y': [kf(5, 2.4), kf(10, 2.0)],
+          'camera.position.x': [kf(5, -3.4, 'easeInOut'), kf(7, 0, 'easeInOut'), kf(9, 3.4, 'easeInOut')],
+          'camera.position.z': [kf(5, 6.9), kf(7, 6.2), kf(9, 6.9)],
+          'camera.position.y': [kf(5, 2.2), kf(9, 2.0)],
+          'camera.target.x': [kf(5, -2.0, 'easeInOut'), kf(7, 0, 'easeInOut'), kf(9, 2.0, 'easeInOut')],
+          'camera.target.y': [kf(5, 2.3), kf(9, 2.2)],
         },
         audioMap: [],
       },
       cam3: {
-        name: 'Cam 3 Wide Top', type: 'perspective', position: [0, 7.5, 12], target: [0, 2.0, 0], fov: 50, near: 0.1, far: 300,
+        name: 'Cam 3 Vertical Pan', type: 'perspective', position: [-0.8, 5.2, 8.2], target: [0, 3.1, 0], fov: 42, near: 0.1, far: 300,
         dof: { enabled: false, focus: 10, aperture: 0.02, maxblur: 0.01 },
         tracks: {
-          'camera.position.y': [kf(10, 7.5), kf(12.5, 5.8)],
-          'camera.position.z': [kf(10, 12), kf(12.5, 11)],
-          'camera.fov': [kf(10, 50), kf(12.5, 46)],
+          'camera.position.y': [kf(9, 5.2, 'easeInOut'), kf(12.5, 0.7, 'easeInOut')],
+          'camera.position.x': [kf(9, -0.8, 'easeInOut'), kf(12.5, 0.8, 'easeInOut')],
+          'camera.position.z': [kf(9, 8.2), kf(12.5, 7.4)],
+          'camera.target.y': [kf(9, 3.1, 'easeInOut'), kf(12.5, 1.6, 'easeInOut')],
+          'camera.target.x': [kf(9, -0.4, 'easeInOut'), kf(12.5, 0.4, 'easeInOut')],
         },
         audioMap: [],
       },
     },
     cameraSwitches: [
       { t: 5, camera: 'cam2' },
-      { t: 10, camera: 'cam3' },
+      { t: 9, camera: 'cam3' },
       { t: 12.5, camera: 'main' },
     ],
     audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
