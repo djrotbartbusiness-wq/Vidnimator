@@ -1050,7 +1050,7 @@ export class SceneRuntime {
     switch (kind) {
       case 'sphere': geometry = new THREE.SphereGeometry(0.62, seg, Math.max(8, seg / 2)); break;
       case 'cylinder': geometry = new THREE.CylinderGeometry(0.5, 0.5, 1.1, seg); break;
-      case 'cone': geometry = new THREE.ConeGeometry(0.6, 1.2, seg); break;
+      case 'cone': geometry = new THREE.ConeGeometry(0.6, 1.2, seg, 1, Boolean(obj.shape?.openEnded)); break;
       case 'torus': geometry = new THREE.TorusGeometry(0.55, 0.2, 24, seg); break;
       case 'torusKnot': geometry = new THREE.TorusKnotGeometry(0.48, 0.16, Math.max(64, seg * 2), 16); break;
       case 'plane': geometry = new THREE.PlaneGeometry(1, 1, 1, 1); break;

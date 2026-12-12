@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 48;
+const SEED_VERSION = 50;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1978,9 +1978,9 @@ const OFFICIAL = [];
     const g = O('group', name, { id: gid, parentId: 'emblem_rig', transform: { position: [x, y, z] } });
     const parts = [g];
     const coneR = R * 0.62;
-    const coneDepth = coneR * 0.24;
-    const coneBaseZ = 0.08;
-    const coneZ = coneBaseZ + coneDepth / 2;
+    const coneDepth = coneR * 0.5;
+    const coneBaseZ = 0.12;
+    const coneZ = coneBaseZ - coneDepth / 2;
     parts.push(shape(`${gid}_case`, `${name} Red Casing`, 'cylinder', gid,
       { position: [0, 0, -0.1], rotation: [PI / 2, 0, 0], scale: [R * 2.18, 0.22, R * 2.18] },
       { color: '#6e0a15', metalness: 0.5, roughness: 0.4, reflectivity: 1.0, emissive: '#200206', emissiveIntensity: 0.6 }));
@@ -1997,12 +1997,13 @@ const OFFICIAL = [];
       { material: { preset: 'chrome' }, fx: { glare: { enabled: true, intensity: 0.16, size: 1.5, color: '#fff2d8' } } });
     parts.push(rim);
     const cone = shape(`${gid}_cone`, `${name} Cone`, 'cone', gid,
-      { position: [0, 0, coneZ], rotation: [PI / 2, 0, 0], scale: [coneR / 0.6, coneDepth / 1.2, coneR / 0.6] },
-      { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.3, glow: 0.5 });
+      { position: [0, 0, coneZ], rotation: [-PI / 2, 0, 0], scale: [coneR / 0.6, coneDepth / 1.2, coneR / 0.6] },
+      { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.3, glow: 0.5, side: 'double' },
+      { shape: { kind: 'cone', openEnded: true } });
     parts.push(cone);
     const capR = coneR * 0.5;
     const cap = shape(`${gid}_cap`, `${name} Dust Cap`, 'cylinder', gid,
-      { position: [0, 0, coneBaseZ + coneDepth + 0.005], rotation: [PI / 2, 0, 0], scale: [capR * 2, 0.04, capR * 2] },
+      { position: [0, 0, coneBaseZ - coneDepth + 0.03], rotation: [PI / 2, 0, 0], scale: [capR * 2, 0.04, capR * 2] },
       { color: '#0b0d10', metalness: 0.3, roughness: 0.42, reflectivity: 0.7, emissive: '#000000', emissiveIntensity: 0 });
     parts.push(cap);
     if (withScrews) {
@@ -2067,11 +2068,12 @@ const OFFICIAL = [];
       { position: [0, 1.3, 0], rotation: [PI / 2, 0, 0], scale: [0.54 / 0.62, 0.54 / 0.62, 1] },
       { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 }));
     const tcone = shape(`${gid}_cone`, `${sname} Cone`, 'cone', gid,
-      { position: [0, 1.38, 0], rotation: [0, 0, 0], scale: [0.42 / 0.6, 0.16 / 1.2, 0.42 / 0.6] },
-      { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.3, glow: 0.5 });
+      { position: [0, 1.26, 0], rotation: [PI, 0, 0], scale: [0.42 / 0.6, 0.2 / 1.2, 0.42 / 0.6] },
+      { color: '#9c0d1d', metalness: 0.45, roughness: 0.2, reflectivity: 1.25, emissive: '#e11d48', emissiveIntensity: 0.3, glow: 0.5, side: 'double' },
+      { shape: { kind: 'cone', openEnded: true } });
     towers.push(tcone);
     const tcap = shape(`${gid}_cap`, `${sname} Dust Cap`, 'cylinder', gid,
-      { position: [0, 1.47, 0], scale: [0.36, 0.045, 0.36] },
+      { position: [0, 1.2, 0], scale: [0.36, 0.045, 0.36] },
       { color: '#c8d2dc', metalness: 0.9, roughness: 0.32, reflectivity: 1.1, emissive: '#000000', emissiveIntensity: 0 });
     towers.push(tcap);
     towers.push(shape(`${gid}_base`, `${sname} Base Cap`, 'cylinder', gid,
@@ -2353,9 +2355,9 @@ const OFFICIAL = [];
     const g = O('group', name, { id: gid, parentId: 'rotbart_rig', transform: { position: [x, y, z] } });
     const parts = [g];
     const coneR = R * 0.62;
-    const coneDepth = coneR * 0.3;
-    const coneBaseZ = 0.08;
-    const coneZ = coneBaseZ + coneDepth / 2;
+    const coneDepth = coneR * 0.5;
+    const coneBaseZ = 0.12;
+    const coneZ = coneBaseZ - coneDepth / 2;
     parts.push(shape(`${gid}_case`, `${name} Casing`, 'cylinder', gid,
       { position: [0, 0, -0.1], rotation: [PI / 2, 0, 0], scale: [R * 2.18, 0.22, R * 2.18] },
       { color: '#1a1d22', metalness: 0.7, roughness: 0.42, reflectivity: 1.0, emissive: '#020a14', emissiveIntensity: 0.5 }));
@@ -2372,13 +2374,14 @@ const OFFICIAL = [];
       { material: { preset: 'chrome' }, fx: { glare: { enabled: true, intensity: 0.15, size: 1.5, color: '#ffd7f2' } } });
     parts.push(rim);
     const cone = shape(`${gid}_cone`, `${name} Cone`, 'cone', gid,
-      { position: [0, 0, coneZ], rotation: [PI / 2, 0, 0], scale: [coneR / 0.6, coneDepth / 1.2, coneR / 0.6] },
-      { color: '#1a6fd4', metalness: 0.45, roughness: 0.22, reflectivity: 1.25, emissive: '#2ea6ff', emissiveIntensity: 0.32, glow: 0.5 });
+      { position: [0, 0, coneZ], rotation: [-PI / 2, 0, 0], scale: [coneR / 0.6, coneDepth / 1.2, coneR / 0.6] },
+      { color: '#1a6fd4', metalness: 0.35, roughness: 0.38, reflectivity: 0.7, emissive: '#2ea6ff', emissiveIntensity: 0.32, glow: 0.5, side: 'double' },
+      { shape: { kind: 'cone', openEnded: true } });
     parts.push(cone);
     const capR = coneR * 0.5;
     const cap = shape(`${gid}_cap`, `${name} Dust Cap`, 'cylinder', gid,
-      { position: [0, 0, coneBaseZ + coneDepth + 0.005], rotation: [PI / 2, 0, 0], scale: [capR * 2, 0.04, capR * 2] },
-      { color: '#050607', metalness: 0.1, roughness: 0.6, reflectivity: 0.25, emissive: '#000000', emissiveIntensity: 0 });
+      { position: [0, 0, coneBaseZ - coneDepth + 0.03], rotation: [PI / 2, 0, 0], scale: [capR * 2, 0.04, capR * 2] },
+      { color: '#050607', metalness: 0, roughness: 0.88, reflectivity: 0.05, emissive: '#000000', emissiveIntensity: 0 });
     parts.push(cap);
     if (withScrews) {
       for (let i = 0; i < 6; i++) {
@@ -2493,12 +2496,12 @@ const OFFICIAL = [];
   [-4.2, -1.4, 1.4, 4.2].forEach((bx, fi) => {
     const phase = fi * 1.7;
     const gid = `beam_${fi}`;
-    const g = O('group', `Beam Fixture ${fi + 1}`, { id: gid, parentId: 'rotbart_rig', transform: { position: [bx, -3.15, -1.35] } });
+    const g = O('group', `Beam Fixture ${fi + 1}`, { id: gid, parentId: 'rotbart_rig', transform: { position: [bx, -3.15, -2.6] } });
     beams.push(g);
     const steps = 30;
     const rotKeys = Array.from({ length: steps + 1 }, (_, i) => {
       const t = (15 * i) / steps;
-      return kf(t, Math.sin((t / 15) * Math.PI * 4 + phase) * 0.68);
+      return kf(t, Math.sin((t / 15) * Math.PI * 4 + phase) * 0.8);
     });
     T(g, 'transform.rotation.z', rotKeys);
     beams.push(shape(`${gid}_base`, `Beam Base ${fi + 1}`, 'cylinder', gid,
@@ -2507,10 +2510,9 @@ const OFFICIAL = [];
     const lens = shape(`${gid}_lens`, `Beam Lens ${fi + 1}`, 'sphere', gid,
       { position: [0, 0.08, 0], scale: [0.2, 0.2, 0.2] },
       { color: '#22262c', emissive: '#ffffff', emissiveIntensity: 2.2, glow: 1.1 });
-    M(lens, 'treble', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.2, sensitivity: 1.4, threshold: 0.08, curve: 1.4 });
     beams.push(lens);
     const beam = shape(`${gid}_beam`, `Light Beam ${fi + 1}`, 'cone', gid,
-      { position: [0, 3.6, 0], rotation: [PI, 0, 0], scale: [2.2, 6.4 / 1.2, 2.2] },
+      { position: [0, 4.6, 0], rotation: [PI, 0, 0], scale: [2.3, 9.2 / 1.2, 2.3] },
       { color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.7, opacity: 0.1, blendMode: 'additive', unlit: true, metalness: 0, roughness: 1 });
     beam.tracks['appearance.opacity'] = [kf(0, 0.13), kf(1.9, 0.2), kf(3.7, 0.11), kf(5.6, 0.2), kf(7.5, 0.13), kf(9.4, 0.2), kf(11.3, 0.11), kf(13.1, 0.2), kf(15, 0.15)];
     beams.push(beam);
