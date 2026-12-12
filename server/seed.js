@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 51;
+const SEED_VERSION = 52;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -2016,9 +2016,9 @@ const OFFICIAL = [];
     }
     // Bass pumping: cone pistons forward/back, cap disk travels with it,
     // surround and rim breathe - visible motion without a bloated silhouette.
-    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.14, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.14, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(surround, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(rim, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
@@ -2077,9 +2077,9 @@ const OFFICIAL = [];
     towers.push(tcap);
     towers.push(shape(`${gid}_base`, `${sname} Base Cap`, 'cylinder', gid,
       { position: [0, -1.2, 0], scale: [1.14, 0.14, 1.14] }, DARK_METAL));
-    M(tcone, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.06, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(tcone, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.1, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(tcone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(tcap, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.06, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(tcap, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.1, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
   });
 
   // -- DJ headphones: padded band, yokes, ear cups with cushions -------------
@@ -2244,7 +2244,7 @@ const OFFICIAL = [];
     environment: { preset: 'studio', intensity: 1.15 },
     camera: cam,
     audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
-    objects: [rig, chassis, trimT, trimB, ...plateParts, mainText, subText, ...speakers, ...cabinets, ...shards, ...towers, ...phones, ...ledStrips, stripRed, stripBlue, ...leds, podium, ...vizBars, ...spotRays, spotL, spotR, ledRedL, ledRedR, ledBlue, rimLight, keyLight, rimDir, frontKey, frontSpot, frontFill, sweepLight, bgDust, bgSparks],
+    objects: [rig, chassis, trimT, trimB, mainText, subText, ...speakers, ...cabinets, ...shards, ...towers, ...phones, ...ledStrips, stripRed, stripBlue, ...leds, podium, ...vizBars, ...spotRays, spotL, spotR, ledRedL, ledRedR, ledBlue, rimLight, keyLight, rimDir, frontKey, frontSpot, frontFill, sweepLight, bgDust, bgSparks],
     effects: effects({
       bloom: { enabled: true, strength: 0.22, radius: 0.32, threshold: 0.85 },
       motionBlur: { enabled: true, amount: 0.3 },
@@ -2389,9 +2389,9 @@ const OFFICIAL = [];
           { color: '#8b98a6', metalness: 1, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 }));
       }
     }
-    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.14, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.14, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(surround, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(rim, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
@@ -2493,7 +2493,7 @@ const OFFICIAL = [];
   [-4.2, -1.4, 1.4, 4.2].forEach((bx, fi) => {
     const phase = fi * 1.7;
     const gid = `beam_${fi}`;
-    const g = O('group', `Beam Fixture ${fi + 1}`, { id: gid, parentId: 'rotbart_rig', transform: { position: [bx, -3.15, -2.6] } });
+    const g = O('group', `Beam Fixture ${fi + 1}`, { id: gid, parentId: 'rotbart_rig', transform: { position: [bx, -3.15, -4.2] } });
     beams.push(g);
     const steps = 30;
     const rotKeys = Array.from({ length: steps + 1 }, (_, i) => {
@@ -2509,7 +2509,7 @@ const OFFICIAL = [];
       { color: '#22262c', emissive: '#ffffff', emissiveIntensity: 2.2, glow: 1.1 });
     beams.push(lens);
     const beam = shape(`${gid}_beam`, `Light Beam ${fi + 1}`, 'cone', gid,
-      { position: [0, 4.6, 0], rotation: [PI, 0, 0], scale: [2.3, 9.2 / 1.2, 2.3] },
+      { position: [0, 6.4, 0], rotation: [PI, 0, 0], scale: [1.15, 13 / 1.2, 1.15] },
       { color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.7, opacity: 0.1, blendMode: 'additive', unlit: true, metalness: 0, roughness: 1 });
     beam.tracks['appearance.opacity'] = [kf(0, 0.13), kf(1.9, 0.2), kf(3.7, 0.11), kf(5.6, 0.2), kf(7.5, 0.13), kf(9.4, 0.2), kf(11.3, 0.11), kf(13.1, 0.2), kf(15, 0.15)];
     beams.push(beam);
@@ -2588,7 +2588,7 @@ const OFFICIAL = [];
       { t: 12.5, camera: 'main' },
     ],
     audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
-    objects: [rig, glowDisc, chassis, trimT, trimB, ...plateParts, djText, mainText, remixText, ...speakers, ...stars, ...jacks, ...ledTubes, neonStrip, ...swoosh, ...beams, spotL, spotR, magL, magR, keyLight, frontKey, frontFill, bgDust, bgSparks],
+    objects: [rig, glowDisc, chassis, trimT, trimB, djText, mainText, remixText, ...speakers, ...stars, ...jacks, ...ledTubes, neonStrip, ...swoosh, ...beams, spotL, spotR, magL, magR, keyLight, frontKey, frontFill, bgDust, bgSparks],
     effects: effects({
       bloom: { enabled: true, strength: 0.3, radius: 0.45, threshold: 0.78 },
       motionBlur: { enabled: true, amount: 0.3 },
