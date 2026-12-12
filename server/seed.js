@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 53;
+const SEED_VERSION = 54;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -2016,9 +2016,9 @@ const OFFICIAL = [];
     }
     // Bass pumping: cone pistons forward/back, cap disk travels with it,
     // surround and rim breathe - visible motion without a bloated silhouette.
-    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.1, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.5, attack: 0.04, release: 0.28 });
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.09, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.55, attack: 0.05, release: 0.3 });
     M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.055, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.6, attack: 0.06, release: 0.35 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.09, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.55, attack: 0.05, release: 0.3 });
     M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(surround, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(rim, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
@@ -2077,9 +2077,9 @@ const OFFICIAL = [];
     towers.push(tcap);
     towers.push(shape(`${gid}_base`, `${sname} Base Cap`, 'cylinder', gid,
       { position: [0, -1.2, 0], scale: [1.14, 0.14, 1.14] }, DARK_METAL));
-    M(tcone, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.08, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.5, attack: 0.04, release: 0.28 });
+    M(tcone, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.08, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.55, attack: 0.05, release: 0.3 });
     M(tcone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(tcap, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.055, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.6, attack: 0.06, release: 0.35 });
+    M(tcap, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.08, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.55, attack: 0.05, release: 0.3 });
   });
 
   // -- DJ headphones: padded band, yokes, ear cups with cushions -------------
@@ -2389,9 +2389,9 @@ const OFFICIAL = [];
           { color: '#8b98a6', metalness: 1, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 }));
       }
     }
-    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.1, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.5, attack: 0.04, release: 0.28 });
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.09, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.55, attack: 0.05, release: 0.3 });
     M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.055, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.6, attack: 0.06, release: 0.35 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.09, sensitivity: 1.9, threshold: 0.08, curve: 1.5, smoothing: 0.55, attack: 0.05, release: 0.3 });
     M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(surround, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(rim, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
