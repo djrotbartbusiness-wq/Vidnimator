@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 45;
+const SEED_VERSION = 46;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -2263,7 +2263,7 @@ const OFFICIAL = [];
 }
 
 // 34. DJ ROTBART REMIX - scratch-built purple/magenta DJ banner template ----
-// Fully procedural (no model files): magenta pumping speakers, gold/silver
+// Fully procedural (no model files): blue pumping speakers, gold/silver
 // jack plugs, LED tube clusters, blue star row, and three independent
 // replaceable titles - DJ (chrome), ROTBART (blue chrome), Remix (gold
 // brush script) - each linked to its plate via text.fitPlate so the plate
@@ -2348,7 +2348,7 @@ const OFFICIAL = [];
     fx: { glare: { enabled: true, intensity: 0.35, size: 2.8, color: '#ffd9a0', offset: [0.3, 0] } },
   });
 
-  // -- Magenta pumping speakers (flat cone + flat center disk) ----------------
+  // -- Blue pumping speakers (flat cone + flat center disk) ----------------
   const speakerAt = (gid, name, x, y, z, R, withScrews = true) => {
     const g = O('group', name, { id: gid, parentId: 'rotbart_rig', transform: { position: [x, y, z] } });
     const parts = [g];
@@ -2358,14 +2358,14 @@ const OFFICIAL = [];
     const coneZ = coneBaseZ + coneDepth / 2;
     parts.push(shape(`${gid}_case`, `${name} Casing`, 'cylinder', gid,
       { position: [0, 0, -0.1], rotation: [PI / 2, 0, 0], scale: [R * 2.18, 0.22, R * 2.18] },
-      { color: '#1a1d22', metalness: 0.7, roughness: 0.42, reflectivity: 1.0, emissive: '#10020a', emissiveIntensity: 0.5 }));
+      { color: '#1a1d22', metalness: 0.7, roughness: 0.42, reflectivity: 1.0, emissive: '#020a14', emissiveIntensity: 0.5 }));
     const surround = shape(`${gid}_sur`, `${name} Surround Ring`, 'ring', gid,
       { position: [0, 0, 0.06], scale: [(R * 0.9) / 0.62, (R * 0.9) / 0.62, 1] },
       { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 });
     parts.push(surround);
     parts.push(shape(`${gid}_glow`, `${name} LED Ring`, 'ring', gid,
       { position: [0, 0, 0.09], scale: [(R * 1.04) / 0.62, (R * 1.04) / 0.62, 1] },
-      { color: '#1a0212', metalness: 0.2, roughness: 0.4, emissive: '#ff2ea6', emissiveIntensity: 0.9, glow: 0.7, blendMode: 'additive', opacity: 0.8 }));
+      { color: '#020a1a', metalness: 0.2, roughness: 0.4, emissive: '#2ea6ff', emissiveIntensity: 0.9, glow: 0.7, blendMode: 'additive', opacity: 0.8 }));
     const rimS = R / 0.78;
     const rim = shape(`${gid}_rim`, `${name} Chrome Rim`, 'torus', gid,
       { position: [0, 0, 0.12], scale: [rimS, rimS, rimS * 0.65] }, CHROME,
@@ -2373,7 +2373,7 @@ const OFFICIAL = [];
     parts.push(rim);
     const cone = shape(`${gid}_cone`, `${name} Cone`, 'cone', gid,
       { position: [0, 0, coneZ], rotation: [PI / 2, 0, 0], scale: [coneR / 0.6, coneDepth / 1.2, coneR / 0.6] },
-      { color: '#c2187a', metalness: 0.45, roughness: 0.22, reflectivity: 1.25, emissive: '#ff2ea6', emissiveIntensity: 0.32, glow: 0.5 });
+      { color: '#1a6fd4', metalness: 0.45, roughness: 0.22, reflectivity: 1.25, emissive: '#2ea6ff', emissiveIntensity: 0.32, glow: 0.5 });
     parts.push(cone);
     const capR = coneR * 0.5;
     const cap = shape(`${gid}_cap`, `${name} Dust Cap`, 'cylinder', gid,
@@ -2491,12 +2491,12 @@ const OFFICIAL = [];
   // -- Background particles + lights --------------------------------------------
   const bgDust = O('particles', 'Background Dust', {
     id: 'rot_bg_dust',
-    particles: { preset: 'dust', count: 800, size: 0.05, speed: 0.22, spread: 9, color: '#c99aff', color2: '#ff2ea6', lifetime: 6, gravity: -0.01, opacity: 0.7, area: [15, 6.5, 3] },
+    particles: { preset: 'dust', count: 800, size: 0.05, speed: 0.22, spread: 9, color: '#c99aff', color2: '#2ea6ff', lifetime: 6, gravity: -0.01, opacity: 0.7, area: [15, 6.5, 3] },
     transform: { position: [0, 2.4, -3.2] },
   });
   const bgSparks = O('particles', 'Background Sparks', {
     id: 'rot_bg_sparks',
-    particles: { preset: 'energy', count: 450, size: 0.055, speed: 0.5, spread: 6, color: '#ffd88a', color2: '#ff2ea6', lifetime: 3.6, gravity: -0.04, opacity: 0.7, area: [13, 5.5, 3] },
+    particles: { preset: 'energy', count: 450, size: 0.055, speed: 0.5, spread: 6, color: '#ffd88a', color2: '#2ea6ff', lifetime: 3.6, gravity: -0.04, opacity: 0.7, area: [13, 5.5, 3] },
     transform: { position: [0, 2, -4.4] },
   });
   const spotL = lightObj('Spot Left', [-5.6, 6.4, -2.6], '#7dd3fc', 260, 'spot', {
@@ -2505,8 +2505,8 @@ const OFFICIAL = [];
   const spotR = lightObj('Spot Right', [5.6, 6.4, -2.6], '#fda4af', 260, 'spot', {
     light: { angle: 0.45, penumbra: 0.7, castShadow: false, distance: 30, target: [0, 2.0, 0] },
   });
-  const magL = lightObj('Magenta Glow Left', [-4.4, 1.4, 2.4], '#ff2ea6', 80, 'point', { light: { castShadow: false, distance: 13 } });
-  const magR = lightObj('Magenta Glow Right', [4.4, 1.4, 2.4], '#ff2ea6', 80, 'point', { light: { castShadow: false, distance: 13 } });
+  const magL = lightObj('Blue Glow Left', [-4.4, 1.4, 2.4], '#2ea6ff', 80, 'point', { light: { castShadow: false, distance: 13 } });
+  const magR = lightObj('Blue Glow Right', [4.4, 1.4, 2.4], '#2ea6ff', 80, 'point', { light: { castShadow: false, distance: 13 } });
   const keyLight = lightObj('Key Light', [-6, 7, 6], '#fff1dd', 480, 'directional', { light: { target: [0, 1.8, 0] } });
   const frontKey = lightObj('Front Key Light', [3, 5, 16], '#fff4e0', 110, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
   const frontFill = lightObj('Front Fill', [0, 2.4, 5.5], '#ffe8c8', 50, 'point', { light: { castShadow: false, distance: 13 } });
@@ -2536,12 +2536,12 @@ const OFFICIAL = [];
       vignette: { enabled: true, amount: 0.65 },
       grade: { enabled: true, contrast: 1.1, saturation: 1.12, temperature: 0.01 },
     }),
-    meta: { category: 'DJ Intros', tags: ['dj', 'rotbart', 'remix', 'magenta', 'blue-chrome', 'stars'] },
+    meta: { category: 'DJ Intros', tags: ['dj', 'rotbart', 'remix', 'blue', 'blue-chrome', 'stars'] },
   });
   OFFICIAL.push({
     id: 'demo-dj-rotbart-remix', title: 'DJ ROTBART Remix', kind: 'demo', category: 'DJ Intros',
-    tags: 'dj,rotbart,remix,magenta,blue-chrome,stars',
-    description: 'Scratch-built purple DJ banner: magenta pumping speakers, gold and silver jack plugs, blue LED tubes, a five-star row, and three independent replaceable titles - DJ (chrome), ROTBART (blue chrome) and Remix (gold brush script) - each on a plate that follows the text. 15-second fast/slow camera choreography under cinematic purple lighting. Ships with the Vidnimator audio sample.',
+    tags: 'dj,rotbart,remix,blue,blue-chrome,stars',
+    description: 'Scratch-built purple DJ banner: blue pumping speakers, gold and silver jack plugs, blue LED tubes, a five-star row, and three independent replaceable titles - DJ (chrome), ROTBART (blue chrome) and Remix (gold brush script) - each on a plate that follows the text. 15-second fast/slow camera choreography under cinematic purple lighting. Ships with the Vidnimator audio sample.',
     thumbnail: '/thumbs/demo-dj-rotbart-remix.jpg', views: 19800, likes: 423, featured: 1, weight: 113, data,
   });
 }
