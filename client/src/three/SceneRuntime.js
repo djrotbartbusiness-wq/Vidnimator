@@ -1056,6 +1056,24 @@ export class SceneRuntime {
       case 'plane': geometry = new THREE.PlaneGeometry(1, 1, 1, 1); break;
       case 'ring': geometry = new THREE.RingGeometry(0.32, 0.62, seg); break;
       case 'capsule': geometry = new THREE.CapsuleGeometry(0.35, 0.55, 8, 18); break;
+      case 'star': {
+        // Five-point star, extruded with a small bevel (unit ~1 across).
+        const star = new THREE.Shape();
+        const spikes = 5;
+        const outer = 0.55; const inner = 0.24;
+        for (let i = 0; i < spikes * 2; i++) {
+          const r = i % 2 === 0 ? outer : inner;
+          const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
+          const px = Math.cos(a) * r; const py = Math.sin(a) * r;
+          if (i === 0) star.moveTo(px, py); else star.lineTo(px, py);
+        }
+        star.closePath();
+        geometry = new THREE.ExtrudeGeometry(star, {
+          depth: 0.3, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.045, bevelSegments: 1, curveSegments: 4,
+        });
+        geometry.center();
+        break;
+      }
       case 'tetra': geometry = new THREE.TetrahedronGeometry(0.7, 0); break;
       case 'octa': geometry = new THREE.OctahedronGeometry(0.68, 0); break;
       case 'icosa': geometry = new THREE.IcosahedronGeometry(0.68, 1); break;

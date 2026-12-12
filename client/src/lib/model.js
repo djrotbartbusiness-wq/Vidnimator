@@ -309,6 +309,7 @@ export const SHAPES = [
   { kind: 'plane', label: 'Plane' },
   { kind: 'ring', label: 'Ring' },
   { kind: 'capsule', label: 'Capsule' },
+  { kind: 'star', label: 'Star' },
   { kind: 'tetra', label: 'Tetra' },
   { kind: 'octa', label: 'Octahedron' },
   { kind: 'icosa', label: 'Icosahedron' },
@@ -455,6 +456,7 @@ export const TEMPLATES = [
   { id: 'dj-warehouse-nights', name: 'Warehouse Nights — DJ Intro', category: 'DJ Intros', kind: 'demo', thumb: '/thumbs/dj-warehouse-nights.jpg' },
   { id: 'dj-neon-frequency', name: 'Neon Frequency - DJ Title', category: 'DJ Intros', kind: 'sample', thumb: '/thumbs/dj-neon-frequency.jpg' },
   { id: 'demo-dj-emblem-3d', name: 'Metal Rig 3D Emblem - DJ', category: 'DJ Intros', kind: 'demo', thumb: '/thumbs/demo-dj-emblem-3d.jpg' },
+  { id: 'demo-dj-rotbart-remix', name: 'DJ ROTBART Remix', category: 'DJ Intros', kind: 'demo', thumb: '/thumbs/demo-dj-rotbart-remix.jpg' },
 ];
 
 export const ASSET_TABS = [

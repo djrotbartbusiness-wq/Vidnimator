@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 42;
+const SEED_VERSION = 45;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -2259,6 +2259,290 @@ const OFFICIAL = [];
     tags: 'dj,metal-rig,speakers,headphones,chrome,carbon,editable-text',
     description: 'Scratch-built premium DJ audio rig - no model file: carbon-fiber chassis, polished chrome speaker rings with bolts, glowing red cones, angled tower speakers, studio headphones, blue LED bars and brushed-steel plates. The polished gold main title and champagne cursive subtext, on dark shard plates with spiked corners, are separate editable 3D text objects - rename them freely without touching the hardware. Ships with demo audio - swap in your track.',
     thumbnail: '/thumbs/demo-dj-emblem-3d.jpg', views: 22480, likes: 486, featured: 1, weight: 112, data,
+  });
+}
+
+// 34. DJ ROTBART REMIX - scratch-built purple/magenta DJ banner template ----
+// Fully procedural (no model files): magenta pumping speakers, gold/silver
+// jack plugs, LED tube clusters, blue star row, and three independent
+// replaceable titles - DJ (chrome), ROTBART (blue chrome), Remix (gold
+// brush script) - each linked to its plate via text.fitPlate so the plate
+// follows whatever the user types. 15 second timeline.
+{
+  const rig = O('group', 'Rotbart Rig', {
+    id: 'rotbart_rig',
+    transform: { position: [0, 2.1, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+  });
+  T(rig, 'transform.rotation.y', [kf(0, -0.1, 'easeInOut'), kf(7.5, 0.12), kf(15, -0.06)]);
+  T(rig, 'transform.position.y', [kf(0, 2.05), kf(3.5, 2.18), kf(7.5, 2.04), kf(11, 2.16), kf(15, 2.08)]);
+
+  const CHROME = { color: '#d9e4ee', metalness: 1, roughness: 0.16, reflectivity: 1.35, emissive: '#0a1218', emissiveIntensity: 0.3, glow: 0.2, shader: 'cinematic' };
+  const DARK_METAL = { color: '#15181d', metalness: 0.85, roughness: 0.38, reflectivity: 1.1, emissive: '#000000', emissiveIntensity: 0 };
+  const shape = (id, name, kind, parentId, transform, appearance, extra = {}) =>
+    O('shape', name, { id, parentId, shape: { kind }, transform, appearance, ...extra });
+  const carbonTex = (rx, ry) => ({ preset: 'tex-carbon', texture: { src: '/media/tex/carbon.png', repeat: [rx, ry] } });
+
+  // Purple glow backdrop disc (soft radial wash behind the banner)
+  const glowDisc = shape('rot_glow', 'Purple Glow', 'sphere', 'rotbart_rig',
+    { position: [0, 0.1, -2.3], scale: [8.5, 4.6, 0.4] },
+    { color: '#2a0750', emissive: '#4c1491', emissiveIntensity: 1.15, opacity: 0.45, blendMode: 'additive', metalness: 0, roughness: 0.9 });
+
+  // Carbon chassis + chrome trims
+  const chassis = shape('rot_chassis', 'Carbon Chassis', 'cube', 'rotbart_rig',
+    { position: [0, -0.05, -0.55], scale: [11.6, 4.9, 0.45] },
+    { color: '#59616a', metalness: 0.3, roughness: 0.62, reflectivity: 0.5, emissive: '#000000', emissiveIntensity: 0 },
+    { material: carbonTex(8, 4) });
+  const trimT = shape('rot_trim_t', 'Chassis Chrome Trim Top', 'cube', 'rotbart_rig',
+    { position: [0, 2.38, -0.4], scale: [11.6, 0.09, 0.5] }, CHROME, { material: { preset: 'chrome' } });
+  const trimB = shape('rot_trim_b', 'Chassis Chrome Trim Bottom', 'cube', 'rotbart_rig',
+    { position: [0, -2.48, -0.4], scale: [11.6, 0.09, 0.5] }, CHROME, { material: { preset: 'chrome' } });
+
+  // Title plates (linked via text.fitPlate: body/trim/screw naming matters)
+  const plate = (id, name, y, w, h, tint) => {
+    const parts = [];
+    parts.push(shape(`${id}_body`, `${name} Plate`, 'cube', 'rotbart_rig',
+      { position: [0, y, 0.12], scale: [w, h, 0.3] },
+      { color: tint, metalness: 0.88, roughness: 0.44, reflectivity: 1.15, emissive: '#000000', emissiveIntensity: 0, shader: 'brushed' },
+      { material: { preset: 'tex-metal', texture: { src: '/media/tex/metal.png', repeat: [3, 1] } } }));
+    parts.push(shape(`${id}_trim_t`, `${name} Trim Top`, 'cube', 'rotbart_rig',
+      { position: [0, y + h / 2, 0.14], scale: [w, 0.07, 0.34] }, CHROME, { material: { preset: 'chrome' } }));
+    parts.push(shape(`${id}_trim_b`, `${name} Trim Bottom`, 'cube', 'rotbart_rig',
+      { position: [0, y - h / 2, 0.14], scale: [w, 0.07, 0.34] }, CHROME, { material: { preset: 'chrome' } }));
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy], i) => {
+      parts.push(shape(`${id}_screw_${i}`, `${name} Screw ${i + 1}`, 'cylinder', 'rotbart_rig',
+        { position: [sx * (w / 2 - 0.2), y + sy * (h / 2 - 0.2), 0.3], rotation: [PI / 2, 0, 0], scale: [0.11, 0.07, 0.11] },
+        { color: '#8b98a6', metalness: 1, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 }));
+    });
+    return parts;
+  };
+  const plateParts = [
+    ...plate('plate_dj', 'DJ Title', 2.05, 2.8, 1.1, '#2c333b'),
+    ...plate('plate_main', 'Main Title', 0.35, 8.6, 1.9, '#16222e'),
+    ...plate('plate_remix', 'Remix Script', -2.25, 5.2, 1.35, '#23262c'),
+  ];
+
+  // -- The three replaceable titles -------------------------------------------
+  const djText = txt3d('DJ Title Text', 'DJ', {
+    id: 'txt_rot_dj', parentId: 'rotbart_rig',
+    text: { content: 'DJ', font: 'helvetiker-bold', size: 0.95, extrude: 0.22, bevel: 0.035, bevelSize: 0.02, bevelSegments: 3, outline: 0.045, outlineColor: '#0a0a0c', fitWidth: 2.3, fitPlate: 'plate_dj' },
+    transform: { position: [0, 2.05, 0.42] },
+    appearance: { color: '#dfe7ee', metalness: 1, roughness: 0.14, reflectivity: 1.45, emissive: '#10151c', emissiveIntensity: 0.3, glow: 0.25, clearcoat: 0.5, clearcoatRoughness: 0.2 },
+    material: { preset: 'chrome' },
+    fx: { glare: { enabled: true, intensity: 0.35, size: 2.2, color: '#ffffff', offset: [0.2, 0.1] } },
+  });
+  const mainText = txt3d('Main Title Text', 'ROTBART', {
+    id: 'txt_rot_main', parentId: 'rotbart_rig',
+    text: { content: 'ROTBART', font: 'helvetiker-bold', size: 1.18, extrude: 0.3, bevel: 0.045, bevelSize: 0.026, bevelSegments: 3, outline: 0.05, outlineColor: '#05070c', fitWidth: 8.0, fitPlate: 'plate_main' },
+    transform: { position: [0, 0.35, 0.62] },
+    appearance: { color: '#2f9df0', metalness: 0.92, roughness: 0.18, reflectivity: 1.45, emissive: '#04263f', emissiveIntensity: 0.35, glow: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.18 },
+    material: { preset: 'chrome' },
+    fx: { glare: { enabled: true, intensity: 0.4, size: 5, color: '#bfe6ff', offset: [0.8, 0.2] } },
+  });
+  T(mainText, 'appearance.glow', [kf(0, 0.25), kf(3.5, 0.55), kf(7.5, 0.3), kf(11, 0.55), kf(15, 0.35)]);
+  const remixText = txt3d('Remix Script Text', 'Remix', {
+    id: 'txt_rot_remix', parentId: 'rotbart_rig',
+    text: { content: 'Remix', font: 'freestyle-script', size: 1.45, extrude: 0.22, bevel: 0.035, bevelSize: 0.018, bevelSegments: 2, outline: 0.05, outlineColor: '#20060a', fitWidth: 4.6, fitPlate: 'plate_remix' },
+    transform: { position: [0, -2.2, 0.46], rotation: [0, 0, -0.05] },
+    appearance: { color: '#f5b82e', metalness: 1, roughness: 0.2, reflectivity: 1.4, emissive: '#3a1c00', emissiveIntensity: 0.3, glow: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 },
+    material: { preset: 'gold' },
+    fx: { glare: { enabled: true, intensity: 0.35, size: 2.8, color: '#ffd9a0', offset: [0.3, 0] } },
+  });
+
+  // -- Magenta pumping speakers (flat cone + flat center disk) ----------------
+  const speakerAt = (gid, name, x, y, z, R, withScrews = true) => {
+    const g = O('group', name, { id: gid, parentId: 'rotbart_rig', transform: { position: [x, y, z] } });
+    const parts = [g];
+    const coneR = R * 0.62;
+    const coneDepth = coneR * 0.3;
+    const coneBaseZ = 0.08;
+    const coneZ = coneBaseZ + coneDepth / 2;
+    parts.push(shape(`${gid}_case`, `${name} Casing`, 'cylinder', gid,
+      { position: [0, 0, -0.1], rotation: [PI / 2, 0, 0], scale: [R * 2.18, 0.22, R * 2.18] },
+      { color: '#1a1d22', metalness: 0.7, roughness: 0.42, reflectivity: 1.0, emissive: '#10020a', emissiveIntensity: 0.5 }));
+    const surround = shape(`${gid}_sur`, `${name} Surround Ring`, 'ring', gid,
+      { position: [0, 0, 0.06], scale: [(R * 0.9) / 0.62, (R * 0.9) / 0.62, 1] },
+      { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 });
+    parts.push(surround);
+    parts.push(shape(`${gid}_glow`, `${name} LED Ring`, 'ring', gid,
+      { position: [0, 0, 0.09], scale: [(R * 1.04) / 0.62, (R * 1.04) / 0.62, 1] },
+      { color: '#1a0212', metalness: 0.2, roughness: 0.4, emissive: '#ff2ea6', emissiveIntensity: 0.9, glow: 0.7, blendMode: 'additive', opacity: 0.8 }));
+    const rimS = R / 0.78;
+    const rim = shape(`${gid}_rim`, `${name} Chrome Rim`, 'torus', gid,
+      { position: [0, 0, 0.12], scale: [rimS, rimS, rimS * 0.65] }, CHROME,
+      { material: { preset: 'chrome' }, fx: { glare: { enabled: true, intensity: 0.15, size: 1.5, color: '#ffd7f2' } } });
+    parts.push(rim);
+    const cone = shape(`${gid}_cone`, `${name} Cone`, 'cone', gid,
+      { position: [0, 0, coneZ], rotation: [PI / 2, 0, 0], scale: [coneR / 0.6, coneDepth / 1.2, coneR / 0.6] },
+      { color: '#c2187a', metalness: 0.45, roughness: 0.22, reflectivity: 1.25, emissive: '#ff2ea6', emissiveIntensity: 0.32, glow: 0.5 });
+    parts.push(cone);
+    const capR = coneR * 0.5;
+    const cap = shape(`${gid}_cap`, `${name} Dust Cap`, 'cylinder', gid,
+      { position: [0, 0, coneBaseZ + coneDepth + 0.005], rotation: [PI / 2, 0, 0], scale: [capR * 2, 0.04, capR * 2] },
+      { color: '#050607', metalness: 0.1, roughness: 0.6, reflectivity: 0.25, emissive: '#000000', emissiveIntensity: 0 });
+    parts.push(cap);
+    if (withScrews) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i * PI) / 3 + 0.3;
+        parts.push(shape(`${gid}_bolt_${i}`, `${name} Bolt ${i + 1}`, 'cylinder', gid,
+          { position: [Math.cos(a) * R * 0.92, Math.sin(a) * R * 0.92, 0.17], rotation: [PI / 2, 0, 0], scale: [R * 0.16, 0.09, R * 0.16] },
+          { color: '#8b98a6', metalness: 1, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 }));
+      }
+    }
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.5, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.075, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
+    M(surround, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
+    M(rim, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
+    M(rim, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
+    return parts;
+  };
+  const speakers = [
+    ...speakerAt('rot_spk_ml', 'Left Main Speaker', -5.05, 0.55, 0.18, 1.12),
+    ...speakerAt('rot_spk_mr', 'Right Main Speaker', 5.05, 0.55, 0.18, 1.12),
+    ...speakerAt('rot_spk_ll', 'Left Lower Speaker', -4.55, -1.95, 0.18, 0.72),
+    ...speakerAt('rot_spk_lr', 'Right Lower Speaker', 4.55, -1.95, 0.18, 0.72),
+    ...speakerAt('rot_spk_ul', 'Left Upper Speaker', -3.55, 2.1, 0.05, 0.62),
+    ...speakerAt('rot_spk_ur', 'Right Upper Speaker', 3.55, 2.1, 0.05, 0.62),
+    ...speakerAt('rot_spk_tc', 'Top Centre Speaker', 0, 2.8, 0.02, 0.56, false),
+    ...speakerAt('rot_spk_tl', 'Top Left Speaker', -1.4, 2.6, 0.02, 0.4, false),
+    ...speakerAt('rot_spk_tr', 'Top Right Speaker', 1.4, 2.6, 0.02, 0.4, false),
+  ];
+
+  // -- Blue star row under the main title --------------------------------------
+  const stars = [];
+  [[-2.7, 0.85], [-1.35, 1.0], [0, 1.25], [1.35, 1.0], [2.7, 0.85]].forEach(([x, s], i) => {
+    const star = shape(`rot_star_${i}`, `Star ${i + 1}`, 'star', 'rotbart_rig',
+      { position: [x, -1.2, 0.3], scale: [s, s, s] },
+      { color: '#2f9df0', metalness: 0.85, roughness: 0.28, reflectivity: 1.3, emissive: '#06335e', emissiveIntensity: 0.45, glow: 0.4 });
+    M(star, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: s * 0.07, sensitivity: 1.5, threshold: 0.12, curve: 1.3 });
+    M(star, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: s * 0.07, sensitivity: 1.5, threshold: 0.12, curve: 1.3 });
+    M(star, 'treble', 'appearance.glow', { mode: 'add', min: 0.1, max: 0.9, sensitivity: 1.3, threshold: 0.1, curve: 1.3 });
+    stars.push(star);
+  });
+
+  // -- Jack plugs: gold pair up top, silver pair at the bottom ----------------
+  const jacks = [];
+  const jackAt = (gid, name, x, y, z, rz, gold) => {
+    const g = O('group', name, { id: gid, parentId: 'rotbart_rig', transform: { position: [x, y, z], rotation: [0, 0, rz] } });
+    const parts = [g];
+    const tipMat = gold
+      ? { color: '#e8b64c', metalness: 1, roughness: 0.2, reflectivity: 1.4, emissive: '#3a2400', emissiveIntensity: 0.25 }
+      : { color: '#cfd9e4', metalness: 1, roughness: 0.22, reflectivity: 1.4, emissive: '#0a1218', emissiveIntensity: 0.25 };
+    parts.push(shape(`${gid}_tip`, `${name} Tip`, 'cone', gid,
+      { position: [0, 0.95, 0], scale: [0.16, 0.17, 0.16] }, tipMat));
+    parts.push(shape(`${gid}_shaft`, `${name} Shaft`, 'cylinder', gid,
+      { position: [0, 0.66, 0], scale: [0.17, 0.5, 0.17] }, tipMat));
+    parts.push(shape(`${gid}_ring`, `${name} Ring`, 'torus', gid,
+      { position: [0, 0.48, 0], rotation: [PI / 2, 0, 0], scale: [0.14, 0.14, 0.1] }, DARK_METAL));
+    parts.push(shape(`${gid}_collar`, `${name} Collar`, 'cylinder', gid,
+      { position: [0, 0.22, 0], scale: [0.34, 0.38, 0.34] },
+      { color: '#9aa7b4', metalness: 1, roughness: 0.38, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 }));
+    parts.push(shape(`${gid}_barrel`, `${name} Barrel`, 'cylinder', gid,
+      { position: [0, -0.45, 0], scale: [0.3, 0.95, 0.3] },
+      { color: '#ffffff', metalness: 0.45, roughness: 0.5, reflectivity: 0.7, emissive: '#000000', emissiveIntensity: 0 },
+      { material: carbonTex(2, 2) }));
+    parts.push(shape(`${gid}_cable`, `${name} Cable`, 'cylinder', gid,
+      { position: [0, -1.35, 0], scale: [0.15, 1.1, 0.15] },
+      { color: '#0c0e11', metalness: 0.2, roughness: 0.7, reflectivity: 0.4, emissive: '#000000', emissiveIntensity: 0 }));
+    return parts;
+  };
+  jacks.push(...jackAt('jack_gold_l', 'Left Gold Jack', -3.15, 2.55, 0.22, 0.55, true));
+  jacks.push(...jackAt('jack_gold_r', 'Right Gold Jack', 3.15, 2.55, 0.22, -0.55, true));
+  jacks.push(...jackAt('jack_silver_l', 'Left Silver Jack', -4.35, -2.95, 0.3, 2.35, false));
+  jacks.push(...jackAt('jack_silver_r', 'Right Silver Jack', 4.35, -2.95, 0.3, -2.35, false));
+
+  // -- Blue LED tube clusters (upper corners) -----------------------------------
+  const ledTubes = [];
+  [-1, 1].forEach((side) => {
+    for (let i = -1; i <= 1; i++) {
+      const gid = `ledtube_${side < 0 ? 'l' : 'r'}_${i + 1}`;
+      ledTubes.push(shape(gid, `LED Tube ${side < 0 ? 'L' : 'R'}${i + 2}`, 'cylinder', 'rotbart_rig',
+        { position: [side * 5.15 + i * 0.34, 2.25 + Math.abs(i) * -0.16, 0.18], rotation: [0, 0, side * (0.55 + i * 0.42)], scale: [0.2, 0.85, 0.2] },
+        { color: '#0a0e13', metalness: 0.4, roughness: 0.5, reflectivity: 0.6, emissive: '#000000', emissiveIntensity: 0 }));
+      const tipY = 2.25 + Math.abs(i) * -0.16 + Math.cos(side * (0.55 + i * 0.42)) * 0.48;
+      const tipX = side * 5.15 + i * 0.34 - Math.sin(side * (0.55 + i * 0.42)) * 0.48 * side;
+      const tip = shape(`${gid}_tip`, `LED Tube Tip ${side < 0 ? 'L' : 'R'}${i + 2}`, 'sphere', 'rotbart_rig',
+        { position: [tipX, tipY, 0.2], scale: [0.17, 0.17, 0.17] },
+        { color: '#04121e', metalness: 0.2, roughness: 0.3, emissive: '#37c8ff', emissiveIntensity: 1.6, glow: 0.9 });
+      M(tip, 'treble', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.1, sensitivity: 1.4, threshold: 0.08, curve: 1.4 });
+      ledTubes.push(tip);
+    }
+  });
+
+  // Cyan neon strips along the main plate + Remix underline swoosh
+  const neonStrip = shape('rot_neon_strip', 'Cyan Neon Strip', 'cube', 'rotbart_rig',
+    { position: [0, -0.78, 0.3], scale: [8.2, 0.06, 0.06] },
+    { color: '#04121e', metalness: 0.2, roughness: 0.4, emissive: '#1fb6ff', emissiveIntensity: 1.5, glow: 0.8 });
+  M(neonStrip, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.0, sensitivity: 1.4, threshold: 0.1, curve: 1.4 });
+  const swoosh = [];
+  const swooshColors = ['#d90429', '#e63a1e', '#f56a0a', '#ffb020', '#ffd23e', '#ffb020', '#f56a0a'];
+  for (let i = 0; i < 7; i++) {
+    const t = i / 6;
+    const x = -2.2 + t * 4.4;
+    const y = -3.02 - Math.sin(t * PI) * 0.16;
+    const ang = Math.atan(-0.1 * Math.cos(t * PI));
+    swoosh.push(shape(`rot_swoosh_${i}`, `Remix Swoosh ${i + 1}`, 'cube', 'rotbart_rig',
+      { position: [x, y, 0.36], rotation: [0, 0, ang], scale: [0.72, 0.09, 0.06] },
+      { color: '#120606', metalness: 0.3, roughness: 0.35, emissive: swooshColors[i], emissiveIntensity: 1.1, glow: 0.7 }));
+  }
+
+  // -- Background particles + lights --------------------------------------------
+  const bgDust = O('particles', 'Background Dust', {
+    id: 'rot_bg_dust',
+    particles: { preset: 'dust', count: 800, size: 0.05, speed: 0.22, spread: 9, color: '#c99aff', color2: '#ff2ea6', lifetime: 6, gravity: -0.01, opacity: 0.7, area: [15, 6.5, 3] },
+    transform: { position: [0, 2.4, -3.2] },
+  });
+  const bgSparks = O('particles', 'Background Sparks', {
+    id: 'rot_bg_sparks',
+    particles: { preset: 'energy', count: 450, size: 0.055, speed: 0.5, spread: 6, color: '#ffd88a', color2: '#ff2ea6', lifetime: 3.6, gravity: -0.04, opacity: 0.7, area: [13, 5.5, 3] },
+    transform: { position: [0, 2, -4.4] },
+  });
+  const spotL = lightObj('Spot Left', [-5.6, 6.4, -2.6], '#7dd3fc', 260, 'spot', {
+    light: { angle: 0.45, penumbra: 0.7, castShadow: false, distance: 30, target: [0, 2.0, 0] },
+  });
+  const spotR = lightObj('Spot Right', [5.6, 6.4, -2.6], '#fda4af', 260, 'spot', {
+    light: { angle: 0.45, penumbra: 0.7, castShadow: false, distance: 30, target: [0, 2.0, 0] },
+  });
+  const magL = lightObj('Magenta Glow Left', [-4.4, 1.4, 2.4], '#ff2ea6', 80, 'point', { light: { castShadow: false, distance: 13 } });
+  const magR = lightObj('Magenta Glow Right', [4.4, 1.4, 2.4], '#ff2ea6', 80, 'point', { light: { castShadow: false, distance: 13 } });
+  const keyLight = lightObj('Key Light', [-6, 7, 6], '#fff1dd', 480, 'directional', { light: { target: [0, 1.8, 0] } });
+  const frontKey = lightObj('Front Key Light', [3, 5, 16], '#fff4e0', 110, 'directional', { light: { castShadow: false, target: [0, 2.0, 0] } });
+  const frontFill = lightObj('Front Fill', [0, 2.4, 5.5], '#ffe8c8', 50, 'point', { light: { castShadow: false, distance: 13 } });
+
+  // 15s camera choreography: fast whip-in -> slow drift -> fast crash ->
+  // slow push-in -> fast whip -> settle hero (loopable span = duration).
+  const cam = camera({ position: [-6.8, 3.0, 11.5], target: [0.4, 1.9, 0] });
+  T(cam, 'camera.position.x', [kf(0, -6.8, 'easeOut'), kf(1.5, 0.3, 'easeInOut'), kf(5.0, 4.4, 'easeInOut'), kf(6.2, -4.6, 'easeOut'), kf(10, -0.5, 'easeInOut'), kf(11.2, 3.0, 'easeOut'), kf(15, 0.5, 'easeInOut')]);
+  T(cam, 'camera.position.z', [kf(0, 11.5, 'easeOut'), kf(1.5, 7.8, 'easeInOut'), kf(5.0, 10.6, 'easeInOut'), kf(6.2, 7.0, 'easeOut'), kf(10, 8.8, 'easeInOut'), kf(11.2, 11, 'easeOut'), kf(15, 9.8, 'easeInOut')]);
+  T(cam, 'camera.position.y', [kf(0, 3.0, 'easeOut'), kf(1.5, 1.9, 'easeInOut'), kf(5.0, 1.4, 'easeInOut'), kf(6.2, 2.7, 'easeOut'), kf(10, 2.2, 'easeInOut'), kf(15, 2.1, 'easeInOut')]);
+  T(cam, 'camera.target.x', [kf(0, 1.8, 'easeOut'), kf(1.5, 0, 'easeInOut'), kf(5.0, -1.2, 'easeInOut'), kf(6.2, 1.0, 'easeOut'), kf(10, 0, 'easeInOut'), kf(15, 0, 'easeInOut')]);
+  T(cam, 'camera.target.y', [kf(0, 2.0, 'easeOut'), kf(5.0, 1.7, 'easeInOut'), kf(15, 1.9, 'easeInOut')]);
+  T(cam, 'camera.fov', [kf(0, 56, 'easeOut'), kf(1.5, 36, 'easeInOut'), kf(5.0, 48, 'easeInOut'), kf(6.2, 34, 'easeOut'), kf(10, 42, 'easeInOut'), kf(11.2, 52, 'easeOut'), kf(15, 44, 'easeInOut')]);
+
+  const data = project({
+    name: 'DJ ROTBART Remix',
+    width: 1920, height: 1080, fps: 30, duration: 15,
+    background: { type: 'gradient', color: '#0d0218', color2: '#3d0f6e', fog: { enabled: true, color: '#160430', near: 16, far: 48 } },
+    environment: { preset: 'studio', intensity: 0.85 },
+    camera: cam,
+    audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
+    objects: [rig, glowDisc, chassis, trimT, trimB, ...plateParts, djText, mainText, remixText, ...speakers, ...stars, ...jacks, ...ledTubes, neonStrip, ...swoosh, spotL, spotR, magL, magR, keyLight, frontKey, frontFill, bgDust, bgSparks],
+    effects: effects({
+      bloom: { enabled: true, strength: 0.3, radius: 0.45, threshold: 0.78 },
+      motionBlur: { enabled: true, amount: 0.3 },
+      chromatic: { enabled: true, amount: 0.001 },
+      vignette: { enabled: true, amount: 0.65 },
+      grade: { enabled: true, contrast: 1.1, saturation: 1.12, temperature: 0.01 },
+    }),
+    meta: { category: 'DJ Intros', tags: ['dj', 'rotbart', 'remix', 'magenta', 'blue-chrome', 'stars'] },
+  });
+  OFFICIAL.push({
+    id: 'demo-dj-rotbart-remix', title: 'DJ ROTBART Remix', kind: 'demo', category: 'DJ Intros',
+    tags: 'dj,rotbart,remix,magenta,blue-chrome,stars',
+    description: 'Scratch-built purple DJ banner: magenta pumping speakers, gold and silver jack plugs, blue LED tubes, a five-star row, and three independent replaceable titles - DJ (chrome), ROTBART (blue chrome) and Remix (gold brush script) - each on a plate that follows the text. 15-second fast/slow camera choreography under cinematic purple lighting. Ships with the Vidnimator audio sample.',
+    thumbnail: '/thumbs/demo-dj-rotbart-remix.jpg', views: 19800, likes: 423, featured: 1, weight: 113, data,
   });
 }
 
