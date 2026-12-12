@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 50;
+const SEED_VERSION = 51;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1902,8 +1902,8 @@ const OFFICIAL = [];
     const parts = [];
     parts.push(shape(`${id}_body`, `${name} Plate`, 'cube', 'emblem_rig',
       { position: [0, y, 0.12], scale: [w, h, 0.3] },
-      { color: tint, metalness: 0.88, roughness: 0.42, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0, shader: 'brushed' },
-      { material: { preset: 'tex-metal', texture: { src: '/media/tex/metal.png', repeat: [3, 1] } } }));
+      { color: tint, metalness: 0.88, roughness: 0.38, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0, side: 'double' },
+      { material: { preset: 'metal' } }));
     parts.push(shape(`${id}_trim_t`, `${name} Trim Top`, 'cube', 'emblem_rig',
       { position: [0, y + h / 2, 0.14], scale: [w, 0.07, 0.34] }, CHROME, { material: { preset: 'chrome' } }));
     parts.push(shape(`${id}_trim_b`, `${name} Trim Bottom`, 'cube', 'emblem_rig',
@@ -2016,10 +2016,9 @@ const OFFICIAL = [];
     }
     // Bass pumping: cone pistons forward/back, cap disk travels with it,
     // surround and rim breathe - visible motion without a bloated silhouette.
-    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.045, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
-    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.3, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.075, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(surround, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(rim, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
@@ -2078,8 +2077,7 @@ const OFFICIAL = [];
     towers.push(tcap);
     towers.push(shape(`${gid}_base`, `${sname} Base Cap`, 'cylinder', gid,
       { position: [0, -1.2, 0], scale: [1.14, 0.14, 1.14] }, DARK_METAL));
-    M(tcone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: 0.1, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
-    M(tcone, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.05, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(tcone, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.06, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(tcone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
     M(tcap, 'bass', 'transform.position.y', { mode: 'add', min: 0, max: 0.06, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
   });
@@ -2304,8 +2302,8 @@ const OFFICIAL = [];
     const parts = [];
     parts.push(shape(`${id}_body`, `${name} Plate`, 'cube', 'rotbart_rig',
       { position: [0, y, 0.12], scale: [w, h, 0.3] },
-      { color: tint, metalness: 0.88, roughness: 0.44, reflectivity: 1.15, emissive: '#000000', emissiveIntensity: 0, shader: 'brushed' },
-      { material: { preset: 'tex-metal', texture: { src: '/media/tex/metal.png', repeat: [3, 1] } } }));
+      { color: tint, metalness: 0.88, roughness: 0.38, reflectivity: 1.15, emissive: '#000000', emissiveIntensity: 0, side: 'double' },
+      { material: { preset: 'metal' } }));
     parts.push(shape(`${id}_trim_t`, `${name} Trim Top`, 'cube', 'rotbart_rig',
       { position: [0, y + h / 2, 0.14], scale: [w, 0.07, 0.34] }, CHROME, { material: { preset: 'chrome' } }));
     parts.push(shape(`${id}_trim_b`, `${name} Trim Bottom`, 'cube', 'rotbart_rig',
@@ -2391,10 +2389,9 @@ const OFFICIAL = [];
           { color: '#8b98a6', metalness: 1, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 }));
       }
     }
-    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.045, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
-    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.3, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
-    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.075, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(surround, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
     M(rim, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: rimS * 0.02, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
