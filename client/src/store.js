@@ -131,6 +131,7 @@ export const useStore = create((set, get) => ({
   previewQuality: 'high',
   keybindings: loadKeybindings(),
   advancedMode: (() => { try { return localStorage.getItem('vidnimator.mode') === 'advanced'; } catch { return false; } })(),
+  cameraSlot: 'main',
   customCameraPresets: (() => { try { const raw = localStorage.getItem('vidnimator.customCameraPresets.v1'); const p = raw ? JSON.parse(raw) : []; return Array.isArray(p) ? p : []; } catch { return []; } })(),
   openingProject: false,
   openingName: '',
@@ -594,12 +595,13 @@ export const useStore = create((set, get) => ({
   // -------------------------------------------------------------------------
   // camera
   // -------------------------------------------------------------------------
-  setCameraField(field, index, value, { history = false, autoKey = null } = {}) {
+  setCameraField(field, index, value, { history = false, autoKey = null, slot = null } = {}) {
     const useAutoKey = autoKey === null ? get().autoKey : autoKey;
     if (history) get().pushHistory('Change camera');
     const time = get().time;
+    const activeSlot = slot || get().cameraSlot || 'main';
     const next = cloneProject(get().project);
-    const cam = next.camera;
+    const cam = activeSlot === 'main' ? next.camera : ((next.cameras ||= {})[activeSlot] ||= clone(next.camera));
     if (field === 'fov' || field === 'near' || field === 'far') cam[field] = Number(value);
     else if (field === 'type') cam.type = value;
     else if (field === 'dof') cam.dof = { ...cam.dof, ...value };
@@ -621,12 +623,49 @@ export const useStore = create((set, get) => ({
       p.camera.target = target;
     }, { history: true, label: 'Align camera' });
   },
-  applyCameraPreset(id, duration) {
-    const camera = makeCameraPreset(id, get().project.camera, duration || get().project.duration);
-    get().updateProject((p) => { p.camera = camera; }, { history: true, label: 'Camera preset' });
+  applyCameraPreset(id, duration, slot = null) {
+    const activeSlot = slot || get().cameraSlot || 'main';
+    const base = activeSlot === 'main'
+      ? get().project.camera
+      : (get().project.cameras?.[activeSlot] || get().project.camera);
+    const camera = makeCameraPreset(id, base, duration || get().project.duration);
+    get().updateProject((p) => {
+      if (activeSlot === 'main') p.camera = camera;
+      else (p.cameras ||= {})[activeSlot] = camera;
+    }, { history: true, label: 'Camera preset' });
+  },
+  ensureCameraSlot(slot) {
+    if (!slot || slot === 'main') return;
+    get().updateProject((p) => {
+      (p.cameras ||= {})[slot] ||= clone(p.camera);
+    }, { history: true, label: 'Add camera' });
+  },
+  deleteCameraSlot(slot) {
+    if (!slot || slot === 'main') return;
+    get().updateProject((p) => {
+      if (p.cameras) delete p.cameras[slot];
+      p.cameraSwitches = (p.cameraSwitches || []).filter((s) => s.camera !== slot);
+    }, { history: true, label: 'Delete camera' });
+    if ((get().cameraSlot || 'main') === slot) set({ cameraSlot: 'main' });
+  },
+  setCameraCut(cameraKey) {
+    const t = Math.round((Number(get().time) || 0) * 1000) / 1000;
+    get().updateProject((p) => {
+      const switches = (p.cameraSwitches || []).filter((s) => Math.abs(Number(s.t) - t) > 0.001);
+      switches.push({ t, camera: cameraKey });
+      switches.sort((a, b) => a.t - b.t);
+      p.cameraSwitches = switches;
+    }, { history: true, label: 'Camera cut' });
+  },
+  removeCameraCut(t) {
+    get().updateProject((p) => {
+      p.cameraSwitches = (p.cameraSwitches || []).filter((s) => Math.abs(Number(s.t) - Number(t)) > 0.001);
+    }, { history: true, label: 'Remove camera cut' });
   },
   saveCustomCameraPreset(name) {
-    const tracks = clone(get().project.camera.tracks || {});
+    const slot = get().cameraSlot || 'main';
+    const srcCam = slot === 'main' ? get().project.camera : (get().project.cameras?.[slot] || get().project.camera);
+    const tracks = clone(srcCam.tracks || {});
     if (!Object.keys(tracks).length) {
       get().toast('Animate the camera first, then save it as a preset.', 'error');
       return;
@@ -635,7 +674,7 @@ export const useStore = create((set, get) => ({
       id: uid('cmp'),
       name: String(name || 'My camera move').slice(0, 40),
       tracks,
-      audioMap: clone(get().project.camera.audioMap || []),
+      audioMap: clone(srcCam.audioMap || []),
     };
     const list = [...get().customCameraPresets, entry];
     try { localStorage.setItem('vidnimator.customCameraPresets.v1', JSON.stringify(list)); } catch { /* ignore */ }
@@ -645,9 +684,11 @@ export const useStore = create((set, get) => ({
   applyCustomCameraPreset(id) {
     const preset = get().customCameraPresets.find((p) => p.id === id);
     if (!preset) return;
+    const slot = get().cameraSlot || 'main';
     get().updateProject((p) => {
-      p.camera.tracks = clone(preset.tracks || {});
-      if (Array.isArray(preset.audioMap)) p.camera.audioMap = clone(preset.audioMap);
+      const cam = slot === 'main' ? p.camera : ((p.cameras ||= {})[slot] ||= clone(p.camera));
+      cam.tracks = clone(preset.tracks || {});
+      if (Array.isArray(preset.audioMap)) cam.audioMap = clone(preset.audioMap);
     }, { history: true, label: 'Custom camera preset' });
   },
   deleteCustomCameraPreset(id) {
@@ -656,7 +697,11 @@ export const useStore = create((set, get) => ({
     set({ customCameraPresets: list });
   },
   clearCameraTracks() {
-    get().updateProject((p) => { p.camera.tracks = {}; }, { history: true, label: 'Clear camera animation' });
+    const slot = get().cameraSlot || 'main';
+    get().updateProject((p) => {
+      const cam = slot === 'main' ? p.camera : (p.cameras?.[slot] || p.camera);
+      cam.tracks = {};
+    }, { history: true, label: 'Clear camera animation' });
   },
 
   // -------------------------------------------------------------------------

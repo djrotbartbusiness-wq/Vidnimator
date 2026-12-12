@@ -5,7 +5,7 @@ import { db, nowIso, getSetting, setSetting, audit, ROOT, CLIENT_PUBLIC, PUBLIC_
 import { registerUser } from './auth.js';
 import { ensureAdminFile, syncAdminUser } from './adminStore.js';
 
-const SEED_VERSION = 46;
+const SEED_VERSION = 47;
 const SITE_TAGLINE = 'Browse ready-to-edit animated projects, customize any scene in the studio, and publish or export your own creation. Start from a template or from a blank canvas.';
 export const PI = Math.PI;
 
@@ -1989,7 +1989,7 @@ const OFFICIAL = [];
       { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 });
     parts.push(surround);
     parts.push(shape(`${gid}_glow`, `${name} LED Ring`, 'ring', gid,
-      { position: [0, 0, 0.09], scale: [(R * 1.04) / 0.62, (R * 1.04) / 0.62, 1] },
+      { position: [0, 0, 0.11], scale: [(R * 1.04) / 0.62, (R * 1.04) / 0.62, 1] },
       { color: '#1a0206', metalness: 0.2, roughness: 0.4, emissive: '#ff1e3c', emissiveIntensity: 0.9, glow: 0.7, blendMode: 'additive', opacity: 0.85 }));
     const rimS = R / 0.78;
     const rim = shape(`${gid}_rim`, `${name} Chrome Rim`, 'torus', gid,
@@ -2015,8 +2015,8 @@ const OFFICIAL = [];
     }
     // Bass pumping: cone pistons forward/back, cap disk travels with it,
     // surround and rim breathe - visible motion without a bloated silhouette.
-    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
-    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.5, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.045, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.3, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
     M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.075, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
@@ -2325,10 +2325,10 @@ const OFFICIAL = [];
   const djText = txt3d('DJ Title Text', 'DJ', {
     id: 'txt_rot_dj', parentId: 'rotbart_rig',
     text: { content: 'DJ', font: 'helvetiker-bold', size: 0.95, extrude: 0.22, bevel: 0.035, bevelSize: 0.02, bevelSegments: 3, outline: 0.045, outlineColor: '#0a0a0c', fitWidth: 2.3, fitPlate: 'plate_dj' },
-    transform: { position: [0, 2.05, 0.42] },
+    transform: { position: [0, 2.05, 0.52] },
     appearance: { color: '#dfe7ee', metalness: 1, roughness: 0.14, reflectivity: 1.45, emissive: '#10151c', emissiveIntensity: 0.3, glow: 0.25, clearcoat: 0.5, clearcoatRoughness: 0.2 },
     material: { preset: 'chrome' },
-    fx: { glare: { enabled: true, intensity: 0.35, size: 2.2, color: '#ffffff', offset: [0.2, 0.1] } },
+    fx: { glare: { enabled: true, intensity: 0.25, size: 2.2, color: '#ffffff', offset: [0.2, 0.1] } },
   });
   const mainText = txt3d('Main Title Text', 'ROTBART', {
     id: 'txt_rot_main', parentId: 'rotbart_rig',
@@ -2336,7 +2336,7 @@ const OFFICIAL = [];
     transform: { position: [0, 0.35, 0.62] },
     appearance: { color: '#2f9df0', metalness: 0.92, roughness: 0.18, reflectivity: 1.45, emissive: '#04263f', emissiveIntensity: 0.35, glow: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.18 },
     material: { preset: 'chrome' },
-    fx: { glare: { enabled: true, intensity: 0.4, size: 5, color: '#bfe6ff', offset: [0.8, 0.2] } },
+    fx: { glare: { enabled: true, intensity: 0.22, size: 3.6, color: '#bfe6ff', offset: [0.8, 0.2] } },
   });
   T(mainText, 'appearance.glow', [kf(0, 0.25), kf(3.5, 0.55), kf(7.5, 0.3), kf(11, 0.55), kf(15, 0.35)]);
   const remixText = txt3d('Remix Script Text', 'Remix', {
@@ -2364,7 +2364,7 @@ const OFFICIAL = [];
       { color: '#0a0b0e', metalness: 0.1, roughness: 0.85, emissive: '#000000', emissiveIntensity: 0 });
     parts.push(surround);
     parts.push(shape(`${gid}_glow`, `${name} LED Ring`, 'ring', gid,
-      { position: [0, 0, 0.09], scale: [(R * 1.04) / 0.62, (R * 1.04) / 0.62, 1] },
+      { position: [0, 0, 0.11], scale: [(R * 1.04) / 0.62, (R * 1.04) / 0.62, 1] },
       { color: '#020a1a', metalness: 0.2, roughness: 0.4, emissive: '#2ea6ff', emissiveIntensity: 0.9, glow: 0.7, blendMode: 'additive', opacity: 0.8 }));
     const rimS = R / 0.78;
     const rim = shape(`${gid}_rim`, `${name} Chrome Rim`, 'torus', gid,
@@ -2388,8 +2388,8 @@ const OFFICIAL = [];
           { color: '#8b98a6', metalness: 1, roughness: 0.3, reflectivity: 1.2, emissive: '#000000', emissiveIntensity: 0 }));
       }
     }
-    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.07, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
-    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.5, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.045, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
+    M(cone, 'bass', 'transform.scale.y', { mode: 'add', min: 0, max: (coneDepth / 1.2) * 0.3, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(cone, 'bass', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.8, sensitivity: 1.5, threshold: 0.1, curve: 1.4 });
     M(cap, 'bass', 'transform.position.z', { mode: 'add', min: 0, max: 0.075, sensitivity: 1.9, threshold: 0.08, curve: 1.5 });
     M(surround, 'bass', 'transform.scale.x', { mode: 'add', min: 0, max: (R * 0.9) / 0.62 * 0.03, sensitivity: 1.6, threshold: 0.1, curve: 1.4 });
@@ -2488,6 +2488,34 @@ const OFFICIAL = [];
       { color: '#120606', metalness: 0.3, roughness: 0.35, emissive: swooshColors[i], emissiveIntensity: 1.1, glow: 0.7 }));
   }
 
+  // -- Carnival beams: white light rays launch from below and dance in X -----
+  const beams = [];
+  [-4.2, -1.4, 1.4, 4.2].forEach((bx, fi) => {
+    const phase = fi * 1.7;
+    const gid = `beam_${fi}`;
+    const g = O('group', `Beam Fixture ${fi + 1}`, { id: gid, parentId: 'rotbart_rig', transform: { position: [bx, -3.15, -1.35] } });
+    beams.push(g);
+    const steps = 30;
+    const rotKeys = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = (15 * i) / steps;
+      return kf(t, Math.sin((t / 15) * Math.PI * 4 + phase) * 0.68);
+    });
+    T(g, 'transform.rotation.z', rotKeys);
+    beams.push(shape(`${gid}_base`, `Beam Base ${fi + 1}`, 'cylinder', gid,
+      { position: [0, -0.18, 0], scale: [0.34, 0.3, 0.34] },
+      { color: '#14171c', metalness: 0.7, roughness: 0.45, reflectivity: 0.8, emissive: '#000000', emissiveIntensity: 0 }));
+    const lens = shape(`${gid}_lens`, `Beam Lens ${fi + 1}`, 'sphere', gid,
+      { position: [0, 0.08, 0], scale: [0.2, 0.2, 0.2] },
+      { color: '#22262c', emissive: '#ffffff', emissiveIntensity: 2.2, glow: 1.1 });
+    M(lens, 'treble', 'appearance.glow', { mode: 'add', min: 0.1, max: 1.2, sensitivity: 1.4, threshold: 0.08, curve: 1.4 });
+    beams.push(lens);
+    const beam = shape(`${gid}_beam`, `Light Beam ${fi + 1}`, 'cone', gid,
+      { position: [0, 3.6, 0], rotation: [PI, 0, 0], scale: [2.2, 6.4 / 1.2, 2.2] },
+      { color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.7, opacity: 0.1, blendMode: 'additive', unlit: true, metalness: 0, roughness: 1 });
+    beam.tracks['appearance.opacity'] = [kf(0, 0.13), kf(1.9, 0.2), kf(3.7, 0.11), kf(5.6, 0.2), kf(7.5, 0.13), kf(9.4, 0.2), kf(11.3, 0.11), kf(13.1, 0.2), kf(15, 0.15)];
+    beams.push(beam);
+  });
+
   // -- Background particles + lights --------------------------------------------
   const bgDust = O('particles', 'Background Dust', {
     id: 'rot_bg_dust',
@@ -2514,12 +2542,16 @@ const OFFICIAL = [];
   // 15s camera choreography: fast whip-in -> slow drift -> fast crash ->
   // slow push-in -> fast whip -> settle hero (loopable span = duration).
   const cam = camera({ position: [-6.8, 3.0, 11.5], target: [0.4, 1.9, 0] });
-  T(cam, 'camera.position.x', [kf(0, -6.8, 'easeOut'), kf(1.5, 0.3, 'easeInOut'), kf(5.0, 4.4, 'easeInOut'), kf(6.2, -4.6, 'easeOut'), kf(10, -0.5, 'easeInOut'), kf(11.2, 3.0, 'easeOut'), kf(15, 0.5, 'easeInOut')]);
-  T(cam, 'camera.position.z', [kf(0, 11.5, 'easeOut'), kf(1.5, 7.8, 'easeInOut'), kf(5.0, 10.6, 'easeInOut'), kf(6.2, 7.0, 'easeOut'), kf(10, 8.8, 'easeInOut'), kf(11.2, 11, 'easeOut'), kf(15, 9.8, 'easeInOut')]);
-  T(cam, 'camera.position.y', [kf(0, 3.0, 'easeOut'), kf(1.5, 1.9, 'easeInOut'), kf(5.0, 1.4, 'easeInOut'), kf(6.2, 2.7, 'easeOut'), kf(10, 2.2, 'easeInOut'), kf(15, 2.1, 'easeInOut')]);
-  T(cam, 'camera.target.x', [kf(0, 1.8, 'easeOut'), kf(1.5, 0, 'easeInOut'), kf(5.0, -1.2, 'easeInOut'), kf(6.2, 1.0, 'easeOut'), kf(10, 0, 'easeInOut'), kf(15, 0, 'easeInOut')]);
+  T(cam, 'camera.position.x', [kf(0, -6.8, 'easeOut'), kf(1.5, 0.3, 'easeInOut'), kf(5.0, 4.4, 'easeInOut'), kf(6.0, -4.6, 'easeOut'), kf(10, -0.5, 'easeInOut'), kf(11.0, 3.0, 'easeOut'), kf(15, 0.5, 'easeInOut')]);
+  T(cam, 'camera.position.z', [kf(0, 11.5, 'easeOut'), kf(1.5, 7.8, 'easeInOut'), kf(5.0, 10.6, 'easeInOut'), kf(6.0, 7.0, 'easeOut'), kf(10, 8.8, 'easeInOut'), kf(11.0, 11, 'easeOut'), kf(15, 9.8, 'easeInOut')]);
+  T(cam, 'camera.position.y', [kf(0, 3.0, 'easeOut'), kf(1.5, 1.9, 'easeInOut'), kf(5.0, 1.4, 'easeInOut'), kf(6.0, 2.7, 'easeOut'), kf(10, 2.2, 'easeInOut'), kf(15, 2.1, 'easeInOut')]);
+  T(cam, 'camera.target.x', [kf(0, 1.8, 'easeOut'), kf(1.5, 0, 'easeInOut'), kf(5.0, -1.2, 'easeInOut'), kf(6.0, 1.0, 'easeOut'), kf(10, 0, 'easeInOut'), kf(15, 0, 'easeInOut')]);
   T(cam, 'camera.target.y', [kf(0, 2.0, 'easeOut'), kf(5.0, 1.7, 'easeInOut'), kf(15, 1.9, 'easeInOut')]);
-  T(cam, 'camera.fov', [kf(0, 56, 'easeOut'), kf(1.5, 36, 'easeInOut'), kf(5.0, 48, 'easeInOut'), kf(6.2, 34, 'easeOut'), kf(10, 42, 'easeInOut'), kf(11.2, 52, 'easeOut'), kf(15, 44, 'easeInOut')]);
+  T(cam, 'camera.fov', [kf(0, 56, 'easeOut'), kf(1.5, 36, 'easeInOut'), kf(5.0, 48, 'easeInOut'), kf(6.0, 34, 'easeOut'), kf(10, 42, 'easeInOut'), kf(11.0, 52, 'easeOut'), kf(15, 44, 'easeInOut')]);
+  // Beat punch: camera pushes in and narrows FOV on every bass hit
+  // (sample tempo ~120 BPM, keys above snapped to the 0.5s beat grid).
+  M(cam, 'bass', 'camera.position.z', { mode: 'add', min: 0, max: -0.22, sensitivity: 1.6, threshold: 0.12, curve: 1.3 });
+  M(cam, 'bass', 'camera.fov', { mode: 'add', min: 0, max: -2.5, sensitivity: 1.4, threshold: 0.12, curve: 1.3 });
 
   const data = project({
     name: 'DJ ROTBART Remix',
@@ -2527,8 +2559,35 @@ const OFFICIAL = [];
     background: { type: 'gradient', color: '#0d0218', color2: '#3d0f6e', fog: { enabled: true, color: '#160430', near: 16, far: 48 } },
     environment: { preset: 'studio', intensity: 0.85 },
     camera: cam,
+    cameras: {
+      cam2: {
+        name: 'Cam 2 Close-Up', type: 'perspective', position: [0.8, 2.4, 5.4], target: [0, 2.1, 0], fov: 38, near: 0.1, far: 300,
+        dof: { enabled: false, focus: 10, aperture: 0.02, maxblur: 0.01 },
+        tracks: {
+          'camera.position.z': [kf(5, 5.6), kf(7.5, 4.6), kf(10, 5.2)],
+          'camera.position.x': [kf(5, 0.8), kf(7.5, 0.1), kf(10, -0.6)],
+          'camera.position.y': [kf(5, 2.4), kf(10, 2.0)],
+        },
+        audioMap: [],
+      },
+      cam3: {
+        name: 'Cam 3 Wide Top', type: 'perspective', position: [0, 7.5, 12], target: [0, 2.0, 0], fov: 50, near: 0.1, far: 300,
+        dof: { enabled: false, focus: 10, aperture: 0.02, maxblur: 0.01 },
+        tracks: {
+          'camera.position.y': [kf(10, 7.5), kf(12.5, 5.8)],
+          'camera.position.z': [kf(10, 12), kf(12.5, 11)],
+          'camera.fov': [kf(10, 50), kf(12.5, 46)],
+        },
+        audioMap: [],
+      },
+    },
+    cameraSwitches: [
+      { t: 5, camera: 'cam2' },
+      { t: 10, camera: 'cam3' },
+      { t: 12.5, camera: 'main' },
+    ],
     audio: { name: 'Vidnimator Audio Sample', src: '/audio/vidnimator-audio-sample.mp3', duration: 16.03, trimStart: 0, trimEnd: 0, volume: 0.9, muted: false, loop: true },
-    objects: [rig, glowDisc, chassis, trimT, trimB, ...plateParts, djText, mainText, remixText, ...speakers, ...stars, ...jacks, ...ledTubes, neonStrip, ...swoosh, spotL, spotR, magL, magR, keyLight, frontKey, frontFill, bgDust, bgSparks],
+    objects: [rig, glowDisc, chassis, trimT, trimB, ...plateParts, djText, mainText, remixText, ...speakers, ...stars, ...jacks, ...ledTubes, neonStrip, ...swoosh, ...beams, spotL, spotR, magL, magR, keyLight, frontKey, frontFill, bgDust, bgSparks],
     effects: effects({
       bloom: { enabled: true, strength: 0.3, radius: 0.45, threshold: 0.78 },
       motionBlur: { enabled: true, amount: 0.3 },

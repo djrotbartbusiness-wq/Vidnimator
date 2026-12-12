@@ -667,7 +667,14 @@ function setObjectTracks(id, tracks) {
 }
 
 function CameraPanel() {
-  const camera = useStore((s) => s.project.camera);
+  const project = useStore((s) => s.project);
+  const cameraSlot = useStore((s) => s.cameraSlot || 'main');
+  const setUI = useStore((s) => s.setUI);
+  const ensureCameraSlot = useStore((s) => s.ensureCameraSlot);
+  const deleteCameraSlot = useStore((s) => s.deleteCameraSlot);
+  const setCameraCut = useStore((s) => s.setCameraCut);
+  const removeCameraCut = useStore((s) => s.removeCameraCut);
+  const camera = cameraSlot === 'main' ? project.camera : (project.cameras?.[cameraSlot] || project.camera);
   const setCameraField = useStore((s) => s.setCameraField);
   const applyCameraPreset = useStore((s) => s.applyCameraPreset);
   const clearCameraTracks = useStore((s) => s.clearCameraTracks);
@@ -698,6 +705,44 @@ function CameraPanel() {
         <Row label="Focus"><Slider value={dof.focus ?? 10} min={0.1} max={80} step={0.1} onChange={(v) => setCameraField('dof', 0, { focus: v })} /></Row>
         <Row label="Aperture"><Slider value={dof.aperture ?? 0.02} min={0} max={0.2} step={0.001} onChange={(v) => setCameraField('dof', 0, { aperture: v })} /></Row>
         <Row label="Max blur"><Slider value={dof.maxblur ?? 0.01} min={0} max={0.05} step={0.001} onChange={(v) => setCameraField('dof', 0, { maxblur: v })} /></Row>
+      </Section>
+      <Section title="Cameras & cuts" defaultOpen={false}>
+        <div className="row" style={{ gap: 4 }}>
+          {[['main', 'Main'], ['cam2', 'Cam 2'], ['cam3', 'Cam 3']].map(([slot, label]) => (
+            <button
+              key={slot}
+              type="button"
+              className={`btn sm grow ${cameraSlot === slot ? 'primary' : ''}`}
+              title={slot === 'main' ? 'Main camera' : project.cameras?.[slot] ? `Edit ${label}` : `Create ${label} (copy of main)`}
+              onClick={() => {
+                if (slot !== 'main' && !project.cameras?.[slot]) ensureCameraSlot(slot);
+                setUI({ cameraSlot: slot });
+              }}
+            >
+              {label}{slot !== 'main' && !project.cameras?.[slot] ? ' +' : ''}
+            </button>
+          ))}
+        </div>
+        <div className="tiny dim">
+          Editing: {cameraSlot === 'main' ? 'Main camera' : cameraSlot} — fields and presets below apply to this camera.
+          {cameraSlot !== 'main' && !project.cameras?.[cameraSlot] ? ' (copy of Main until you change it)' : ''}
+        </div>
+        {cameraSlot !== 'main' ? (
+          <button type="button" className="btn sm block" onClick={() => deleteCameraSlot(cameraSlot)}><Trash2 size={12} />Delete {cameraSlot}</button>
+        ) : null}
+        <div className="row" style={{ gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span className="tiny dim">Cut at playhead:</span>
+          <button type="button" className="btn sm" onClick={() => setCameraCut('main')}>→ Main</button>
+          <button type="button" className="btn sm" disabled={!project.cameras?.cam2} onClick={() => setCameraCut('cam2')}>→ Cam 2</button>
+          <button type="button" className="btn sm" disabled={!project.cameras?.cam3} onClick={() => setCameraCut('cam3')}>→ Cam 3</button>
+        </div>
+        {(project.cameraSwitches || []).map((sw, i) => (
+          <div className="row tiny" key={`${sw.t}-${sw.camera}-${i}`} style={{ gap: 6, alignItems: 'center' }}>
+            <span className="mono">{Number(sw.t).toFixed(2)}s → {sw.camera}</span>
+            <button type="button" className="iconbtn sm" title="Remove cut" onClick={() => removeCameraCut(sw.t)}><X size={11} /></button>
+          </div>
+        ))}
+        <div className="tiny dim">Cuts switch instantly at their time. Before the first cut the Main camera is used.</div>
       </Section>
       <Section title="Camera moves" defaultOpen>
         <div className="asset-grid three">

@@ -89,6 +89,8 @@ export function createProject(fields = {}) {
     background: clone(DEFAULT_BACKGROUND),
     environment: { preset: 'studio', intensity: 0.9 },
     camera: clone(DEFAULT_CAMERA),
+    cameras: {},
+    cameraSwitches: [],
     objects: [],
     audio: null,
     sfx: [],

@@ -247,15 +247,30 @@ export function computeObjectState(object, time, analysis) {
 }
 
 export function computeCameraState(project, time, analysis) {
-  const cam = project.camera || {};
-  // Perfect camera looping: when the timeline runs past the end of the
-  // camera tracks (e.g. a 3-minute audio track under an 8s move), wrap
-  // time into the track span instead of freezing on the last keyframe.
-  // Built-in presets start/end at matching values, so the wrap is seamless.
+  let cam = project.camera || {};
+  // Multi-camera cuts: project.cameraSwitches [{t, camera}] pick the active
+  // camera (main / cam2 / cam3 / ...) at the playhead; each camera's tracks
+  // are evaluated at absolute timeline time.
+  const switches = (project.cameraSwitches || [])
+    .filter((s) => s && Number.isFinite(Number(s.t)))
+    .sort((a, b) => Number(a.t) - Number(b.t));
+  if (switches.length) {
+    const at = Number(time) || 0;
+    let active = 'main';
+    for (const sw of switches) { if (Number(sw.t) <= at) active = sw.camera; }
+    if (active !== 'main') cam = project.cameras?.[active] || cam;
+  }
+  // Perfect camera looping (only without switch cuts, whose tracks are
+  // absolute): when the timeline runs past the end of the camera tracks
+  // (e.g. a 3-minute audio track under an 8s move), wrap time into the
+  // track span instead of freezing on the last keyframe. Built-in presets
+  // start/end at matching values, so the wrap is seamless.
   let loopSpan = 0;
-  for (const keys of Object.values(cam.tracks || {})) {
-    if (!Array.isArray(keys)) continue;
-    for (const k of keys) loopSpan = Math.max(loopSpan, Number(k.t) || 0);
+  if (!switches.length) {
+    for (const keys of Object.values(cam.tracks || {})) {
+      if (!Array.isArray(keys)) continue;
+      for (const k of keys) loopSpan = Math.max(loopSpan, Number(k.t) || 0);
+    }
   }
   let lt = Number(time) || 0;
   if (loopSpan > 0 && lt >= loopSpan) lt = lt % loopSpan;
